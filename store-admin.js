@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/84.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/84.1" } }
       })
     : null;
 
@@ -382,8 +382,42 @@
   function showImpactMetric(id, value, previous, note){
     const n=impactNumber(value), p=impactNumber(previous);
     setText(`#${id}`, n===null ? "—" : n.toLocaleString("ko-KR"));
-    const delta=n===null || p===null ? note : `직전 기간 대비 ${n-p>0?"+":""}${(n-p).toLocaleString("ko-KR")}`;
-    setText(`#${id}Delta`,delta || "—");
+    let delta=note || "—";
+    if(n!==null && p!==null){
+      const diff=n-p;
+      const signed=`${diff>0?"+":""}${diff.toLocaleString("ko-KR")}`;
+      const pct=p>0 ? ` (${diff>0?"+":""}${(100*diff/p).toLocaleString("ko-KR",{maximumFractionDigits:1})}%)` : " (직전 0건)";
+      delta=`직전 기간 대비 ${signed}${pct}`;
+    }
+    setText(`#${id}Delta`,delta);
+  }
+  function renderImpactTrend(data, days, note){
+    const chart=$("#impactTrendChart"), axis=$("#impactTrendAxis"), rows=$("#impactTrendRows"), details=$("#impactTrendDetails");
+    if(!chart || !axis || !rows || !details) return;
+    chart.replaceChildren(); axis.replaceChildren(); rows.replaceChildren(); details.hidden=true; details.open=false;
+    setText("#impactTrendScale","—"); setText("#impactTrendNote",note || "통계를 불러오는 중입니다.");
+    if(!Array.isArray(data?.daily) || data.daily.length!==days) return;
+    const daily=data.daily.map(r=>({day:String(r?.day || ""),count:impactNumber(r?.account_days)}));
+    if(daily.some(r=>!/^\d{4}-\d{2}-\d{2}$/.test(r.day))) return;
+    const values=daily.map(r=>r.count).filter(n=>n!==null);
+    const max=Math.max(1,...values);
+    const ns="http://www.w3.org/2000/svg";
+    const svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox",`0 0 ${days*10} 100`); svg.setAttribute("preserveAspectRatio","none");
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label","일별 매장 상세 조회 기록. 정확한 수치는 날짜별 기록 표 참조.");
+    const rect=(x,y,w,h,fill)=>{const el=document.createElementNS(ns,"rect"); for(const [k,v] of Object.entries({x,y,width:w,height:h,fill})) el.setAttribute(k,String(v)); svg.append(el);};
+    rect(0,98,days*10,1,"#e5e5e8");
+    daily.forEach((r,i)=>{
+      const h=r.count===null ? 0 : 92*r.count/max;
+      rect(i*10+1,r.count===null?92:98-Math.max(2,h),8,r.count===null?6:Math.max(2,h),r.count===null?"#e4e4e7":r.count===0?"#a3a3aa":i===days-1?"#b77777":"#d72f38");
+      const tr=document.createElement("tr"), date=document.createElement("td"), count=document.createElement("td");
+      date.textContent=r.day+(i===days-1?" (오늘)":""); count.textContent=r.count===null?"미확인":r.count.toLocaleString("ko-KR"); tr.append(date,count); rows.append(tr);
+    });
+    chart.append(svg);
+    for(const i of [0,Math.floor((days-1)/2),days-1]){const el=document.createElement("span");el.textContent=daily[i].day.slice(5);axis.append(el);}
+    details.hidden=false;
+    setText("#impactTrendScale",values.length?`최대 ${Math.max(...values).toLocaleString("ko-KR")} 계정·일`:"기록 없음");
+    setText("#impactTrendNote",values.length?"회색: 기록 이력 이전 미확인 · 0: 저장 기록 없음 · 오늘은 진행 중":"아직 저장된 조회 기록이 없습니다. 미확인을 0으로 표시하지 않습니다.");
   }
   async function loadStorePerformance(){
     if(!currentStore?.id) return;
@@ -394,13 +428,11 @@
     const lockedNote=isPro ? "집계 데이터 미연결" : "PRO에서 사용";
     const stillCurrent=()=>request===performanceRequest && String(currentStore?.id || "")===id;
     showImpactMetric("impactVisits",null,null,"불러오는 중");
-    for(const key of ["impactUnique","impactNew","impactRepeat","impactBenefits"]){
-      showImpactMetric(key,null,null,lockedNote);
-    }
-    for(const key of ["impactDetailDays","impactDetailUsers"]) showImpactMetric(key,null,null,"불러오는 중");
-    setText("#storeImpactStatus","통계를 불러오는 중입니다.");
+    for(const key of ["impactUnique","impactNew","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
+    for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
+    renderImpactTrend(null,days); setText("#storeImpactStatus","통계를 불러오는 중입니다.");
     const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
-    const [growth,detail]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v840")]);
+    const [growth,detail]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841")]);
     if(!stillCurrent()) return;
     const g=!growth?.error && growth?.data?.ok!==false ? growth?.data : null;
     showImpactMetric("impactVisits",g?.visits,null,g ? "게임 서버 집계 · 비교 데이터 없음" : "집계 불러오기 실패");
@@ -409,9 +441,13 @@
       showImpactMetric("impactRepeat",g?.repeat_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
     }
     const d=!detail?.error && detail?.data?.ok===true ? detail.data : null;
-    showImpactMetric("impactDetailDays",d?.account_days,null,d ? "수집 시작 이후 기록 · 비교 보류" : "집계 불러오기 실패");
-    showImpactMetric("impactDetailUsers",d?.unique_accounts,null,d ? "계정 기준 · 비교 보류" : "집계 불러오기 실패");
-    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 신규 조회 집계는 도입 이후만 포함합니다. 게임 집계의 기간 의미는 서버 기준이며, 신규 방문·혜택 사용은 미연결입니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
+    const comparable=d?.comparison_available===true;
+    const detailNote=d?(d.first_recorded_day?(d.first_recorded_day>d.start_date?"기간 일부 기록만 있음 · 비교 보류":"저장 기록 기준 · 비교 보류"):"아직 저장 기록 없음"):"집계 불러오기 실패";
+    showImpactMetric("impactDetailDays",d?.account_days,comparable?d.previous_account_days:null,detailNote);
+    showImpactMetric("impactDetailUsers",d?.unique_accounts,comparable?d.previous_unique_accounts:null,detailNote);
+    showImpactMetric("impactDetailRepeat",d?.repeat_accounts,comparable?d.previous_repeat_accounts:null,detailNote);
+    renderImpactTrend(d,days,d?"일별 기록 없음":"일별 집계를 사용할 수 없습니다.");
+    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 오늘 포함(미완료). 재조회는 기간 내 서로 다른 날에 2회 이상 조회한 계정입니다. 비교는 직전 동일 일수의 저장 기록 기준이며 수집 연속성을 보장하지 않습니다. 게임 방문은 서버 기간 합계이며 실제 방문·결제와 다릅니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
   }
 
   const STORE_DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];

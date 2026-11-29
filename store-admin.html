@@ -5,12 +5,12 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>BiteBoss Store Admin</title>
-  <link rel="stylesheet" href="./styles.css?v=84.0" />
-  <script src="./app-config.js?v=84.0"></script>
+  <link rel="stylesheet" href="./styles.css?v=84.1" />
+  <script src="./app-config.js?v=84.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="./supabase.js?v=84.0"></script>
+  <script src="./supabase.js?v=84.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=84.0" />
+  <link rel="stylesheet" href="./store-admin.css?v=84.1" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -96,6 +96,16 @@
           <div class="store-impact-metric"><span>조회 계정·일</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta">—</small></div>
           <div class="store-impact-metric"><span>고유 조회 계정</span><strong id="impactDetailUsers">—</strong><small id="impactDetailUsersDelta">—</small></div>
         </div>
+        <div class="impact-detail-grid store-impact-grid impact-repeat-grid">
+          <div class="store-impact-metric"><span>기간 내 재조회 계정</span><strong id="impactDetailRepeat">—</strong><small id="impactDetailRepeatDelta">—</small></div>
+        </div>
+        <section class="impact-trend" aria-labelledby="impactTrendTitle">
+          <div class="impact-trend-head"><h4 id="impactTrendTitle">일별 상세 조회</h4><span id="impactTrendScale">—</span></div>
+          <p id="impactTrendNote" class="impact-trend-note">통계를 불러오는 중입니다.</p>
+          <div id="impactTrendChart" class="impact-trend-chart"></div>
+          <div id="impactTrendAxis" class="impact-trend-axis"></div>
+          <details id="impactTrendDetails" hidden><summary>날짜별 기록 보기</summary><div class="impact-trend-table-wrap"><table class="impact-trend-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="impactTrendRows"></tbody></table></div></details>
+        </section>
         <p id="storeImpactStatus" class="impact-status" role="status" aria-live="polite">통계를 불러오는 중입니다.</p>
       </section>
 
@@ -334,6 +344,6 @@
     </section>
   </main>
 </div>
-<script src="./store-admin.js?v=84.0"></script>
+<script src="./store-admin.js?v=84.1"></script>
 </body>
 </html>
