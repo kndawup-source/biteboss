@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/82.75" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/82.90" } }
       })
     : null;
 
@@ -915,7 +915,7 @@
       return `<article class="partner-request-row">
         <div class="partner-request-row-head"><div><span>${escapeHtml(status.toUpperCase())}</span><strong>${escapeHtml(row.store_name || "Store")}</strong><p>${escapeHtml(row.store_address || "")}</p></div><time>${escapeHtml(formatDate(row.created_at))}</time></div>
         <div class="partner-request-grid"><div><span>담당자</span><strong>${escapeHtml(row.requester_name || row.requester_nickname || "-")}</strong></div><div><span>연락처</span><strong>${escapeHtml(row.contact || "-")}</strong></div><div><span>사업자번호</span><strong>${escapeHtml(formatBusinessNumber(row.business_number || ""))}</strong></div><div><span>신청자</span><strong>${escapeHtml(row.requester_nickname || "-")}</strong></div></div>
-        ${(row.website_url||row.sns_url)?`<div class="partner-evidence">${row.website_url?`<a href="${escapeAttr(row.website_url)}" target="_blank" rel="noopener noreferrer">공식 홈페이지 확인</a>`:""}${row.sns_url?`<a href="${escapeAttr(row.sns_url)}" target="_blank" rel="noopener noreferrer">공식 SNS 확인</a>`:""}</div>`:""}
+        ${(safeHttpUrl(row.website_url)||safeHttpUrl(row.sns_url))?`<div class="partner-evidence">${safeHttpUrl(row.website_url)?`<a href="${escapeAttr(safeHttpUrl(row.website_url))}" target="_blank" rel="noopener noreferrer">공식 홈페이지 확인</a>`:""}${safeHttpUrl(row.sns_url)?`<a href="${escapeAttr(safeHttpUrl(row.sns_url))}" target="_blank" rel="noopener noreferrer">공식 SNS 확인</a>`:""}</div>`:""}
         ${row.message ? `<p class="partner-request-message">${escapeHtml(row.message)}</p>` : ""}
         ${code ? `<div class="partner-activation-code"><span>활성화 코드</span><code>${escapeHtml(code)}</code><button class="text-btn" data-copy-partner-code="${escapeAttr(code)}" type="button">복사</button></div>` : ""}
         ${canReview ? `<div class="partner-request-actions"><button class="primary-btn" data-partner-approve="${escapeAttr(row.id)}" type="button">제휴 승인</button><button class="secondary-btn" data-partner-reject="${escapeAttr(row.id)}" type="button">거절</button></div>` : ""}
@@ -1331,12 +1331,19 @@
 
     $$('[data-toggle-store]').forEach(btn => {
       btn.onclick = async () => {
+        if(btn.disabled) return;
         const store = stores.find(item => item.id === btn.dataset.toggleStore);
         if(!store) return;
         const next = store.status === "active" ? "inactive" : "active";
-        const { error } = await adminSb.from("biteboss_stores").update({ status:next, updated_at:new Date().toISOString() }).eq("id", store.id);
-        if(error) return alert(error.message);
-        await loadStores();
+        btn.disabled = true;
+        try{
+          const { data, error } = await adminSb.from("biteboss_stores").update({ status:next, updated_at:new Date().toISOString() }).eq("id", store.id).select("id");
+          if(error) return alert(error.message);
+          if(!Array.isArray(data) || !data.length) return alert("매장 상태가 변경되지 않았습니다. 권한을 확인하세요.");
+          await loadStores();
+        }finally{
+          if(btn.isConnected) btn.disabled = false;
+        }
       };
     });
 
@@ -2532,14 +2539,16 @@
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.error || "STORE_UPDATE_FAILED");
 
-      const socialUpdate = await adminSb.from("biteboss_stores").update({
-        website_url:String(form.get("website_url") || "").trim() || null,
-        instagram_url:String(form.get("instagram_url") || "").trim() || null,
-        youtube_url:String(form.get("youtube_url") || "").trim() || null,
-        tiktok_url:String(form.get("tiktok_url") || "").trim() || null,
-        naver_blog_url:String(form.get("naver_blog_url") || "").trim() || null
-      }).eq("id",editingStoreId);
+      const social = {};
+      for(const key of ["website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"]){
+        const raw = String(form.get(key) || "").trim();
+        const normalized = safeHttpUrl(raw);
+        if(raw && !normalized) throw new Error("링크는 http:// 또는 https:// 주소만 저장할 수 있습니다.");
+        social[key] = normalized || null;
+      }
+      const socialUpdate = await adminSb.from("biteboss_stores").update(social).eq("id",editingStoreId).select("id");
       if(socialUpdate.error) throw socialUpdate.error;
+      if(!Array.isArray(socialUpdate.data) || !socialUpdate.data.length) throw new Error("SNS 링크가 저장되지 않았습니다. 권한을 확인하세요.");
 
       const existingBanner = bannerConfigForStore({ id:editingStoreId });
       if(existingBanner){
@@ -2692,18 +2701,25 @@
     `).join("") || `<div class="admin-empty">등록된 사진이 없습니다.</div>`;
 
     $$('[data-admin-delete-photo]').forEach(btn => btn.onclick = async () => {
+      if(btn.disabled) return;
       if(!confirm("이 사진을 삭제할까요?")) return;
       const path = btn.dataset.storagePath || "";
+      btn.disabled = true;
       try{
-        if(path){
-          const removed = await adminSb.storage.from("biteboss-store-images").remove([path]);
-          if(removed.error) throw removed.error;
-        }
+        // DB record first: the file is removed only after no row references it.
         const { data, error } = await adminRpc("biteboss_admin_delete_photo", { p_photo_id:btn.dataset.adminDeletePhoto });
         if(error) throw error;
         if(!data?.ok) throw new Error(data?.error || "PHOTO_DELETE_FAILED");
+        if(path){
+          const removed = await adminSb.storage.from("biteboss-store-images").remove([path]);
+          if(removed.error) console.warn("BiteBoss admin photo file cleanup:", path, removed.error);
+        }
         await Promise.all([reloadStoreEditor(), loadStores()]);
-      }catch(error){ alert(error?.message || "사진 삭제 실패"); }
+      }catch(error){
+        alert(error?.message || "사진 삭제 실패");
+      }finally{
+        if(btn.isConnected) btn.disabled = false;
+      }
     });
   }
 
@@ -2711,11 +2727,15 @@
     event.preventDefault();
     const form = event.currentTarget;
     if(!editingStoreId) return;
+    if(form?.dataset.busy === "1") return;
     const file = $("#adminPhotoFile")?.files?.[0];
-    const inputUrl = String($("#adminPhotoUrl")?.value || "").trim();
+    const rawInputUrl = String($("#adminPhotoUrl")?.value || "").trim();
+    const inputUrl = safeHttpUrl(rawInputUrl);
     const isCover = Boolean($("#adminPhotoCover")?.checked);
     const status = $("#adminPhotoStatus");
-    if(!file && !inputUrl) return setStatusText(status, "사진 파일 또는 URL을 입력하세요.");
+    if(!file && !rawInputUrl) return setStatusText(status, "사진 파일 또는 URL을 입력하세요.");
+    if(!file && !inputUrl) return setStatusText(status, "사진 URL은 http:// 또는 https:// 주소만 사용할 수 있습니다.");
+    if(form) form.dataset.busy = "1";
     setStatusText(status, "사진 저장 중…");
     let imageUrl = inputUrl;
     let storagePath = "";
@@ -2729,8 +2749,8 @@
       }
       const { data, error } = await adminRpc("biteboss_admin_add_photo", {
         p_store_id:editingStoreId,
-        p_image_url:canonicalImageUrl,
-        p_storage_path:canonicalStoragePath || null,
+        p_image_url:imageUrl,
+        p_storage_path:storagePath || null,
         p_caption:"",
         p_is_cover:isCover
       });
@@ -2742,6 +2762,8 @@
     }catch(error){
       if(storagePath){ try{ await adminSb.storage.from("biteboss-store-images").remove([storagePath]); }catch{} }
       setStatusText(status, `사진 등록 실패 · ${error?.message || "다시 시도하세요."}`);
+    }finally{
+      if(form) delete form.dataset.busy;
     }
   }
 
@@ -3969,6 +3991,17 @@
   }
 
   function setText(selector, value){ const el = $(selector); if(el) el.textContent = String(value ?? ""); }
+  function safeHttpUrl(value){
+    const raw = String(value || "").trim();
+    if(!raw) return "";
+    try{
+      const url = new URL(raw);
+      return ["http:","https:"].includes(url.protocol) ? url.href : "";
+    }catch{
+      return "";
+    }
+  }
+
   function escapeHtml(value){ return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c])); }
   function escapeAttr(value){ return escapeHtml(value).replace(/`/g, "&#096;"); }
 })();

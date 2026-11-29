@@ -27,64 +27,42 @@ test('Kakao normalization drops invalid rows and maps cafe category',()=>{
 });
 
 
+// 82.80 moved battle aggregation to the canonical server RPC
+// (biteboss_player_battle_record_v8280). The old client-side activity
+// reconciliation helpers (isBattleChallenger / battleRecordFromActivity) no
+// longer exist, so these tests cover the client normalizer that remains.
 function loadBattleHelpers(){
   const source=require('node:fs').readFileSync(new URL('../app.js',import.meta.url),'utf8');
-  const start=source.indexOf('  function isBattleChallenger');
+  const start=source.indexOf('  function battleCount');
   const end=source.indexOf('\n  function renderPlayerProfile',start);
   assert.ok(start>=0 && end>start,'battle helper block should exist');
   const block=source.slice(start,end);
-  return new Function(`${block}\nreturn {isBattleChallenger,classifyBattleResult,battleRecordFromActivity,getPlayerBattleRecord};`)();
+  return new Function(`${block}\nreturn {normalizeBattleRecord,getPlayerBattleRecord};`)();
 }
 
-test('battle activity classifies challenger wins and losses and ignores defender rows',()=>{
-  const {battleRecordFromActivity}=loadBattleHelpers();
-  assert.deepEqual(battleRecordFromActivity([
-    {as_challenger:true,result:'boss_win'},
-    {as_challenger:1,result:'crew'},
-    {as_challenger:'true',result:'boss_defense'},
-    {as_challenger:false,result:'crew'},
-    {as_challenger:true,result:'boss_visit'}
-  ]),{total:3,wins:1,losses:2});
-});
-
-
-
-test('battle activity recognizes challenger perspective without as_challenger flag',()=>{
-  const {battleRecordFromActivity}=loadBattleHelpers();
-  assert.deepEqual(battleRecordFromActivity([
-    {viewer_side:'challenger',result:'boss_win'},
-    {viewer_side:'challenger',result:'crew'},
-    {viewer_side:'org_challenger',result:'crew'},
-    {viewer_side:'defender',result:'crew'}
-  ]),{total:3,wins:1,losses:2});
-});
-
-test('battle activity falls back to actor and defender user ids',()=>{
-  const {battleRecordFromActivity}=loadBattleHelpers();
-  const userId='user-1';
-  assert.deepEqual(battleRecordFromActivity([
-    {actor_user_id:userId,defender_user_id:'user-2',result:'boss_win'},
-    {actor_user_id:userId,defender_user_id:'user-2',result:'crew'},
-    {actor_user_id:'user-2',defender_user_id:userId,result:'crew'}
-  ],userId),{total:2,wins:1,losses:1});
-});
-
-test('battle aggregate never hides a newer logged win or loss',()=>{
+test('canonical battle record is preferred over legacy aggregates',()=>{
   const {getPlayerBattleRecord}=loadBattleHelpers();
-  const recent=[
-    {as_challenger:true,result:'boss_win'},
-    {as_challenger:true,result:'crew'}
-  ];
   assert.deepEqual(
-    getPlayerBattleRecord({battle_record:{total:1,wins:1,losses:0}},recent),
-    {total:2,wins:1,losses:1}
+    getPlayerBattleRecord({canonical_battle_record:{total:4,wins:3,losses:1},battle_record:{total:1,wins:1,losses:0}}),
+    {total:4,wins:3,losses:1}
   );
 });
 
 test('battle record derives historical losses from total minus wins',()=>{
   const {getPlayerBattleRecord}=loadBattleHelpers();
-  assert.deepEqual(
-    getPlayerBattleRecord({battle_record:{total:7,wins:5,losses:0}},[]),
-    {total:7,wins:5,losses:2}
-  );
+  assert.deepEqual(getPlayerBattleRecord({battle_record:{total:7,wins:5,losses:0}}),{total:7,wins:5,losses:2});
+  assert.deepEqual(getPlayerBattleRecord({battle_record:{total:7,wins:5}}),{total:7,wins:5,losses:2});
+});
+
+test('battle record total never hides counted wins or losses',()=>{
+  const {getPlayerBattleRecord}=loadBattleHelpers();
+  assert.deepEqual(getPlayerBattleRecord({battle_record:{total:1,wins:1,losses:1}}),{total:2,wins:1,losses:1});
+  assert.deepEqual(getPlayerBattleRecord({battle_record:{wins:2,losses:3}}),{total:5,wins:2,losses:3});
+});
+
+test('battle record ignores invalid and negative numbers',()=>{
+  const {normalizeBattleRecord,getPlayerBattleRecord}=loadBattleHelpers();
+  assert.deepEqual(normalizeBattleRecord({wins:'abc',losses:-3,total:'x'}),{total:0,wins:0,losses:0});
+  assert.deepEqual(getPlayerBattleRecord(null),{total:0,wins:0,losses:0});
+  assert.deepEqual(getPlayerBattleRecord({record:{win_count:'2',loss_count:'1'}}),{total:3,wins:2,losses:1});
 });

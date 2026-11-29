@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, copyFileSync, cpSync } from "node:fs";
+import { existsSync, mkdirSync, copyFileSync, cpSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
@@ -13,11 +14,26 @@ const files = [
   ["node_modules/leaflet/dist/leaflet.css", "www/vendor/leaflet.css"]
 ];
 
+// The native bundle must contain exactly the bytes the web build loads from
+// the CDN. bootstrap.js holds the SRI hashes; any mismatch stops the build.
+const bootstrap = readFileSync(resolve(root, "bootstrap.js"), "utf8");
+const expectedIntegrity = Object.fromEntries(
+  [...bootstrap.matchAll(/url:"https:\/\/[^"]+\/([^"/]+)", integrity:"(sha384-[^"]+)"/g)].map(m => [m[1], m[2]])
+);
+const sri = file => `sha384-${createHash("sha384").update(readFileSync(file)).digest("base64")}`;
+
 for(const [srcRel,dstRel] of files){
   const src = resolve(root, srcRel);
   const dst = resolve(root, dstRel);
   if(!existsSync(src)){
-    throw new Error(`Missing dependency file: ${srcRel}. Run npm install first.`);
+    throw new Error(`Missing dependency file: ${srcRel}. Run npm ci first.`);
+  }
+  const name = srcRel.split("/").pop();
+  const expected = expectedIntegrity[name];
+  if(!expected) throw new Error(`No pinned integrity in bootstrap.js for ${name}`);
+  const actual = sri(src);
+  if(actual !== expected){
+    throw new Error(`Integrity mismatch for ${srcRel}: ${actual} != ${expected}. Run npm ci with package-lock.json.`);
   }
   mkdirSync(dirname(dst), { recursive:true });
   copyFileSync(src,dst);

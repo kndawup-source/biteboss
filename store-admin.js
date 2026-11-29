@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/82.20" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/82.90" } }
       })
     : null;
 
@@ -73,12 +73,14 @@
 
     $("#storeActivationForm")?.addEventListener("submit", async event => {
       event.preventDefault();
-      const form = new FormData(event.currentTarget);
+      // event.currentTarget is null after the first await; keep the element.
+      const formEl = event.currentTarget;
+      const form = new FormData(formEl);
       const code = String(form.get("activation_code") || "").trim().toUpperCase();
       const username = String(form.get("store_id") || "").trim().toLowerCase();
       const pin = String(form.get("pin") || "").trim();
       const status = $("#storeActivationStatus");
-      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      const submit = formEl.querySelector('button[type="submit"]');
 
       if(submit?.disabled) return;
       if(!code) return setText("#storeActivationStatus", "활성화 코드를 입력하세요.");
@@ -87,6 +89,7 @@
 
       if(submit) submit.disabled = true;
       if(status) status.textContent = "계정을 만드는 중…";
+      let activated = false;
       try{
         await ensureStoreAuthSession();
         const { data, error } = await storeSb.rpc("biteboss_store_activate", {
@@ -96,9 +99,9 @@
         });
         if(error) throw error;
         if(!data?.ok) throw new Error(data?.error || "STORE_ACTIVATION_FAILED");
-        event.currentTarget.reset();
+        activated = true;
+        formEl.reset();
         if(status) status.textContent = "등록 완료";
-        await restoreStoreSession();
       }catch(error){
         const message = String(error?.message || error);
         const text = message.includes("INVALID_OR_EXPIRED_CODE") ? "활성화 코드가 올바르지 않거나 만료되었습니다."
@@ -110,17 +113,31 @@
       }finally{
         if(submit) submit.disabled = false;
       }
+
+      // The account already exists at this point. A failure while opening the
+      // session must not be reported as an activation failure.
+      if(activated){
+        try{
+          await restoreStoreSession();
+        }catch(error){
+          console.error("BiteBoss store session after activation:", error);
+          if(status) status.textContent = "등록 완료 · 새로 만든 ID와 PIN으로 로그인하세요.";
+          $("#storeActivationForm")?.classList.add("hidden");
+          $("#storeLoginForm")?.classList.remove("hidden");
+        }
+      }
     });
   }
 
   function bindLogin(){
     $("#storeLoginForm")?.addEventListener("submit", async event => {
       event.preventDefault();
-      const form = new FormData(event.currentTarget);
+      const formEl = event.currentTarget;
+      const form = new FormData(formEl);
       const username = String(form.get("store_id") || "").trim().toLowerCase();
       const pin = String(form.get("pin") || "").trim();
       const status = $("#storeLoginStatus");
-      const submit = event.currentTarget.querySelector('button[type="submit"]');
+      const submit = formEl.querySelector('button[type="submit"]');
 
       if(submit?.disabled) return;
       if(!username || !/^\d{6}$/.test(pin)){
@@ -418,7 +435,21 @@
 
   async function saveStoreInfo(event){
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formEl = event.currentTarget;
+    return withFormLock(formEl, () => saveStoreInfoOnce(formEl));
+  }
+
+  async function saveStoreInfoOnce(formEl){
+    if(!currentStore) return;
+    const form = new FormData(formEl);
+    const socialFields = ["website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"];
+    const social = {};
+    for(const key of socialFields){
+      const raw = String(form.get(key) || "").trim();
+      const normalized = normalizeExternalUrl(raw);
+      if(raw && !normalized) return alert("링크는 http:// 또는 https:// 로 시작하는 주소만 저장할 수 있습니다.");
+      social[key] = normalized || null;
+    }
     const { error } = await storeSb.rpc("biteboss_update_store", {
       p_store_id:currentStore.id,
       p_name:String(form.get("name") || "").trim(),
@@ -431,14 +462,13 @@
       p_notice:String(form.get("notice") || "").trim()
     });
     if(error) return alert(error.message);
-    const socialUpdate = await storeSb.from("biteboss_stores").update({
-      website_url:String(form.get("website_url") || "").trim() || null,
-      instagram_url:String(form.get("instagram_url") || "").trim() || null,
-      youtube_url:String(form.get("youtube_url") || "").trim() || null,
-      tiktok_url:String(form.get("tiktok_url") || "").trim() || null,
-      naver_blog_url:String(form.get("naver_blog_url") || "").trim() || null
-    }).eq("id",currentStore.id);
-    if(socialUpdate.error) return alert(socialUpdate.error.message);
+    const socialUpdate = await storeSb.from("biteboss_stores").update(social).eq("id",currentStore.id).select("id");
+    try{
+      requireAffectedRows(socialUpdate, "SNS 링크 저장");
+    }catch(updateError){
+      await refreshStore().catch(() => undefined);
+      return alert(updateError.message);
+    }
     await refreshStore();
   }
 
@@ -460,6 +490,7 @@
     if(!currentStore) return;
     const formEl=event.currentTarget;
     const button=formEl.querySelector('button[type="submit"]');
+    if(button?.disabled) return;
     const slug=String(new FormData(formEl).get("slug") || "").trim().toLowerCase();
     if(button){ button.disabled=true; button.classList.remove("is-saved"); button.textContent="저장 중…"; }
     setText("#storeSeoStatus","저장 중…");
@@ -539,7 +570,7 @@
         <button class="text-btn danger-text" data-delete-store-video="${escapeAttr(item.id)}" type="button">삭제</button>
       </article>`;
     }).join("") || `<div class="timeline-item muted">등록된 영상이 없습니다.</div>`;
-    $$("[data-delete-store-video]").forEach(button=>button.onclick=()=>deleteStoreVideo(button.dataset.deleteStoreVideo));
+    $$("[data-delete-store-video]").forEach(button=>button.onclick=()=>withButtonLock(button,()=>deleteStoreVideo(button.dataset.deleteStoreVideo)));
   }
 
   async function syncSharedStoreSettings({force=false}={}){
@@ -579,8 +610,12 @@
 
   async function saveStoreVideo(event){
     event.preventDefault();
+    const formEl=event.currentTarget;
+    return withFormLock(formEl, () => saveStoreVideoOnce(formEl));
+  }
+  async function saveStoreVideoOnce(formEl){
     if(!currentStore) return;
-    const form=new FormData(event.currentTarget);
+    const form=new FormData(formEl);
     const url=String(form.get("video_url") || "").trim();
     if(!url) return setText("#storeVideoStatus","YouTube 주소를 입력하세요.");
     setText("#storeVideoStatus","추가 중…");
@@ -607,27 +642,96 @@
     box.innerHTML = (data || []).map(photo => `
       <article class="store-photo-card">
         <img src="${escapeAttr(photo.image_url)}" alt="" />
-        <div><strong>${escapeHtml(photo.caption || (photo.is_cover ? "대표 사진" : "매장 사진"))}</strong><button class="badge bad" data-delete-photo="${escapeAttr(photo.id)}" data-photo-path="${escapeAttr(photo.storage_path || "")}" type="button">삭제</button></div>
+        <div><strong>${escapeHtml(photo.caption || (photo.is_cover ? "대표 사진" : "매장 사진"))}</strong><button class="badge bad" data-delete-photo="${escapeAttr(photo.id)}" type="button">삭제</button></div>
       </article>
     `).join("") || `<div class="timeline-item muted">등록된 사진이 없습니다.</div>`;
-    $$("[data-delete-photo]").forEach(btn => btn.onclick = async () => {
-      const storagePath = btn.dataset.photoPath || "";
-      if(storagePath){
-        const removed = await storeSb.storage.from("biteboss-store-images").remove([storagePath]);
-        if(removed.error) return alert(removed.error.message);
+    $$("[data-delete-photo]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
+      if(!confirm("이 사진을 삭제할까요?")) return;
+      try{
+        await deleteStorePhoto(btn.dataset.deletePhoto);
+      }catch(error){
+        console.error("BiteBoss photo delete:", error);
+        alert(error?.message || "사진을 삭제하지 못했습니다.");
       }
-      const { error:deleteError } = await storeSb.from("biteboss_store_photos").delete().eq("id", btn.dataset.deletePhoto);
-      if(deleteError) return alert(deleteError.message);
       await loadPhotos();
-    });
+      await refreshStoreRow().catch(() => undefined);
+    }));
   }
+
+  // DB first (atomic RPC when available), file last. A failed DB step never
+  // leaves the store pointing at a deleted file; a failed file removal only
+  // leaves an unreferenced object in storage.
+  async function deleteStorePhoto(photoId){
+    if(!currentStore || !photoId) return;
+    let storagePath = "";
+    const rpcResult = await storeSb.rpc("biteboss_store_delete_photo_v8289", { p_photo_id:photoId });
+    if(!rpcResult.error){
+      if(!rpcResult.data?.ok) throw new Error(rpcErrorMessage(rpcResult.data?.error, "사진을 삭제하지 못했습니다."));
+      storagePath = String(rpcResult.data.storage_path || "");
+      if(Object.prototype.hasOwnProperty.call(rpcResult.data, "store_photo_url")){
+        currentStore.photo_url = rpcResult.data.store_photo_url || null;
+      }
+    }else if(isMissingRpcError(rpcResult.error)){
+      storagePath = await deleteStorePhotoLegacy(photoId);
+    }else{
+      throw rpcResult.error;
+    }
+    if(storagePath){
+      const removed = await storeSb.storage.from("biteboss-store-images").remove([storagePath]);
+      if(removed.error) console.warn("BiteBoss photo file cleanup:", storagePath, removed.error);
+    }
+  }
+
+  async function deleteStorePhotoLegacy(photoId){
+    const deleted = await storeSb.from("biteboss_store_photos")
+      .delete()
+      .eq("id", photoId)
+      .eq("store_id", currentStore.id)
+      .select("id,image_url,storage_path,is_cover");
+    const [row] = requireAffectedRows(deleted, "사진 삭제");
+    const wasStoreCover = Boolean(row.is_cover) || (row.image_url && String(currentStore.photo_url || "") === String(row.image_url));
+    if(wasStoreCover){
+      const next = await storeSb.from("biteboss_store_photos")
+        .select("id,image_url")
+        .eq("store_id", currentStore.id)
+        .order("sort_order")
+        .order("created_at", { ascending:false })
+        .limit(1);
+      if(next.error) throw next.error;
+      const nextPhoto = Array.isArray(next.data) ? next.data[0] : null;
+      if(nextPhoto){
+        requireAffectedRows(
+          await storeSb.from("biteboss_store_photos").update({ is_cover:true }).eq("id", nextPhoto.id).select("id"),
+          "대표 사진 변경"
+        );
+      }
+      const nextUrl = nextPhoto?.image_url || null;
+      requireAffectedRows(
+        await storeSb.from("biteboss_stores").update({ photo_url:nextUrl, updated_at:new Date().toISOString() }).eq("id", currentStore.id).select("id"),
+        "대표 이미지 동기화"
+      );
+      currentStore.photo_url = nextUrl;
+    }
+    return String(row.storage_path || "");
+  }
+
+  let photoUploadBusy = false;
 
   async function quickAddPhoto(event){
     const input = event.currentTarget;
     const file = input?.files?.[0];
     if(!(file instanceof File) || !file.size) return;
+    if(photoUploadBusy){
+      input.value = "";
+      return;
+    }
 
     const status = $("#photoUploadStatus");
+    const inputs = [$("#cameraPhotoInput"), $("#libraryPhotoInput")].filter(Boolean);
+    const buttons = [$("#takePhotoBtn"), $("#choosePhotoBtn"), $("#quickPhotoBtn")].filter(Boolean);
+    photoUploadBusy = true;
+    inputs.forEach(item => { item.disabled = true; });
+    buttons.forEach(item => { item.disabled = true; });
     if(status) status.textContent = "사진을 저장하는 중…";
     try{
       await uploadStorePhoto(file);
@@ -637,36 +741,72 @@
       console.error(error);
       if(status) status.textContent = `사진 등록 실패 · ${error?.message || "다시 시도해주세요."}`;
     }finally{
+      photoUploadBusy = false;
+      inputs.forEach(item => { item.disabled = false; });
+      buttons.forEach(item => { item.disabled = false; });
       input.value = "";
       setTimeout(() => { if(status) status.textContent = ""; }, 2500);
     }
   }
 
   async function uploadStorePhoto(file){
+    if(!currentStore) throw new Error("매장을 먼저 불러오세요.");
     const blob = await imageFileToJpegBlob(file, 1600, 1600, 0.88);
     const path = `${currentStore.id}/${crypto.randomUUID()}.jpg`;
     const upload = await storeSb.storage.from("biteboss-store-images").upload(path, blob, { contentType:"image/jpeg", cacheControl:"86400" });
     if(upload.error) throw upload.error;
 
     const publicData = storeSb.storage.from("biteboss-store-images").getPublicUrl(path).data;
-    const shouldCover = !currentStore.photo_url;
-    if(shouldCover){
-      await storeSb.from("biteboss_store_photos").update({ is_cover:false }).eq("store_id", currentStore.id);
+    try{
+      const rpcResult = await storeSb.rpc("biteboss_store_add_photo_v8289", {
+        p_store_id:currentStore.id,
+        p_image_url:publicData.publicUrl,
+        p_storage_path:path
+      });
+      if(!rpcResult.error){
+        if(!rpcResult.data?.ok) throw new Error(rpcErrorMessage(rpcResult.data?.error, "사진을 저장하지 못했습니다."));
+        if(rpcResult.data.store_photo_url) currentStore.photo_url = rpcResult.data.store_photo_url;
+        return;
+      }
+      if(!isMissingRpcError(rpcResult.error)) throw rpcResult.error;
+      await addStorePhotoLegacy(publicData.publicUrl, path);
+    }catch(error){
+      // No DB row references the uploaded file: remove it so storage and DB stay consistent.
+      const cleanup = await storeSb.storage.from("biteboss-store-images").remove([path]);
+      if(cleanup.error) console.warn("BiteBoss photo upload cleanup:", path, cleanup.error);
+      throw error;
     }
+  }
+
+  async function addStorePhotoLegacy(imageUrl, path){
+    const shouldCover = !currentStore.photo_url;
     const inserted = await storeSb.from("biteboss_store_photos").insert({
       store_id:currentStore.id,
-      image_url:publicData.publicUrl,
+      image_url:imageUrl,
       storage_path:path,
       caption:"",
-      is_cover:shouldCover,
+      is_cover:false,
       sort_order:0
-    });
-    if(inserted.error) throw inserted.error;
+    }).select("id");
+    const [row] = requireAffectedRows(inserted, "사진 저장");
 
     if(shouldCover){
-      const updated = await storeSb.from("biteboss_stores").update({ photo_url:publicData.publicUrl, updated_at:new Date().toISOString() }).eq("id", currentStore.id);
-      if(updated.error) throw updated.error;
-      currentStore.photo_url = publicData.publicUrl;
+      try{
+        const cleared = await storeSb.from("biteboss_store_photos").update({ is_cover:false }).eq("store_id", currentStore.id).neq("id", row.id);
+        if(cleared.error) throw cleared.error;
+        requireAffectedRows(
+          await storeSb.from("biteboss_store_photos").update({ is_cover:true }).eq("id", row.id).select("id"),
+          "대표 사진 지정"
+        );
+        requireAffectedRows(
+          await storeSb.from("biteboss_stores").update({ photo_url:imageUrl, updated_at:new Date().toISOString() }).eq("id", currentStore.id).select("id"),
+          "대표 이미지 저장"
+        );
+        currentStore.photo_url = imageUrl;
+      }catch(error){
+        await storeSb.from("biteboss_store_photos").delete().eq("id", row.id);
+        throw error;
+      }
     }
   }
 
@@ -678,29 +818,85 @@
     box.innerHTML = (data || []).map(item => `
       <article class="store-card"><div><strong>${escapeHtml(item.name)}</strong><div class="meta">${item.price ? `${Number(item.price).toLocaleString("ko-KR")}원` : "가격 미정"}${item.is_signature ? " · Signature" : ""}</div>${item.description ? `<div class="meta">${escapeHtml(item.description)}</div>` : ""}</div><button class="badge bad" data-delete-menu="${escapeAttr(item.id)}" type="button">삭제</button></article>
     `).join("") || `<div class="timeline-item muted">등록된 메뉴가 없습니다.</div>`;
-    $$("[data-delete-menu]").forEach(btn => btn.onclick = async () => {
-      const result = await storeSb.from("biteboss_menu_items").delete().eq("id", btn.dataset.deleteMenu);
-      if(result.error) return alert(result.error.message);
+    $$("[data-delete-menu]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
+      const result = await storeSb.from("biteboss_menu_items").delete().eq("id", btn.dataset.deleteMenu).eq("store_id", currentStore.id).select("id");
+      try{
+        requireAffectedRows(result, "메뉴 삭제");
+      }catch(error){
+        alert(error.message);
+      }
       await loadMenu();
-    });
+    }));
   }
 
   async function addMenu(event){
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const isSignature = String(form.get("is_signature")) === "true";
-    if(isSignature) await storeSb.from("biteboss_menu_items").update({ is_signature:false }).eq("store_id", currentStore.id);
-    const result = await storeSb.from("biteboss_menu_items").insert({
+    const formEl = event.currentTarget;
+    return withFormLock(formEl, async () => {
+      if(!currentStore) return;
+      const form = new FormData(formEl);
+      const isSignature = String(form.get("is_signature")) === "true";
+      const name = String(form.get("name") || "").trim();
+      const rawPrice = String(form.get("price") || "").trim();
+      const price = rawPrice ? Number(rawPrice) : null;
+      if(!name) return alert("메뉴 이름을 입력하세요.");
+      if(price !== null && (!Number.isFinite(price) || price < 0)) return alert("가격은 0 이상의 숫자로 입력하세요.");
+      const description = String(form.get("description") || "").trim();
+
+      try{
+        await saveMenuItem({ name, price, description, isSignature });
+      }catch(error){
+        console.error("BiteBoss menu save:", error);
+        await loadMenu();
+        return alert(error?.message || "메뉴를 저장하지 못했습니다.");
+      }
+      formEl.reset();
+      await loadMenu();
+    });
+  }
+
+  // Signature change = "clear previous + insert new" in one DB transaction
+  // (biteboss_store_add_menu_item_v8289). The legacy path compensates on failure.
+  async function saveMenuItem({ name, price, description, isSignature }){
+    const rpcResult = await storeSb.rpc("biteboss_store_add_menu_item_v8289", {
+      p_store_id:currentStore.id,
+      p_name:name,
+      p_price:price,
+      p_description:description,
+      p_is_signature:isSignature
+    });
+    if(!rpcResult.error){
+      if(!rpcResult.data?.ok) throw new Error(rpcErrorMessage(rpcResult.data?.error, "메뉴를 저장하지 못했습니다."));
+      return;
+    }
+    if(!isMissingRpcError(rpcResult.error)) throw rpcResult.error;
+
+    let previousSignatureIds = [];
+    if(isSignature){
+      const cleared = await storeSb.from("biteboss_menu_items")
+        .update({ is_signature:false })
+        .eq("store_id", currentStore.id)
+        .eq("is_signature", true)
+        .select("id");
+      if(cleared.error) throw cleared.error;
+      previousSignatureIds = (cleared.data || []).map(row => row.id);
+    }
+    const inserted = await storeSb.from("biteboss_menu_items").insert({
       store_id:currentStore.id,
-      name:String(form.get("name") || "").trim(),
-      price:form.get("price") ? Number(form.get("price")) : null,
-      description:String(form.get("description") || "").trim(),
+      name,
+      price,
+      description,
       is_signature:isSignature,
       is_active:true
-    });
-    if(result.error) return alert(result.error.message);
-    event.currentTarget.reset();
-    await loadMenu();
+    }).select("id");
+    try{
+      requireAffectedRows(inserted, "메뉴 저장");
+    }catch(error){
+      if(previousSignatureIds.length){
+        await storeSb.from("biteboss_menu_items").update({ is_signature:true }).in("id", previousSignatureIds);
+      }
+      throw error;
+    }
   }
 
   async function loadQr(){
@@ -738,14 +934,33 @@
       return;
     }
 
-    const qrUrl = `https://quickchart.io/qr?text=${encodeURIComponent(link)}&size=480&margin=2&ecLevel=M&dark=000000&light=ffffff&format=png`;
-    image.onload = () => image.classList.remove("qr-error");
-    image.onerror = () => {
+    image.removeAttribute("src");
+    image.onload = null;
+    image.onerror = null;
+    try {
+      if (typeof window.QRCode !== "function") throw new Error("QR_LIBRARY_UNAVAILABLE");
+      // Render locally. Never include the claim link in a network request or log.
+      const target = document.createElement("div");
+      new window.QRCode(target, { text:link, width:480, height:480,
+        colorDark:"#000000", colorLight:"#ffffff", correctLevel:window.QRCode.CorrectLevel.M });
+      const source = target.querySelector("canvas");
+      if (!source) throw new Error("QR_CANVAS_UNAVAILABLE");
+      const output = document.createElement("canvas");
+      // White quiet zone >= four modules even for a version-1 QR.
+      output.width = output.height = 672;
+      const ctx = output.getContext("2d");
+      if (!ctx) throw new Error("QR_CANVAS_UNAVAILABLE");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 672, 672);
+      ctx.drawImage(source, 96, 96);
+      image.alt = "BiteBoss claim QR";
+      image.classList.remove("qr-error");
+      image.src = output.toDataURL("image/png");
+    } catch {
+      image.removeAttribute("src");
       image.classList.add("qr-error");
-      image.alt = "QR image failed to load";
-      console.error("BiteBoss QR image failed to load", qrUrl);
-    };
-    image.src = qrUrl;
+      image.alt = "QR image unavailable — copy link instead";
+    }
   }
 
   async function copyQr(){
@@ -810,21 +1025,26 @@
       `;
     }).join("") || `<div class="timeline-item muted">등록된 혜택이 없습니다.</div>`;
 
-    $$("[data-delete-offer]").forEach(btn => btn.onclick = async () => {
+    $$("[data-delete-offer]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
       const { data:result, error:deleteError } = await storeSb.rpc("biteboss_store_delete_offer", {
         p_store_id:currentStore.id,
         p_offer_id:btn.dataset.deleteOffer
       });
       if(deleteError || !result?.ok) return alert(deleteError?.message || result?.error || "삭제 실패");
       await loadOffers();
-    });
+    }));
   }
 
   async function addOffer(event){
     event.preventDefault();
+    const formEl = event.currentTarget;
+    return withFormLock(formEl, () => addOfferOnce(formEl));
+  }
+
+  async function addOfferOnce(formEl){
     if(!currentStore) return;
 
-    const form = new FormData(event.currentTarget);
+    const form = new FormData(formEl);
     const { data, error } = await storeSb.rpc("biteboss_store_upsert_offer", {
       p_store_id:currentStore.id,
       p_offer_id:null,
@@ -836,12 +1056,17 @@
 
     if(error || !data?.ok) return alert(error?.message || data?.error || "혜택 저장 실패");
 
-    event.currentTarget.reset();
+    formEl.reset();
     await loadOffers();
   }
 
   async function redeemBenefitPass(event){
     event.preventDefault();
+    const formEl = event.currentTarget;
+    return withFormLock(formEl, redeemBenefitPassOnce);
+  }
+
+  async function redeemBenefitPassOnce(){
     if(!currentStore) return;
 
     const tokenInput = $("#benefitPassToken");
@@ -958,6 +1183,70 @@
   function formatRemaining(value){ const diff = new Date(value).getTime() - Date.now(); if(diff <= 0) return "만료"; const m = Math.ceil(diff/60000); if(m < 60) return `${m}분`; return `${Math.floor(m/60)}시간${m%60 ? ` ${m%60}분` : ""}`; }
   function formatDate(value){ return value ? new Date(value).toLocaleString("ko-KR") : "-"; }
   function setText(selector, value){ const el = $(selector); if(el) el.textContent = String(value ?? ""); }
+  // Duplicate-submit guard for forms: one in-flight submission per form.
+  async function withFormLock(formEl, task){
+    if(!formEl || formEl.dataset.busy === "1") return undefined;
+    const submit = formEl.querySelector('button[type="submit"]');
+    formEl.dataset.busy = "1";
+    if(submit) submit.disabled = true;
+    try{
+      return await task();
+    }finally{
+      delete formEl.dataset.busy;
+      if(submit) submit.disabled = false;
+    }
+  }
+
+  async function withButtonLock(button, task){
+    if(!button || button.disabled) return undefined;
+    button.disabled = true;
+    try{
+      return await task();
+    }finally{
+      if(button.isConnected) button.disabled = false;
+    }
+  }
+
+  // PostgREST reports success with 0 rows when RLS filters the target. Writes
+  // done with .select() must therefore prove that at least one row changed.
+  function requireAffectedRows(result, label){
+    if(result?.error) throw result.error;
+    const rows = Array.isArray(result?.data) ? result.data : [];
+    if(!rows.length) throw new Error(`${label}: 변경된 데이터가 없습니다. 권한 또는 대상을 확인하세요.`);
+    return rows;
+  }
+
+  function isMissingRpcError(error){
+    const code = String(error?.code || "");
+    const message = String(error?.message || "");
+    return code === "PGRST202" || code === "42883" || /Could not find the function/i.test(message);
+  }
+
+  function rpcErrorMessage(code, fallback){
+    return ({
+      NOT_FOUND_OR_FORBIDDEN:"대상을 찾을 수 없거나 권한이 없습니다.",
+      INVALID_INPUT:"입력값을 확인하세요.",
+      STORE_NOT_FOUND:"매장을 찾을 수 없습니다."
+    })[String(code || "")] || fallback;
+  }
+
+  function normalizeExternalUrl(value){
+    const raw = String(value || "").trim();
+    if(!raw) return "";
+    try{
+      const url = new URL(raw);
+      return ["http:","https:"].includes(url.protocol) ? url.href : "";
+    }catch{
+      return "";
+    }
+  }
+
+  async function refreshStoreRow(){
+    if(!currentStore) return;
+    const fresh = await storeSb.from("biteboss_stores").select("*").eq("id", currentStore.id).single();
+    if(!fresh.error && fresh.data) currentStore = fresh.data;
+  }
+
   function escapeHtml(value){ return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c])); }
   function escapeAttr(value){ return escapeHtml(value).replace(/`/g, "&#096;"); }
 

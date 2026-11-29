@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "82.20";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "82.90";
 
   const isNative = (() => {
     try{
@@ -18,10 +18,28 @@
     return `${base}${clean}?v=${encodeURIComponent(ASSET_VERSION)}`;
   };
 
-  const loadScript = src => new Promise((resolve, reject) => {
+  const CDN = Object.freeze({
+    leafletCss:{ url:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css", integrity:"sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" },
+    supabase:{ url:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js", integrity:"sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" },
+    scanner:{ url:"https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js", integrity:"sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" },
+    qrcode:{ url:"https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js", integrity:"sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" },
+    leaflet:{ url:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", integrity:"sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" }
+  });
+
+  const applyIntegrity = (element, dep) => {
+    if(dep?.integrity){
+      element.integrity = dep.integrity;
+      element.crossOrigin = "anonymous";
+      element.referrerPolicy = "no-referrer";
+    }
+  };
+
+  const loadScript = dep => new Promise((resolve, reject) => {
+    const src = typeof dep === "string" ? dep : dep.url;
     const script = document.createElement("script");
     script.src = src;
     script.async = false;
+    applyIntegrity(script, typeof dep === "string" ? null : dep);
     script.onload = () => resolve(src);
     script.onerror = () => {
       script.remove();
@@ -30,10 +48,12 @@
     document.head.appendChild(script);
   });
 
-  const loadCss = href => new Promise((resolve, reject) => {
+  const loadCss = dep => new Promise((resolve, reject) => {
+    const href = dep.url;
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = href;
+    applyIntegrity(link, dep);
     link.onload = () => resolve(href);
     link.onerror = () => {
       link.remove();
@@ -52,19 +72,16 @@
   };
 
   (async () => {
+    // Web builds load exact, integrity-checked CDN versions. The hashes match the
+    // npm tarballs pinned in package.json / package-lock.json (see
+    // scripts/vendor.mjs for the native copies).
     const deps = isNative ? {
-      leafletCss:"./vendor/leaflet.css",
-      supabase:"./vendor/supabase.js",
-      scanner:"./vendor/html5-qrcode.min.js",
-      qrcode:"./vendor/qrcode.min.js",
-      leaflet:"./vendor/leaflet.js"
-    } : {
-      leafletCss:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
-      supabase:"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js",
-      scanner:"https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js",
-      qrcode:"https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js",
-      leaflet:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-    };
+      leafletCss:{ url:"./vendor/leaflet.css" },
+      supabase:{ url:"./vendor/supabase.js" },
+      scanner:{ url:"./vendor/html5-qrcode.min.js" },
+      qrcode:{ url:"./vendor/qrcode.min.js" },
+      leaflet:{ url:"./vendor/leaflet.js" }
+    } : CDN;
 
     await loadCss(deps.leafletCss);
 

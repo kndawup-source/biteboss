@@ -1,3 +1,18 @@
+# BiteBoss 0.82.89 안정화 업데이트 적용 순서
+
+1. Supabase SQL Editor에서 `sql/biteboss-82.89-stabilization.sql` 실행 (기존 데이터 변경 없음, 추가만 함).
+   - 실행 중 WARNING이 나오면 `sql/biteboss-82.89-verification.sql`의 V8(F1/F2)로 중복 데이터를 먼저 정리합니다.
+2. 같은 파일 실행 후 `sql/biteboss-82.89-verification.sql`을 실행해 결과를 확인합니다 (읽기 전용).
+3. Vercel 환경 변수: 기존 `KAKAO_REST_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+   선택: `BITEBOSS_ALLOWED_ORIGINS`(프리뷰 도메인 등 추가 Origin, 쉼표 구분), `BITEBOSS_RATE_LIMIT_SALT`, `BITEBOSS_IMPORT_LIMIT_GLOBAL_PER_HOUR`(기본 1500).
+4. 웹 배포 후 `/store/<slug>` 페이지 소스에서 canonical·og:url·JSON-LD가 매장별로 바뀌는지 확인합니다.
+5. 네이티브 빌드: `npm ci` → `npm run build:native` → `npm run prepare:ios`.
+
+1번(SQL)을 적용하기 전에 웹을 배포하면 자동 매장 수집은 안전하게 중단되고(`IMPORT_GUARD_UNAVAILABLE`),
+매장 관리자 사진/메뉴 저장과 사이트맵은 이전 방식으로 동작합니다.
+
+---
+
 # BiteBoss 2.0 — 통합 Supabase 적용 순서
 
 ## 1. 통합 Supabase 설정

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/store-seo.js": {
+      "includeFiles": "index.html"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -25,7 +30,16 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' data: blob: https://imumpyumchvctrpmfngr.supabase.co wss://imumpyumchvctrpmfngr.supabase.co https://biteboss.dasaft.com; frame-src https://www.youtube-nocookie.com https://www.youtube.com; worker-src 'self' blob:; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/service-worker.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }
@@ -37,7 +51,7 @@
     },
     {
       "source": "/store/:slug",
-      "destination": "/index.html"
+      "destination": "/api/store-seo?slug=:slug"
     },
     {
       "source": "/news/:slug",

@@ -2,46 +2,107 @@
 // GitHub path: /api/nearby-stores.js
 //
 // Required Vercel Environment Variables:
-// KAKAO_REST_API_KEY
-// SUPABASE_URL
-// SUPABASE_ANON_KEY
-// SUPABASE_SERVICE_ROLE_KEY
+//   KAKAO_REST_API_KEY
+//   SUPABASE_URL
+//   SUPABASE_ANON_KEY
+//   SUPABASE_SERVICE_ROLE_KEY
+//
+// Optional Vercel Environment Variables:
+//   BITEBOSS_ALLOWED_ORIGINS      comma separated extra origins (e.g. preview domains)
+//   BITEBOSS_RATE_LIMIT_SALT      salt for the hashed IP rate-limit bucket
+//   BITEBOSS_IMPORT_LIMIT_GLOBAL_PER_HOUR (default 1500)
 //
 // The service-role key stays server-side only. Never place it in app-config.js.
+//
+// 82.89 data-protection contract
+// - Auto import only INSERTS brand-new Kakao places (ON CONFLICT DO NOTHING).
+//   Existing rows are never overwritten: partnership, status, notice, photo,
+//   hours, brand, name, address, phone and coordinates stay as operated.
+// - A manually registered store that matches a Kakao place only receives the
+//   provider identity (provider / provider_place_id) when it has none yet.
+// - Each sync cell is protected by an atomic DB lock
+//   (biteboss_import_cell_acquire_v8289) so concurrent requests cannot import
+//   the same area twice.
+// - Per-user, per-IP and service-wide rate limits are enforced atomically in
+//   the DB (biteboss_api_rate_check_v8289). If the guard RPCs are missing the
+//   import fails closed instead of calling Kakao without limits.
+
+const crypto = require("node:crypto");
 
 const KAKAO_CATEGORY_CODES = ["FD6", "CE7"]; // restaurant, cafe
 
-// Nearby discovery should react to movement.
-// The previous 24h + ~1km cell cache could prevent a moved user
-// from refreshing stores around the new GPS position.
 const SYNC_TTL_MINUTES = 120;
+const CELL_LOCK_SECONDS = 30;
 
 // Kakao Local category search supports up to 15 results per page.
-// Three pages gives up to 45 results per category and keeps
-// server/API load bounded.
 const KAKAO_PAGE_SIZE = 15;
 const KAKAO_MAX_PAGES = 3;
 
+// The client may request any radius inside the accepted range, but the
+// server only ever searches one of these buckets. This keeps the cell cache
+// effective (radius 999/1000/1001 no longer create separate cache keys).
+const RADIUS_BUCKETS_M = Object.freeze([300, 500, 1000, 2000]);
+const RADIUS_MIN_M = 300;
+const RADIUS_MAX_M = 2000;
+
+const KAKAO_TIMEOUT_MS = 4000;
+const SUPABASE_TIMEOUT_MS = 5000;
+const KAKAO_TOTAL_BUDGET_MS = 7000;
+
+const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
+  "https://biteboss.dasaft.com",
+  "capacitor://localhost",
+  "ionic://localhost",
+  "https://localhost",
+  "http://localhost"
+]);
+
+class PublicError extends Error{
+  constructor(status, code, logDetail){
+    super(code);
+    this.status = status;
+    this.code = code;
+    this.logDetail = logDetail || "";
+  }
+}
 
 module.exports = async function handler(req, res){
-  if(req.method !== "GET"){
-    res.setHeader("Allow", "GET");
-    return res.status(405).json({ error:"METHOD_NOT_ALLOWED" });
+  const origin = String(req.headers.origin || "").trim();
+  const originAllowed = isOriginAllowed(origin);
+
+  if(origin && originAllowed){
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Accept, Content-Type");
+    res.setHeader("Access-Control-Max-Age", "600");
+  }
+
+  if(req.method === "OPTIONS"){
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(originAllowed ? 204 : 403).end();
   }
 
   res.setHeader("Cache-Control", "no-store");
 
+  if(origin && !originAllowed){
+    return res.status(403).json({ error:"ORIGIN_NOT_ALLOWED" });
+  }
+
+  if(req.method !== "GET"){
+    res.setHeader("Allow", "GET, OPTIONS");
+    return res.status(405).json({ error:"METHOD_NOT_ALLOWED" });
+  }
+
   const env = readEnv();
   if(!env.ok){
-    return res.status(500).json({
-      error:"SERVER_CONFIG_MISSING",
-      missing:env.missing
-    });
+    console.error("BiteBoss nearby import: missing env", env.missing.join(","));
+    return res.status(500).json({ error:"SERVER_CONFIG_MISSING" });
   }
 
   const lat = numberInRange(req.query.lat, -90, 90);
   const lng = numberInRange(req.query.lng, -180, 180);
-  const radius = integerInRange(req.query.radius ?? 1000, 300, 2000);
+  const radius = normalizeRadius(req.query.radius ?? 1000);
 
   if(lat === null || lng === null || radius === null){
     return res.status(400).json({ error:"INVALID_LOCATION" });
@@ -52,36 +113,63 @@ module.exports = async function handler(req, res){
     return res.status(401).json({ error:"AUTH_REQUIRED" });
   }
 
-  const authUser = await verifySupabaseUser(env, token);
-  if(!authUser){
-    return res.status(401).json({ error:"INVALID_SESSION" });
-  }
-
+  let lockToken = "";
   const cellKey = makeCellKey(lat, lng, radius);
 
   try{
-    // Discovery is cell/TTL based, never store-count based.
-    // A populated BiteBoss area can still contain Kakao places that have
-    // never been imported, so an existing-store threshold must not block
-    // discovery. The cell cache alone prevents repeated API work.
-    const existingNearby = await getExistingNearbyStores(env, lat, lng, radius);
-    const existingCount = Array.isArray(existingNearby) ? existingNearby.length : 0;
-    const recent = await getRecentSync(env, cellKey);
+    const authUser = await verifySupabaseUser(env, token);
+    const userId = String(authUser?.id || "").trim();
+    if(!userId){
+      return res.status(401).json({ error:"INVALID_SESSION" });
+    }
 
-    if(recent){
+    const ipBucket = hashIp(readClientIp(req), env.rateLimitSalt);
+
+    // Every request (even cache hits) is bounded per user and per IP.
+    const requestGate = await checkRateLimits(env, [
+      { key:`nearby:req:user:${userId}`, window_seconds:600, limit:60 },
+      ...(ipBucket ? [{ key:`nearby:req:ip:${ipBucket}`, window_seconds:600, limit:180 }] : [])
+    ]);
+    if(!requestGate.allowed){
+      res.setHeader("Retry-After", "600");
+      return res.status(429).json({ error:"RATE_LIMITED" });
+    }
+
+    const lock = await acquireCellLock(env, cellKey);
+    if(!lock.acquired){
+      const existing = await getExistingNearbyStores(env, lat, lng, radius).catch(() => []);
       return res.status(200).json({
         ok:true,
         imported:0,
+        linked:0,
         discovered:0,
-        existing:existingCount,
+        existing:existing.length,
         skipped:true,
-        reason:"RECENTLY_SYNCED",
+        reason:lock.reason === "LOCKED" ? "SYNC_IN_PROGRESS" : "RECENTLY_SYNCED",
         cell_key:cellKey
       });
     }
+    lockToken = lock.token;
 
+    // Only requests that would really call Kakao consume import quota.
+    const importGate = await checkRateLimits(env, [
+      { key:`nearby:import:user:${userId}`, window_seconds:3600, limit:20 },
+      ...(ipBucket ? [{ key:`nearby:import:ip:${ipBucket}`, window_seconds:3600, limit:60 }] : []),
+      { key:"nearby:import:global", window_seconds:3600, limit:env.globalImportLimit }
+    ]);
+    if(!importGate.allowed){
+      await releaseCellLock(env, cellKey, lockToken, false);
+      lockToken = "";
+      res.setHeader("Retry-After", "3600");
+      return res.status(429).json({ error:"RATE_LIMITED" });
+    }
+
+    const existingNearby = await getExistingNearbyStores(env, lat, lng, radius);
     const places = await fetchKakaoPlaces(env.kakaoKey, lat, lng, radius);
     const rows = normalizePlaces(places);
+
+    let insertedCount = 0;
+    let linkedCount = 0;
 
     if(rows.length){
       const existingIdentities = await getStoreIdentityRows(
@@ -90,19 +178,18 @@ module.exports = async function handler(req, res){
       );
       const { linked, remaining } = planStoreReconciliation(rows, existingIdentities);
 
-      const linkFallbackRows = linked.length
-        ? await linkManualStores(env, linked)
-        : [];
-      const rowsToUpsert = [...remaining, ...linkFallbackRows];
-      if(rowsToUpsert.length){
-        await upsertStores(env, rowsToUpsert);
+      if(linked.length){
+        linkedCount = await linkManualStores(env, linked);
+      }
+      if(remaining.length){
+        insertedCount = await insertNewStores(env, remaining);
       }
     }
 
-    // Read again after the upsert so the response reflects the DB
-    // that the client will query immediately after this API returns.
     const refreshedNearby = await getExistingNearbyStores(env, lat, lng, radius);
-    const refreshedCount = Array.isArray(refreshedNearby) ? refreshedNearby.length : 0;
+
+    await releaseCellLock(env, cellKey, lockToken, true);
+    lockToken = "";
 
     await markSynced(env, {
       cell_key:cellKey,
@@ -110,26 +197,34 @@ module.exports = async function handler(req, res){
       latitude:lat,
       longitude:lng,
       radius_m:radius,
-      imported_count:rows.length
-    });
+      imported_count:insertedCount
+    }).catch(error => console.warn("BiteBoss nearby import: legacy sync mark", safeLog(error)));
 
     return res.status(200).json({
       ok:true,
-      imported:rows.length,
+      imported:insertedCount,
+      linked:linkedCount,
       discovered:places.length,
-      existing:refreshedCount,
+      existing:refreshedNearby.length,
       skipped:false,
       cell_key:cellKey
     });
   }catch(error){
-    console.error("BiteBoss nearby import:", error);
-
-    return res.status(500).json({
-      error:"AUTO_IMPORT_FAILED",
-      message:String(error?.message || error)
-    });
+    if(lockToken){
+      await releaseCellLock(env, cellKey, lockToken, false).catch(() => undefined);
+    }
+    console.error("BiteBoss nearby import:", safeLog(error));
+    if(error instanceof PublicError){
+      return res.status(error.status).json({ error:error.code });
+    }
+    return res.status(500).json({ error:"AUTO_IMPORT_FAILED" });
   }
 };
+
+function safeLog(error){
+  if(error instanceof PublicError) return `${error.code} ${error.logDetail}`.trim();
+  return String(error?.message || error).slice(0, 500);
+}
 
 function readEnv(){
   const values = {
@@ -143,11 +238,29 @@ function readEnv(){
     .filter(([,value]) => !String(value || "").trim())
     .map(([key]) => key);
 
+  const globalLimit = Math.round(Number(process.env.BITEBOSS_IMPORT_LIMIT_GLOBAL_PER_HOUR || 1500));
+
   return {
     ...values,
+    rateLimitSalt:String(process.env.BITEBOSS_RATE_LIMIT_SALT || values.serviceRoleKey || ""),
+    globalImportLimit:Number.isFinite(globalLimit) && globalLimit > 0 ? globalLimit : 1500,
     missing,
     ok:missing.length === 0
   };
+}
+
+function allowedOrigins(){
+  const extra = String(process.env.BITEBOSS_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map(value => value.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+  return new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra]);
+}
+
+function isOriginAllowed(origin){
+  // Same-origin GET requests from the web app do not send an Origin header.
+  if(!origin) return true;
+  return allowedOrigins().has(String(origin).replace(/\/+$/, ""));
 }
 
 function readBearer(value){
@@ -155,7 +268,29 @@ function readBearer(value){
   return match?.[1]?.trim() || "";
 }
 
+function readClientIp(req){
+  const headers = req.headers || {};
+  const candidates = [
+    headers["x-vercel-forwarded-for"],
+    headers["x-real-ip"],
+    String(headers["x-forwarded-for"] || "").split(",")[0]
+  ];
+  for(const candidate of candidates){
+    const value = String(candidate || "").split(",")[0].trim();
+    if(value) return value.slice(0, 64);
+  }
+  return "";
+}
+
+// The raw IP is never stored; only a salted, truncated hash is used as a
+// short-lived rate-limit bucket key.
+function hashIp(ip, salt){
+  if(!ip) return "";
+  return crypto.createHash("sha256").update(`${salt}:${ip}`).digest("hex").slice(0, 32);
+}
+
 function numberInRange(value, min, max){
+  if(value === null || value === undefined || String(value).trim() === "") return null;
   const number = Number(value);
   return Number.isFinite(number) && number >= min && number <= max
     ? number
@@ -169,14 +304,32 @@ function integerInRange(value, min, max){
     : null;
 }
 
+function normalizeRadius(value){
+  const requested = integerInRange(value, RADIUS_MIN_M, RADIUS_MAX_M);
+  if(requested === null) return null;
+  return RADIUS_BUCKETS_M.find(bucket => bucket >= requested) || RADIUS_MAX_M;
+}
+
 function makeCellKey(lat, lng, radius){
-  // ~100 m grid in Korea instead of the previous ~1 km grid.
-  // This matches the client-side movement refresh much better.
+  // ~100 m grid in Korea. Radius is always one of RADIUS_BUCKETS_M here.
   return `kakao:${lat.toFixed(3)}:${lng.toFixed(3)}:${radius}`;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = SUPABASE_TIMEOUT_MS){
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try{
+    return await fetch(url, { ...options, signal:controller.signal });
+  }catch(error){
+    if(error?.name === "AbortError") throw new PublicError(504, "UPSTREAM_TIMEOUT", String(url).split("?")[0]);
+    throw new PublicError(502, "UPSTREAM_UNAVAILABLE", String(error?.message || error));
+  }finally{
+    clearTimeout(timer);
+  }
+}
+
 async function verifySupabaseUser(env, token){
-  const response = await fetch(`${env.supabaseUrl}/auth/v1/user`, {
+  const response = await fetchWithTimeout(`${env.supabaseUrl}/auth/v1/user`, {
     headers:{
       "apikey":env.anonKey,
       "Authorization":`Bearer ${token}`
@@ -184,75 +337,76 @@ async function verifySupabaseUser(env, token){
   });
 
   if(!response.ok) return null;
-  return response.json();
+  return response.json().catch(() => null);
 }
 
-async function getRecentSync(env, cellKey){
-  const since = new Date(
-    Date.now() - SYNC_TTL_MINUTES * 60 * 1000
-  ).toISOString();
+async function readSupabaseError(response){
+  const text = await response.text().catch(() => "");
+  return `${response.status}:${text.slice(0, 300)}`;
+}
 
-  const query = new URLSearchParams({
-    select:"cell_key,last_synced_at",
-    cell_key:`eq.${cellKey}`,
-    last_synced_at:`gte.${since}`,
-    limit:"1"
+async function rpc(env, name, body){
+  const response = await supabaseFetch(env, `/rest/v1/rpc/${name}`, {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body:JSON.stringify(body || {})
   });
-
-  const response = await supabaseFetch(
-    env,
-    `/rest/v1/biteboss_place_import_cells?${query.toString()}`,
-    { method:"GET" }
-  );
-
   if(!response.ok){
-    throw new Error(
-      `SUPABASE_SYNC_READ_${response.status}:${await response.text()}`
-    );
+    const detail = await readSupabaseError(response);
+    if(response.status === 404 || /PGRST202/.test(detail)){
+      throw new PublicError(503, "IMPORT_GUARD_UNAVAILABLE", `${name} missing ${detail}`);
+    }
+    throw new PublicError(500, "AUTO_IMPORT_FAILED", `${name} ${detail}`);
   }
+  return response.json().catch(() => null);
+}
 
-  const rows = await response.json();
-  return Array.isArray(rows) && rows.length > 0;
+async function checkRateLimits(env, buckets){
+  const data = await rpc(env, "biteboss_api_rate_check_v8289", { p_buckets:buckets });
+  return { allowed:data?.allowed === true, blocked:data?.blocked_key || "" };
+}
+
+async function acquireCellLock(env, cellKey){
+  const data = await rpc(env, "biteboss_import_cell_acquire_v8289", {
+    p_cell_key:cellKey,
+    p_ttl_minutes:SYNC_TTL_MINUTES,
+    p_lock_seconds:CELL_LOCK_SECONDS
+  });
+  if(data?.acquired === true && data?.token){
+    return { acquired:true, token:String(data.token) };
+  }
+  return { acquired:false, reason:String(data?.reason || "RECENTLY_SYNCED") };
+}
+
+async function releaseCellLock(env, cellKey, token, synced){
+  if(!token) return;
+  try{
+    await rpc(env, "biteboss_import_cell_release_v8289", {
+      p_cell_key:cellKey,
+      p_token:token,
+      p_synced:Boolean(synced)
+    });
+  }catch(error){
+    // The lock expires on its own after CELL_LOCK_SECONDS.
+    console.warn("BiteBoss nearby import: lock release", safeLog(error));
+  }
 }
 
 async function getExistingNearbyStores(env, lat, lng, radius){
-  const response = await supabaseFetch(
-    env,
-    "/rest/v1/rpc/biteboss_nearby_stores_v631",
-    {
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json"
-      },
-      body:JSON.stringify({
-        p_lat:lat,
-        p_lng:lng,
-        p_radius_m:radius,
-        p_limit:100
-      })
-    }
-  );
-
-  if(!response.ok){
-    throw new Error(
-      `SUPABASE_NEARBY_${response.status}:${await response.text()}`
-    );
-  }
-
-  const rows = await response.json();
+  const rows = await rpc(env, "biteboss_nearby_stores_v631", {
+    p_lat:lat,
+    p_lng:lng,
+    p_radius_m:radius,
+    p_limit:100
+  });
   return Array.isArray(rows) ? rows : [];
 }
 
 async function fetchKakaoPlaces(kakaoKey, lat, lng, radius){
+  const deadline = Date.now() + KAKAO_TOTAL_BUDGET_MS;
   const categoryResults = await Promise.all(
     KAKAO_CATEGORY_CODES.map(categoryCode =>
-      fetchKakaoCategoryPages(
-        kakaoKey,
-        categoryCode,
-        lat,
-        lng,
-        radius
-      )
+      fetchKakaoCategoryPages(kakaoKey, categoryCode, lat, lng, radius, deadline)
     )
   );
 
@@ -266,16 +420,13 @@ async function fetchKakaoPlaces(kakaoKey, lat, lng, radius){
   return [...deduped.values()];
 }
 
-async function fetchKakaoCategoryPages(
-  kakaoKey,
-  categoryCode,
-  lat,
-  lng,
-  radius
-){
+async function fetchKakaoCategoryPages(kakaoKey, categoryCode, lat, lng, radius, deadline){
   const collected = [];
 
   for(let page = 1; page <= KAKAO_MAX_PAGES; page += 1){
+    const remainingMs = deadline - Date.now();
+    if(page > 1 && remainingMs < 500) break;
+
     const query = new URLSearchParams({
       category_group_code:categoryCode,
       x:String(lng),
@@ -286,24 +437,27 @@ async function fetchKakaoCategoryPages(
       sort:"distance"
     });
 
-    const response = await fetch(
-      `https://dapi.kakao.com/v2/local/search/category.json?${query.toString()}`,
-      {
-        headers:{
-          "Authorization":`KakaoAK ${kakaoKey}`,
-          "Accept":"application/json"
-        }
-      }
-    );
-
-    if(!response.ok){
-      throw new Error(`KAKAO_${categoryCode}_${response.status}`);
+    let response;
+    try{
+      response = await fetchWithTimeout(
+        `https://dapi.kakao.com/v2/local/search/category.json?${query.toString()}`,
+        { headers:{ "Authorization":`KakaoAK ${kakaoKey}`, "Accept":"application/json" } },
+        Math.max(500, Math.min(KAKAO_TIMEOUT_MS, remainingMs))
+      );
+    }catch(error){
+      // Later pages are best effort; the first page must succeed.
+      if(page > 1) break;
+      throw error;
     }
 
-    const payload = await response.json();
-    const documents = Array.isArray(payload?.documents)
-      ? payload.documents
-      : [];
+    if(!response.ok){
+      if(page > 1) break;
+      const code = response.status === 429 ? "UPSTREAM_RATE_LIMITED" : "UPSTREAM_UNAVAILABLE";
+      throw new PublicError(response.status === 429 ? 503 : 502, code, `KAKAO_${categoryCode}_${response.status}`);
+    }
+
+    const payload = await response.json().catch(() => null);
+    const documents = Array.isArray(payload?.documents) ? payload.documents : [];
 
     collected.push(...documents);
 
@@ -315,6 +469,7 @@ async function fetchKakaoCategoryPages(
   return collected;
 }
 
+// Default values are only used for brand-new rows (see insertNewStores).
 function normalizePlaces(places){
   const deduped = new Map();
 
@@ -437,6 +592,11 @@ function manualMatchScore(incoming, existing){
   return null;
 }
 
+// Splits Kakao rows into
+//   linked:    manual stores (no provider id) that should receive the Kakao identity
+//   remaining: rows that are candidates for INSERT. Rows whose Kakao id is
+//              already known are dropped here and additionally protected by
+//              ON CONFLICT DO NOTHING in insertNewStores.
 function planStoreReconciliation(rows, existingStores){
   const incomingRows = Array.isArray(rows) ? rows : [];
   const existing = Array.isArray(existingStores) ? existingStores : [];
@@ -447,9 +607,13 @@ function planStoreReconciliation(rows, existingStores){
   );
   const manualStores = existing.filter(store => !String(store?.provider_place_id || "").trim());
   const proposals = [];
+  const knownRows = new Set();
 
   incomingRows.forEach((row, rowIndex) => {
-    if(exactProviderIds.has(String(row?.provider_place_id || ""))) return;
+    if(exactProviderIds.has(String(row?.provider_place_id || ""))){
+      knownRows.add(rowIndex);
+      return;
+    }
     manualStores.forEach(store => {
       const score = manualMatchScore(row, store);
       if(score !== null){
@@ -472,7 +636,16 @@ function planStoreReconciliation(rows, existingStores){
 
   return {
     linked,
-    remaining:incomingRows.filter((_, index) => !usedRows.has(index))
+    remaining:incomingRows.filter((_, index) => !usedRows.has(index) && !knownRows.has(index))
+  };
+}
+
+// Only identity columns are written to an existing store. Name, address,
+// phone, coordinates, category, partnership and status stay untouched.
+function buildManualLinkPatch(row){
+  return {
+    provider:row.provider,
+    provider_place_id:row.provider_place_id
   };
 }
 
@@ -489,22 +662,22 @@ async function getStoreIdentityRows(env, ids){
     });
     const response = await supabaseFetch(env, `/rest/v1/biteboss_stores?${query.toString()}`, { method:"GET" });
     if(!response.ok){
-      throw new Error(`SUPABASE_STORE_IDENTITY_${response.status}:${await response.text()}`);
+      throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_IDENTITY ${await readSupabaseError(response)}`);
     }
-    const page = await response.json();
+    const page = await response.json().catch(() => []);
     if(Array.isArray(page)) rows.push(...page);
   }
   return rows;
 }
 
 async function linkManualStores(env, matches){
-  const fallbackRows = [];
+  let linkedCount = 0;
 
   for(const match of matches){
-    const row = match.row;
     const query = new URLSearchParams({
       id:`eq.${match.storeId}`,
-      provider_place_id:"is.null"
+      provider_place_id:"is.null",
+      select:"id"
     });
     const response = await supabaseFetch(env, `/rest/v1/biteboss_stores?${query.toString()}`, {
       method:"PATCH",
@@ -512,42 +685,37 @@ async function linkManualStores(env, matches){
         "Prefer":"return=representation",
         "Content-Type":"application/json"
       },
-      body:JSON.stringify({
-        name:row.name,
-        category:row.category,
-        city:row.city,
-        district:row.district,
-        address:row.address,
-        latitude:row.latitude,
-        longitude:row.longitude,
-        phone:row.phone,
-        provider:row.provider,
-        provider_place_id:row.provider_place_id,
-        source_url:row.source_url,
-        updated_at:new Date().toISOString()
-      })
+      body:JSON.stringify(buildManualLinkPatch(match.row))
     });
+
+    if(response.status === 409){
+      // The Kakao id already belongs to another store. Never create a second row.
+      console.warn("BiteBoss nearby import: link conflict", match.storeId);
+      continue;
+    }
     if(!response.ok){
-      throw new Error(`SUPABASE_STORE_LINK_${response.status}:${await response.text()}`);
+      throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_LINK ${await readSupabaseError(response)}`);
     }
 
-    const updated = await response.json();
-    if(!Array.isArray(updated) || updated.length === 0){
-      fallbackRows.push(row);
-    }
+    const updated = await response.json().catch(() => []);
+    // 0 rows: another request linked this store first. The next sync
+    // re-evaluates; we intentionally do NOT insert a duplicate row here.
+    if(Array.isArray(updated) && updated.length > 0) linkedCount += 1;
   }
 
-  return fallbackRows;
+  return linkedCount;
 }
 
-async function upsertStores(env, rows){
+async function insertNewStores(env, rows){
+  if(!rows.length) return 0;
   const response = await supabaseFetch(
     env,
-    "/rest/v1/biteboss_stores?on_conflict=provider,provider_place_id",
+    "/rest/v1/biteboss_stores?on_conflict=provider,provider_place_id&select=id",
     {
       method:"POST",
       headers:{
-        "Prefer":"resolution=merge-duplicates,return=minimal",
+        // ON CONFLICT DO NOTHING: an existing row is never modified.
+        "Prefer":"resolution=ignore-duplicates,return=representation",
         "Content-Type":"application/json"
       },
       body:JSON.stringify(rows)
@@ -555,10 +723,10 @@ async function upsertStores(env, rows){
   );
 
   if(!response.ok){
-    throw new Error(
-      `SUPABASE_UPSERT_${response.status}:${await response.text()}`
-    );
+    throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_INSERT ${await readSupabaseError(response)}`);
   }
+  const inserted = await response.json().catch(() => []);
+  return Array.isArray(inserted) ? inserted.length : 0;
 }
 
 async function markSynced(env, row){
@@ -579,9 +747,7 @@ async function markSynced(env, row){
   );
 
   if(!response.ok){
-    throw new Error(
-      `SUPABASE_SYNC_MARK_${response.status}:${await response.text()}`
-    );
+    throw new PublicError(500, "AUTO_IMPORT_FAILED", `SYNC_MARK ${await readSupabaseError(response)}`);
   }
 }
 
@@ -592,20 +758,26 @@ async function supabaseFetch(env, path, options = {}){
     ...(options.headers || {})
   };
 
-  return fetch(`${env.supabaseUrl}${path}`, {
+  return fetchWithTimeout(`${env.supabaseUrl}${path}`, {
     ...options,
     headers
-  });
+  }, SUPABASE_TIMEOUT_MS);
 }
 
 // Pure helpers exposed only for local regression tests.
 module.exports.__test = {
+  RADIUS_BUCKETS_M,
   numberInRange,
   integerInRange,
+  normalizeRadius,
   makeCellKey,
   normalizePlaces,
   normalizeMatchText,
   distanceMeters,
   manualMatchScore,
-  planStoreReconciliation
+  planStoreReconciliation,
+  buildManualLinkPatch,
+  isOriginAllowed,
+  hashIp,
+  readClientIp
 };

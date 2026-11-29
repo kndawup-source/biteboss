@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "82.88";
+  const BITEBOSS_BUILD = "82.90";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   window.__BITEBOSS_APP_BOOTED__ = true;
@@ -10,6 +10,21 @@
   const $$ = q => [...document.querySelectorAll(q)];
 
   const cfg = window.BITEBOSS_CONFIG || {};
+  const OFFICIAL_SITE_ORIGIN = "https://biteboss.dasaft.com";
+
+  // Web pages can be opened under nested paths (/store/:slug, /news/:slug), so
+  // "./file.html" must resolve from the site root on the web. Native builds keep
+  // the packaged relative path.
+  function appPageHref(path){
+    const value = String(path || "").trim();
+    if(!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("/")) return value;
+    let native = false;
+    try{
+      native = Boolean(window.Capacitor?.isNativePlatform?.()) ||
+        (typeof window.Capacitor?.getPlatform === "function" && window.Capacitor.getPlatform() !== "web");
+    }catch{}
+    return native ? value : `/${value.replace(/^\.\//, "")}`;
+  }
 
   async function ensureRuntimeDependency(name){
     try{
@@ -267,6 +282,7 @@
   let nearbyRefreshBusy = false;
   let nearbyLastRefreshPosition = null;
   let nearbyLastRefreshAt = 0;
+  let claimInFlight = false;
   let scanner = null;
   let currentRank = "players";
   let currentRankPeriod = "week";
@@ -698,8 +714,8 @@ await handleClaimParam();
   function bindStaticUi(){
     const privacy = $("#privacyLink");
     const support = $("#supportLink");
-    if(privacy) privacy.href = cfg.privacyUrl || "./privacy-policy.html?return=profile";
-    if(support) support.href = cfg.supportUrl || "./support.html?return=profile";
+    if(privacy) privacy.href = appPageHref(cfg.privacyUrl || "./privacy-policy.html?return=profile");
+    if(support) support.href = appPageHref(cfg.supportUrl || "./support.html?return=profile");
 
     window.addEventListener("online", updateNetworkState);
     window.addEventListener("offline", updateNetworkState);
@@ -1043,7 +1059,8 @@ await handleClaimParam();
     document.title="BiteBoss";
     const description=document.querySelector('meta[name="description"]');
     if(description) description.content="BiteBoss는 주변 매장을 발견하고 방문·도전·점령 기록과 크루 순위를 즐기는 위치 기반 게임입니다.";
-    document.querySelector('link[rel="canonical"]')?.setAttribute("href",`${location.origin}${location.pathname}`);
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href",`${OFFICIAL_SITE_ORIGIN}${location.pathname}`);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content",`${OFFICIAL_SITE_ORIGIN}${location.pathname}`);
   }
 
   function paintPartnerStoreSeoMeta(data){
@@ -1059,7 +1076,8 @@ await handleClaimParam();
     const cover=(Array.isArray(data?.photos) ? data.photos : []).find(photo=>Boolean(photo?.is_cover))
       || (Array.isArray(data?.photos) ? data.photos[0] : null);
     if(cover?.image_url) document.querySelector('meta[property="og:image"]')?.setAttribute("content",String(cover.image_url));
-    document.querySelector('link[rel="canonical"]')?.setAttribute("href",`${location.origin}${partnerStorePath(store)}`);
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href",`${OFFICIAL_SITE_ORIGIN}${partnerStorePath(store)}`);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content",`${OFFICIAL_SITE_ORIGIN}${partnerStorePath(store)}`);
   }
 
   function newsRouteFromPath(pathname=location.pathname){
@@ -2086,6 +2104,16 @@ await handleClaimParam();
     await roleTask;
   }
 
+  // Must match RADIUS_BUCKETS_M in api/nearby-stores.js so the client attempt
+  // cache and the server cell cache use the same key.
+  const AUTO_IMPORT_RADIUS_BUCKETS_M = Object.freeze([300, 500, 1000, 2000]);
+
+  function normalizeAutoImportRadius(value){
+    const requested = Math.round(Number(value));
+    const bounded = Number.isFinite(requested) ? Math.max(300, Math.min(2000, requested)) : 1000;
+    return AUTO_IMPORT_RADIUS_BUCKETS_M.find(bucket => bucket >= bounded) || 2000;
+  }
+
   function autoImportAttemptKey(pos, radius){
     const lat = Number(pos?.coords?.latitude);
     const lng = Number(pos?.coords?.longitude);
@@ -2119,10 +2147,7 @@ await handleClaimParam();
 
       const lat = Number(pos.coords.latitude);
       const lng = Number(pos.coords.longitude);
-      const radius = Math.max(
-        300,
-        Math.min(2000, Number(config.auto_store_import_radius_m || 1000))
-      );
+      const radius = normalizeAutoImportRadius(config.auto_store_import_radius_m || 1000);
 
       if(!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
       if(!shouldAttemptAutoImport(pos, radius)) return null;
@@ -3528,7 +3553,7 @@ await handleClaimParam();
                 ? `다음 약화 ${escapeHtml(formatRemaining(nextDefenseAt))}`
                 : "점령 유지 중")}</small>
           </article>
-          ${reclaimAvailableAt ? `<article class="owner-store-reclaim">
+          ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
             <span>재점령 가능까지</span>
             <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
             <small>${reclaim?.eligible ? "재방문 시 자동 재점령" : "시간 종료 후 재방문 시 자동 재점령"}</small>
@@ -3536,7 +3561,7 @@ await handleClaimParam();
             <span>재점령</span>
             <strong>—</strong>
             <small>재점령 시간은 자동으로 갱신됩니다.</small>
-          </article>`}
+          </article>`)}
         </div>
       </section>
     ` : "";
@@ -3674,12 +3699,12 @@ await handleClaimParam();
     bindStoreDetailPhotoGallery(body);
     bindStoreComments(store.id);
 
-    $("#detailManagedStoreAdmin")?.addEventListener("click", () => { location.href = "./store-admin.html"; });
+    $("#detailManagedStoreAdmin")?.addEventListener("click", () => { location.href = appPageHref("./store-admin.html"); });
     if(ownerClaimHtml){
       $("#detailPartnerRequest")?.addEventListener("click", () => {
         openPartnerRequestForm(store);
       });
-      $("#detailPartnerAdmin")?.addEventListener("click", () => { location.href = "./store-admin.html"; });
+      $("#detailPartnerAdmin")?.addEventListener("click", () => { location.href = appPageHref("./store-admin.html"); });
     }
     $("#shareBossCardBtn")?.addEventListener("click",()=>shareBossCard({
       store,bossName,bossDefense,protectedNow,protectionUntil,myPower,isBoss,context:"store_detail"
@@ -7445,10 +7470,16 @@ await handleClaimParam();
 
     try{
       scanner = new Html5Qrcode("qrReader");
+      // html5-qrcode keeps decoding (fps:10) until stop() resolves, so the
+      // success callback can fire several times for one QR. Only the first
+      // decode of this scanner session is handled.
+      let scanHandled = false;
       await scanner.start(
         { facingMode:"environment" },
         { fps:10, qrbox:{ width:240, height:240 } },
         async decodedText => {
+          if(scanHandled) return;
+          scanHandled = true;
           await stopScanner();
           closeModal();
           await handleScannedQr(decodedText);
@@ -7685,6 +7716,18 @@ await handleClaimParam();
     const cleanToken = String(token || "").trim();
     if(!cleanToken) return toast("유효한 QR이 아닙니다.");
 
+    // One claim request at a time (QR callback, ?claim= deep link, app URL
+    // listener). The server-side single-winner guarantee still applies.
+    if(claimInFlight) return;
+    claimInFlight = true;
+    try{
+      await claimByQrTokenOnce(cleanToken);
+    }finally{
+      claimInFlight = false;
+    }
+  }
+
+  async function claimByQrTokenOnce(cleanToken){
     await loadCaptureCooldownStatus(true);
     if(captureCooldownActive()) return toast(captureCooldownMessage());
 
@@ -9166,12 +9209,21 @@ await handleClaimParam();
   }
 
 
+  function battleCount(value){
+    const number=Math.floor(Number(value));
+    return Number.isFinite(number) && number > 0 ? number : 0;
+  }
+
   function normalizeBattleRecord(candidate){
     if(!candidate || typeof candidate !== "object") return null;
-    const wins=Math.max(0,Number(candidate.wins ?? candidate.win_count ?? candidate.victories ?? 0));
-    const losses=Math.max(0,Number(candidate.losses ?? candidate.loss_count ?? candidate.defeats ?? 0));
-    const explicitTotal=Number(candidate.total ?? candidate.total_battles ?? candidate.matches);
-    const total=Number.isFinite(explicitTotal) ? Math.max(0,explicitTotal) : wins+losses;
+    const wins=battleCount(candidate.wins ?? candidate.win_count ?? candidate.victories);
+    const rawLosses=candidate.losses ?? candidate.loss_count ?? candidate.defeats;
+    const rawTotal=candidate.total ?? candidate.total_battles ?? candidate.matches;
+    const hasTotal=rawTotal !== undefined && rawTotal !== null && rawTotal !== "" && Number.isFinite(Number(rawTotal));
+    const total=hasTotal ? battleCount(rawTotal) : 0;
+    // Battles have no draws: when only total and wins are known, the rest are losses.
+    let losses=battleCount(rawLosses);
+    if(hasTotal && total > wins + losses) losses = Math.max(losses, total - wins);
     return { total:Math.max(total,wins+losses), wins, losses };
   }
 
@@ -11080,6 +11132,14 @@ await handleClaimParam();
   function updateOwnerReclaimCountdown(){
     const target = $("#ownerReclaimCountdown");
     if(!target) return false;
+    // The player-wide capture cooldown blocks every claim (including a reclaim
+    // revisit), so a reclaim countdown must not be shown while it is active.
+    if(captureCooldownActive()){
+      const card = target.closest(".owner-store-reclaim");
+      card?.classList.add("hidden");
+      storeReclaimTimer = clearIntervalRef(storeReclaimTimer);
+      return false;
+    }
     const availableAt = String(target.dataset.reclaimAt || "").trim();
     if(!availableAt) return false;
 
@@ -11306,6 +11366,23 @@ await handleClaimParam();
     if(native) return;
     if(!("serviceWorker" in navigator)) return;
     if(location.protocol !== "https:" && location.hostname !== "localhost") return;
+
+    // When a new build's worker takes control of a page that was already
+    // controlled by an older one, reload once at a safe moment (page hidden)
+    // so HTML and JS/CSS never run from two different builds.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadScheduled = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if(!hadController || reloadScheduled) return;
+      reloadScheduled = true;
+      if(document.visibilityState === "hidden"){
+        location.reload();
+        return;
+      }
+      document.addEventListener("visibilitychange", () => {
+        if(document.visibilityState === "hidden") location.reload();
+      });
+    });
 
     navigator.serviceWorker.register("/service-worker.js")
       .catch(error => console.warn("SW:", error));
