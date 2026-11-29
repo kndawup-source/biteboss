@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "83.0";
+  const BITEBOSS_BUILD = "83.7";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -11,86 +11,8 @@
   const $$ = q => [...document.querySelectorAll(q)];
 
   const cfg = window.BITEBOSS_CONFIG || {};
-  const OFFICIAL_SITE_ORIGIN = "https://biteboss.dasaft.com";
-
-  // Web pages can be opened under nested paths (/store/:slug, /news/:slug), so
-  // "./file.html" must resolve from the site root on the web. Native builds keep
-  // the packaged relative path.
-  function appPageHref(path){
-    const value = String(path || "").trim();
-    if(!value || /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith("/")) return value;
-    let native = false;
-    try{
-      native = Boolean(window.Capacitor?.isNativePlatform?.()) ||
-        (typeof window.Capacitor?.getPlatform === "function" && window.Capacitor.getPlatform() !== "web");
-    }catch{}
-    return native ? value : `/${value.replace(/^\.\//, "")}`;
-  }
-
-  async function ensureRuntimeDependency(name){
-    try{
-      if(window.BiteBossDeps?.ensure) await window.BiteBossDeps.ensure(name);
-      return true;
-    }catch(error){
-      console.warn(`BiteBoss dependency ${name}:`, error);
-      return false;
-    }
-  }
-
-  const DEFAULT_NICKNAME_AREAS = Object.freeze(["명동","성수","홍대","연남","을지로","종로","강남","잠실","신촌","이태원","망원","합정","한남","청담","압구정","건대","문래","익선","서촌","해방촌","일산","가로수길","용산","마포","여의도","광화문","동대문","신사","혜화","상수"]);
-  const DEFAULT_NICKNAME_TITLES = Object.freeze(["먹깨비","먹짱","맛대장","한입왕","밥도둑","맛도깨비","냠냠왕","먹보스","맛보스","쩝쩝박사","한그릇왕","두그릇왕","맛집사냥꾼","메뉴정복자","골목미식가","야식대장","간식대장","국밥대장","면치기왕","고기대장","디저트왕","커피대장","빵순례자","밥친구","맛탐험가","먹방대장","맛부장","냠냠대장","식도락왕","한입대장","배부른왕","맛고수","먹고수","맛수집가","끼니대장","메뉴헌터","맛집대장","먹대장","맛짱","푸드파이터"]);
-  const DEFAULT_NICKNAME_CAPACITY = DEFAULT_NICKNAME_AREAS.length * DEFAULT_NICKNAME_TITLES.length;
-  const NICKNAME_MAX_LENGTH = 40;
-
-  function normalizeNickname(value = ""){
-    return String(value || "").trim().replace(/\s+/g, " ").slice(0, NICKNAME_MAX_LENGTH);
-  }
-
-
-  function generateDefaultNickname(seed = "", attempt = 0){
-    const source = String(seed || `${Date.now()}-${Math.random()}`);
-    const offset = Math.max(0, Number(attempt) || 0) % DEFAULT_NICKNAME_CAPACITY;
-    const index = (stableHash(source) + offset * 7919) % DEFAULT_NICKNAME_CAPACITY;
-    const area = DEFAULT_NICKNAME_AREAS[index % DEFAULT_NICKNAME_AREAS.length];
-    const title = DEFAULT_NICKNAME_TITLES[Math.floor(index / DEFAULT_NICKNAME_AREAS.length) % DEFAULT_NICKNAME_TITLES.length];
-    return `${area}${title}`;
-  }
-
-
-  function isNicknameConflict(error){
-    const code = String(error?.code || "");
-    const message = String(error?.message || error || "").toLowerCase();
-    return code === "23505" || message.includes("nickname_unique") || message.includes("duplicate key") && message.includes("nickname");
-  }
-
-
-  async function nicknameAvailable(value){
-    const nickname = normalizeNickname(value);
-    if(!nickname) return false;
-    const {data,error} = await sb.rpc("biteboss_nickname_available_v7543", {p_nickname:nickname});
-    if(error) throw error;
-    return data === true;
-  }
-
-  async function findAvailableDefaultNickname(seed, maxAttempts = 120){
-    const attempts = Math.min(DEFAULT_NICKNAME_CAPACITY, Math.max(1, Number(maxAttempts) || 1));
-    for(let attempt=0; attempt<attempts; attempt+=1){
-      const candidate = generateDefaultNickname(seed, attempt);
-      if(await nicknameAvailable(candidate)) return candidate;
-    }
-    throw new Error("NICKNAME_POOL_EXHAUSTED");
-  }
-
-  async function syncAuthNickname(nickname){
-    const normalized = normalizeNickname(nickname);
-    if(!authUser || !normalized || normalizeNickname(authUser.user_metadata?.nickname) === normalized) return;
-    const {data,error} = await sb.auth.updateUser({data:{nickname:normalized}});
-    if(error){
-      console.warn("BiteBoss nickname metadata sync:", error);
-      return;
-    }
-    authUser = data?.user || authUser;
-  }
+  const { OFFICIAL_SITE_ORIGIN, createDefaultConfig, createRuntime } = window.BiteBossRuntime;
+  const { appPageHref, ensureRuntimeDependency, resolveAutoImportApiBaseUrl, accessTelemetryGeo, isMissingRpcError, fetchConfigRows } = createRuntime(cfg);
 
 
   function notificationKindLabel(kind){
@@ -137,55 +59,7 @@
   const HOME_COPY_CACHE_KEY = "biteboss:home-copy-v1";
   const PARTNER_BANNERS_CACHE_KEY = "biteboss:partner-banners";
 
-  const config = {
-    protect_minutes:60,
-    reclaim_cooldown_minutes:1440,
-    capture_cooldown_minutes:60,
-    gps_radius_m:50,
-    max_location_accuracy_m:100,
-    gps_dwell_seconds:120,
-    gps_presence_ping_seconds:10,
-    gps_nearby_refresh_distance_m:80,
-    gps_nearby_refresh_min_seconds:12,
-    gps_nearby_watch_max_accuracy_m:250,
-    daily_store_limit:1,
-    nearby_radius_m:3000,
-    auto_store_import_enabled:true,
-    auto_store_import_min_count:10,
-    auto_store_import_radius_m:1000,
-    feature_ranking:true,
-    feature_offers:true,
-    home_splash_image_url:"",
-    default_profile_image_url:"",
-    home_hook_enabled:true,
-    home_hook_text:"찍고, 점령하고, 보스가 돼.",
-    home_primary_cta:"QR 스캔하기",
-    home_secondary_cta:"내 주변 보스 찾기",
-    first_capture_guide_enabled:true,
-    first_capture_guide_icon:"💡",
-    first_capture_guide_title:"첫 점령 가이드",
-    first_capture_guide_body:"가까운 미점령 매장부터 시작해 보세요.",
-    first_capture_guide_link_mode:"none",
-    first_capture_guide_post_id:"",
-    first_capture_guide_link_url:"",
-    partner_banners:[],
-    store_plans:[],
-    ad_public_campaigns:[],
-    crew_qr_invite_hours:72,
-    crew_qr_max_uses:30,
-    crew_max_members:30,
-    // Backend takeover-session policy keys remain available because the server RPC reads them.
-    // The visible capture countdown is driven by biteboss_presence_ping only,
-    // so users never see a timer finish before the server can actually award the store.
-    takeover_empty_seconds:120,
-    takeover_challenge_seconds:120,
-    takeover_retake_seconds:120,
-    takeover_hot_seconds:120,
-    takeover_grace_seconds:3,
-    takeover_cancel_outside_seconds:12,
-    hot_store_challenges_24h:5,
-    new_player_protection_claims:5
-  };
+  const config = createDefaultConfig();
 
   const DEFAULT_PROFILE_IMAGE_CACHE_KEY = "biteboss-default-profile-image-v1";
 
@@ -264,30 +138,33 @@
   let organizationInvites = [];
   let organizationMembers = [];
   let playerSession = null;
+  const { normalizeNickname, generateDefaultNickname, isNicknameConflict, nicknameAvailable, findAvailableDefaultNickname, syncAuthNickname, ensureUserSession, loadCanonicalMemberProfile, syncProfileForCurrentPlayer, ensureProfile, restorePlayerSession } = window.BiteBossAuth.createAuth({
+    get authUser(){ return authUser; },
+    set authUser(value){ authUser = value; },
+    get profile(){ return profile; },
+    set profile(value){ profile = value; },
+    get playerSession(){ return playerSession; },
+    set playerSession(value){ playerSession = value; }
+  }, { stableHash, rpcRow });
   const storeCommentState = new Map();
   const newsCommentState = new Map();
   let stores = [];
   let lastPosition = null;
-  let nearbyWatchId = null;
-  let nearbyRefreshBusy = false;
+
+
   let nearbyLastRefreshPosition = null;
   let nearbyLastRefreshAt = 0;
-  let claimInFlight = false;
-  let scanner = null;
+
+
   let currentRank = "players";
   let currentRankPeriod = "week";
-  const RANK_PERIODS = new Set(["week","month","all"]);
-  function normalizeRankPeriod(value){
-    const period = String(value || "").trim();
-    return RANK_PERIODS.has(period) ? period : "week";
-  }
-  let rankLoadSeq = 0;
+
+
   let storePage = 1;
   const STORE_PAGE_SIZE = 15;
   let storeViewRows = [];
-  let rankPage = 1;
-  const RANK_PAGE_SIZE = 10;
-  let rankViewItems = [];
+
+
   let profileActivityRows = [];
   let visitRows = [];
   let profileActivityAllPage = 1;
@@ -301,10 +178,9 @@
   let accessTelemetryTimer = null;
   let accessTelemetryBusy = false;
   let accessTelemetryUnavailable = false;
-  let accessTelemetryGeoPromise = null;
   let delayedTakeoverCloseTimer = null;
   let takeoverCancelResetTimer = null;
-  const autoImportAttempts = new Map();
+
   let presenceBusy = false;
   let presenceBlockedReason = "";
   let presenceBoundaryTargetId = "";
@@ -339,13 +215,8 @@
   const locallyOwnedStoreIds = new Map();
   let territoryMap = null;
   let storeDetailMap = null;
-  let storeDetailStorePoint = null;
-  let storeDetailUserMarker = null;
-  let storeDetailAccuracyCircle = null;
-  let territoryMapLayer = null;
-  let territoryUserLayer = null;
-  let territoryMapRows = [];
-  let territoryRowsPromise = null;
+
+
   let pendingCrewInviteToken = "";
   let lastForegroundRefreshAt = 0;
   let foregroundRefreshPromise = null;
@@ -357,44 +228,225 @@
   let notificationPage = 1;
   const NOTIFICATION_PAGE_SIZE = 8;
   const adSessionKey = getAdSessionKey();
-  const storeListAdSelection = new Map();
-  let storeListAdObserver = null;
 
 
+  // Runtime composition: factories only capture accessors during creation.
+  const { shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe } = window.BiteBossStoreDiscovery.createStoreDiscovery({
+    get $(){ return $; },
+    get config(){ return config; },
+    get gamePulseLoadedAt(){ return gamePulseLoadedAt; },
+    set gamePulseLoadedAt(value){ gamePulseLoadedAt = value; },
+    get isManagedStoreRole(){ return isManagedStoreRole; },
+    get isMyBossStore(){ return isMyBossStore; },
+    get lastPosition(){ return lastPosition; },
+    set lastPosition(value){ lastPosition = value; },
+    get loadGamePulse(){ return loadGamePulse; },
+    get locallyOwnedStoreIds(){ return locallyOwnedStoreIds; },
+    get NEARBY_STORE_FETCH_LIMIT(){ return NEARBY_STORE_FETCH_LIMIT; },
+    get nearbyLastRefreshAt(){ return nearbyLastRefreshAt; },
+    set nearbyLastRefreshAt(value){ nearbyLastRefreshAt = value; },
+    get nearbyLastRefreshPosition(){ return nearbyLastRefreshPosition; },
+    set nearbyLastRefreshPosition(value){ nearbyLastRefreshPosition = value; },
+    get paintImmediatePartnerBanner(){ return paintImmediatePartnerBanner; },
+    get pingAccessTelemetry(){ return pingAccessTelemetry; },
+    get playerSession(){ return playerSession; },
+    set playerSession(value){ playerSession = value; },
+    get reconcileTakeoverOwnership(){ return reconcileTakeoverOwnership; },
+    get renderHomeNearbyBosses(){ return renderHomeNearbyBosses; },
+    get renderStores(){ return renderStores; },
+    get resolveAutoImportApiBaseUrl(){ return resolveAutoImportApiBaseUrl; },
+    get RUNTIME(){ return RUNTIME; },
+    get setRetryState(){ return setRetryState; },
+    get storeRoleMap(){ return storeRoleMap; },
+    get stores(){ return stores; },
+    set stores(value){ stores = value; },
+    get storeSearchSeq(){ return storeSearchSeq; },
+    set storeSearchSeq(value){ storeSearchSeq = value; },
+    get toast(){ return toast; },
+    get updateStoreDetailUserLocation(){ return updateStoreDetailUserLocation; }
+  });
 
-  function resolveApiBaseUrl(){
-    const configured = String(cfg.apiBaseUrl || cfg.publicAppUrl || "").trim();
-    if(configured){
-      try{
-        const candidate = new URL(configured);
-        if(candidate.protocol === "https:" || candidate.protocol === "http:") return candidate;
-      }catch{}
-    }
-    if(location.protocol === "https:" || location.protocol === "http:"){
-      try{ return new URL(location.origin); }catch{}
-    }
-    return null;
-  }
+  const { cacheStoreCoordinates, resolveStoreDetailCoordinates, destroyStoreDetailMap, fitStoreDetailMap, updateStoreDetailUserLocation, renderStoreDetailMapState, renderStoreDetailMap, syncTerritoryMapVisibility, fetchTerritoryRows, territoryRankMatchesStore, openTerritoryRankStores, loadTerritoryMap } = window.BiteBossStoreMaps.createStoreMaps({
+    get $(){ return $; },
+    get $$(){ return $$; },
+    get activeStoreDetailId(){ return activeStoreDetailId; },
+    set activeStoreDetailId(value){ activeStoreDetailId = value; },
+    get closeModal(){ return closeModal; },
+    get currentRank(){ return currentRank; },
+    set currentRank(value){ currentRank = value; },
+    get ensureRuntimeDependency(){ return ensureRuntimeDependency; },
+    get escapeAttr(){ return escapeAttr; },
+    get escapeHtml(){ return escapeHtml; },
+    get formatRemaining(){ return formatRemaining; },
+    get getPositionSafe(){ return getPositionSafe; },
+    get haversineMeters(){ return haversineMeters; },
+    get lastPosition(){ return lastPosition; },
+    set lastPosition(value){ lastPosition = value; },
+    get normalizeStoreCoordinates(){ return normalizeStoreCoordinates; },
+    get openModal(){ return openModal; },
+    get openStoreDetail(){ return openStoreDetail; },
+    get organization(){ return organization; },
+    set organization(value){ organization = value; },
+    get pageSlice(){ return pageSlice; },
+    get renderPagination(){ return renderPagination; },
+    get storeDetailCoordinateCache(){ return storeDetailCoordinateCache; },
+    get storeDetailMap(){ return storeDetailMap; },
+    set storeDetailMap(value){ storeDetailMap = value; },
+    get territoryMap(){ return territoryMap; },
+    set territoryMap(value){ territoryMap = value; }
+  });
 
-  function resolveAutoImportApiBaseUrl(){
-    const configured = resolveApiBaseUrl();
-    if(!configured) return null;
+  const { captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken } = window.BiteBossGameCapture.createGameCapture({
+    get $(){ return $; },
+    get activeCampaignFor(){ return activeCampaignFor; },
+    get activeStoreDetailId(){ return activeStoreDetailId; },
+    set activeStoreDetailId(value){ activeStoreDetailId = value; },
+    get applyOptimisticReclaimCompletion(){ return applyOptimisticReclaimCompletion; },
+    get applyOwnerReclaimState(){ return applyOwnerReclaimState; },
+    get authUser(){ return authUser; },
+    set authUser(value){ authUser = value; },
+    get captureCooldown(){ return captureCooldown; },
+    set captureCooldown(value){ captureCooldown = value; },
+    get categoryLabel(){ return categoryLabel; },
+    get clearIntervalRef(){ return clearIntervalRef; },
+    get clearTimeoutRef(){ return clearTimeoutRef; },
+    get closeModal(){ return closeModal; },
+    get config(){ return config; },
+    get delayedTakeoverCloseTimer(){ return delayedTakeoverCloseTimer; },
+    set delayedTakeoverCloseTimer(value){ delayedTakeoverCloseTimer = value; },
+    get dismissedTakeoverStores(){ return dismissedTakeoverStores; },
+    get ensureRuntimeDependency(){ return ensureRuntimeDependency; },
+    get escapeAttr(){ return escapeAttr; },
+    get escapeHtml(){ return escapeHtml; },
+    get formatDistance(){ return formatDistance; },
+    get formatRemaining(){ return formatRemaining; },
+    get getCachedStoreReclaimState(){ return getCachedStoreReclaimState; },
+    get getPositionSafe(){ return getPositionSafe; },
+    get haversineMeters(){ return haversineMeters; },
+    get hideTakeoverAd(){ return hideTakeoverAd; },
+    get isManagedStoreRole(){ return isManagedStoreRole; },
+    get isMyManagedStore(){ return isMyManagedStore; },
+    get lastPosition(){ return lastPosition; },
+    set lastPosition(value){ lastPosition = value; },
+    get latestProtectionUntil(){ return latestProtectionUntil; },
+    get loadAlerts(){ return loadAlerts; },
+    get loadGameActivity(){ return loadGameActivity; },
+    get loadHome(){ return loadHome; },
+    get loadMyOrganization(){ return loadMyOrganization; },
+    get loadRank(){ return loadRank; },
+    get loadStores(){ return loadStores; },
+    get locallyOwnedStoreIds(){ return locallyOwnedStoreIds; },
+    get occupiedStoreAvatarMarkup(){ return occupiedStoreAvatarMarkup; },
+    get openMemberLogin(){ return openMemberLogin; },
+    get openModal(){ return openModal; },
+    get openStoreDetail(){ return openStoreDetail; },
+    get organization(){ return organization; },
+    set organization(value){ organization = value; },
+    get playerSession(){ return playerSession; },
+    set playerSession(value){ playerSession = value; },
+    get preferredTakeoverStoreId(){ return preferredTakeoverStoreId; },
+    set preferredTakeoverStoreId(value){ preferredTakeoverStoreId = value; },
+    get PRESENCE_BOUNDARY_GRACE_MS(){ return PRESENCE_BOUNDARY_GRACE_MS; },
+    get presenceBlockedReason(){ return presenceBlockedReason; },
+    set presenceBlockedReason(value){ presenceBlockedReason = value; },
+    get presenceBoundaryTargetId(){ return presenceBoundaryTargetId; },
+    set presenceBoundaryTargetId(value){ presenceBoundaryTargetId = value; },
+    get presenceBusy(){ return presenceBusy; },
+    set presenceBusy(value){ presenceBusy = value; },
+    get presenceLastInRadiusAt(){ return presenceLastInRadiusAt; },
+    set presenceLastInRadiusAt(value){ presenceLastInRadiusAt = value; },
+    get presenceState(){ return presenceState; },
+    get presenceTimer(){ return presenceTimer; },
+    set presenceTimer(value){ presenceTimer = value; },
+    get previewCrewInvite(){ return previewCrewInvite; },
+    get profile(){ return profile; },
+    set profile(value){ profile = value; },
+    get refreshOwnStoreReclaimState(){ return refreshOwnStoreReclaimState; },
+    get refreshStoresForPosition(){ return refreshStoresForPosition; },
+    get renderBaseStoreList(){ return renderBaseStoreList; },
+    get renderStores(){ return renderStores; },
+    get renderTakeoverAd(){ return renderTakeoverAd; },
+    get RUNTIME(){ return RUNTIME; },
+    get shareBossCard(){ return shareBossCard; },
+    get showTakeoverCancelledNotice(){ return showTakeoverCancelledNotice; },
+    get storeReclaimCache(){ return storeReclaimCache; },
+    get storeRoleMap(){ return storeRoleMap; },
+    get stores(){ return stores; },
+    set stores(value){ stores = value; },
+    get syncOwnerReclaimPresence(){ return syncOwnerReclaimPresence; },
+    get TAKEOVER_DISMISS_RESET_DISTANCE_M(){ return TAKEOVER_DISMISS_RESET_DISTANCE_M; },
+    get TAKEOVER_IDLE_STATES(){ return TAKEOVER_IDLE_STATES; },
+    get takeoverCancelledLocally(){ return takeoverCancelledLocally; },
+    set takeoverCancelledLocally(value){ takeoverCancelledLocally = value; },
+    get takeoverCancelResetTimer(){ return takeoverCancelResetTimer; },
+    set takeoverCancelResetTimer(value){ takeoverCancelResetTimer = value; },
+    get takeoverChoiceOpen(){ return takeoverChoiceOpen; },
+    set takeoverChoiceOpen(value){ takeoverChoiceOpen = value; },
+    get takeoverLastServerAt(){ return takeoverLastServerAt; },
+    set takeoverLastServerAt(value){ takeoverLastServerAt = value; },
+    get takeoverRemaining(){ return takeoverRemaining; },
+    set takeoverRemaining(value){ takeoverRemaining = value; },
+    get takeoverRequired(){ return takeoverRequired; },
+    set takeoverRequired(value){ takeoverRequired = value; },
+    get takeoverUi(){ return takeoverUi; },
+    set takeoverUi(value){ takeoverUi = value; },
+    get takeoverUiTimer(){ return takeoverUiTimer; },
+    set takeoverUiTimer(value){ takeoverUiTimer = value; },
+    get toast(){ return toast; },
+    get trackAdConversion(){ return trackAdConversion; },
+    get updateChallengeCommand(){ return updateChallengeCommand; },
+    get updateStoreDetailUserLocation(){ return updateStoreDetailUserLocation; }
+  });
 
-    // Auto-import mutates the shared store catalog. Browser previews must never
-    // call a different deployment origin (CORS) or their own preview /api route
-    // with potentially different environment settings. On non-canonical web
-    // origins we simply skip auto-import and keep showing the existing Supabase
-    // store catalog unchanged.
-    if(location.protocol === "https:" || location.protocol === "http:"){
-      try{
-        const publicOrigin = new URL(String(cfg.publicAppUrl || configured.toString())).origin;
-        if(location.origin !== publicOrigin) return null;
-      }catch{
-        return null;
-      }
-    }
-    return configured;
-  }
+  const { normalizeRankPeriod, rankingPlayerName, renderRankPage, setRankItems, filterActivePlayerRankRows, crewLeaderName, hydrateCrewLeaderNames, crewMetaMarkup, syncRankPeriodVisibility, loadRank, battleCount, normalizeBattleRecord, getPlayerBattleRecord, xpRequiredForNextLevel, levelProgressFromXp } = window.BiteBossRanking.createRanking({
+    get $(){ return $; },
+    get $$(){ return $$; },
+    get authUser(){ return authUser; },
+    set authUser(value){ authUser = value; },
+    get bossAvatarMarkup(){ return bossAvatarMarkup; },
+    get config(){ return config; },
+    get currentRank(){ return currentRank; },
+    set currentRank(value){ currentRank = value; },
+    get currentRankPeriod(){ return currentRankPeriod; },
+    set currentRankPeriod(value){ currentRankPeriod = value; },
+    get escapeAttr(){ return escapeAttr; },
+    get escapeHtml(){ return escapeHtml; },
+    get generateDefaultNickname(){ return generateDefaultNickname; },
+    get getPositionSafe(){ return getPositionSafe; },
+    get lastPosition(){ return lastPosition; },
+    set lastPosition(value){ lastPosition = value; },
+    get loadTerritoryMap(){ return loadTerritoryMap; },
+    get organization(){ return organization; },
+    set organization(value){ organization = value; },
+    get organizationMembers(){ return organizationMembers; },
+    set organizationMembers(value){ organizationMembers = value; },
+    get pageSlice(){ return pageSlice; },
+    get playerSession(){ return playerSession; },
+    set playerSession(value){ playerSession = value; },
+    get profile(){ return profile; },
+    set profile(value){ profile = value; },
+    get renderPagination(){ return renderPagination; },
+    get syncTerritoryMapVisibility(){ return syncTerritoryMapVisibility; }
+  });
+
+  const { adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion } = window.BiteBossAds.createAds({
+    get $(){ return $; },
+    get activeBanner(){ return activeBanner; },
+    set activeBanner(value){ activeBanner = value; },
+    get adSessionKey(){ return adSessionKey; },
+    get config(){ return config; },
+    get escapeAttr(){ return escapeAttr; },
+    get lastPosition(){ return lastPosition; },
+    set lastPosition(value){ lastPosition = value; },
+    get localStoreDistance(){ return localStoreDistance; },
+    get storePage(){ return storePage; },
+    set storePage(value){ storePage = value; },
+    get stores(){ return stores; },
+    set stores(value){ stores = value; },
+    get takeoverUi(){ return takeoverUi; },
+    set takeoverUi(value){ takeoverUi = value; }
+  });
+
 
   function syncRuntimeShell(){
     let native = false;
@@ -469,26 +521,6 @@
     return {deviceClass,os,browser};
   }
 
-  async function accessTelemetryGeo(){
-    if(accessTelemetryGeoPromise) return accessTelemetryGeoPromise;
-    accessTelemetryGeoPromise=(async()=>{
-      try{
-        const apiBase = resolveApiBaseUrl();
-        if(!apiBase) return {countryCode:"",regionCode:""};
-        const endpoint = new URL("/api/access-context", apiBase).toString();
-        const response=await fetch(endpoint,{cache:"no-store",credentials:"same-origin"});
-        if(!response.ok) return {countryCode:"",regionCode:""};
-        const data=await response.json();
-        return {
-          countryCode:String(data?.country_code || "").toUpperCase().slice(0,2),
-          regionCode:String(data?.region_code || "").toUpperCase().slice(0,32)
-        };
-      }catch{
-        return {countryCode:"",regionCode:""};
-      }
-    })();
-    return accessTelemetryGeoPromise;
-  }
 
   function accessTelemetrySurface(){
     try{
@@ -1167,93 +1199,6 @@ await handleClaimParam();
     }
   }
 
-  async function ensureUserSession(){
-    const { data:{ session }, error } = await sb.auth.getSession();
-    if(error) throw error;
-
-    if(session?.user){
-      // Local storage may contain an auth session whose anonymous user
-      // was already deleted from auth.users. Verify it against Supabase
-      // before using its UUID in biteboss_player_sessions.
-      const { data:userData, error:userError } = await sb.auth.getUser();
-
-      if(!userError && userData?.user){
-        authUser = userData.user;
-        return session;
-      }
-
-      console.warn("BiteBoss stale auth session detected. Recreating anonymous user.");
-
-      try{
-        await sb.auth.signOut({ scope:"local" });
-      }catch(error){
-        console.warn("BiteBoss stale auth cleanup:", error);
-      }
-
-      authUser = null;
-    }
-
-    const guestNickname = generateDefaultNickname(`${Date.now()}-${Math.random()}`, 0);
-    const signed = await sb.auth.signInAnonymously({
-      options:{
-        data:{
-          app:"biteboss",
-          nickname:guestNickname
-        }
-      }
-    });
-
-    if(signed.error) throw signed.error;
-
-    authUser = signed.data.user || signed.data.session?.user || null;
-
-    if(!authUser){
-      throw new Error("AUTH_SESSION_UNAVAILABLE");
-    }
-
-    return signed.data.session;
-  }
-
-  async function loadCanonicalMemberProfile(){
-    if(!playerSession?.authenticated) return null;
-
-    const { data, error } = await sb.rpc("biteboss_current_profile");
-    if(error) throw error;
-    if(!data?.ok || !data?.profile) throw new Error(data?.error || "PROFILE_LOAD_FAILED");
-
-    profile = data.profile;
-    await syncAuthNickname(profile?.nickname);
-    return profile;
-  }
-
-  async function syncProfileForCurrentPlayer(){
-    if(playerSession?.authenticated){
-      return loadCanonicalMemberProfile();
-    }
-    return ensureProfile();
-  }
-
-  async function ensureProfile(){
-    const metadataNickname = normalizeNickname(authUser?.user_metadata?.nickname);
-    const seed = authUser?.id || `${Date.now()}-${Math.random()}`;
-    const preferredNickname = metadataNickname || generateDefaultNickname(seed, 0);
-    let resolvedProfile = null;
-
-    for(let attempt=0; attempt<120; attempt+=1){
-      const candidate = attempt === 0 ? preferredNickname : generateDefaultNickname(seed, attempt);
-      const {data,error} = await sb.rpc("biteboss_ensure_profile", {p_nickname:candidate});
-      if(!error){
-        resolvedProfile = rpcRow(data);
-        break;
-      }
-      if(!isNicknameConflict(error)) throw error;
-    }
-
-    if(!resolvedProfile) throw new Error("NICKNAME_POOL_EXHAUSTED");
-    profile = resolvedProfile;
-
-    await syncAuthNickname(profile?.nickname);
-  }
 
   function readCachedPartnerBanners(){
     try{
@@ -1308,9 +1253,7 @@ await handleClaimParam();
   }
 
   async function loadConfig(){
-    const { data, error } = await sb
-      .from("biteboss_app_config")
-      .select("key,value");
+    const { data, error } = await fetchConfigRows(sb);
 
     if(error){
       console.warn("BiteBoss config:", error);
@@ -1422,7 +1365,6 @@ await handleClaimParam();
   }
 
 
-
   function readCachedHomeCopy(){
     try{
       const parsed = JSON.parse(localStorage.getItem(HOME_COPY_CACHE_KEY) || "null");
@@ -1485,702 +1427,8 @@ await handleClaimParam();
     }
   }
 
-  function adRegionKeyForStore(store){
-    return [String(store?.city || "").trim(), String(store?.district || "").trim()].filter(Boolean).join(" ").trim();
-  }
 
-  function currentAdRegion(){
-    const takeoverStore=takeoverUi?.storeId ? stores.find(store => String(store.id) === String(takeoverUi.storeId)) : null;
-    if(takeoverStore) return adRegionKeyForStore(takeoverStore);
-    if(!lastPosition?.coords) return "";
-    const nearby=stores.filter(store => Number.isFinite(Number(store.latitude)) && Number.isFinite(Number(store.longitude)))
-      .map(store => ({ store, distance:localStoreDistance(store) }))
-      .filter(item => Number.isFinite(item.distance))
-      .sort((a,b) => a.distance-b.distance)[0]?.store;
-    return adRegionKeyForStore(nearby);
-  }
 
-  function campaignMatchesPlacement(campaign, placement){
-    const value=String(campaign?.placement || "both");
-    if(value === "all") return true;
-    if(value === "both") return placement === "home" || placement === "takeover";
-    return value === placement;
-  }
-
-  function campaignMatchesRegion(campaign){
-    if(String(campaign?.target_type || "all") !== "region") return true;
-    const target=String(campaign?.target_region || "").replace(/\s+/g," ").trim();
-    const current=currentAdRegion().replace(/\s+/g," ").trim();
-    return Boolean(target && current && (current === target || current.includes(target) || target.includes(current)));
-  }
-
-  function campaignStoreProfile(campaign){
-    if(!campaign) return { photoUrl:"", storeName:"" };
-    const targetStoreId=String(campaign.target_store_id || "").trim();
-    const targetStore=targetStoreId
-      ? stores.find(store=>String(store.id)===targetStoreId) || null
-      : null;
-    return {
-      photoUrl:String(
-        targetStore?.photo_url
-        || campaign.store_photo_url
-        || campaign.profile_image_url
-        || campaign.photo_url
-        || ""
-      ).trim(),
-      storeName:String(
-        targetStore?.name
-        || campaign.store_name
-        || campaign.advertiser_name
-        || "광고"
-      ).trim()
-    };
-  }
-
-  function campaignImageForPlacement(campaign, placement){
-    if(placement === "store_list") return String(campaign?.store_list_image_url || "").trim();
-    return String(campaign?.image_url || "").trim();
-  }
-
-  function activeCampaignFor(placement){
-    const now=Date.now();
-    const rows=Array.isArray(config.ad_public_campaigns) ? config.ad_public_campaigns : [];
-    const eligible=rows.filter(item => {
-      if(!item?.id || !campaignImageForPlacement(item,placement) || !item.is_active) return false;
-      const start=item.starts_at ? new Date(item.starts_at).getTime() : 0;
-      const end=item.ends_at ? new Date(item.ends_at).getTime() : Infinity;
-      return start <= now && end > now && campaignMatchesPlacement(item,placement) && campaignMatchesRegion(item);
-    });
-    if(!eligible.length) return null;
-
-    // Priority is authoritative. When several eligible campaigns share the
-    // highest priority, choose one at random so inventory rotates fairly.
-    const highestPriority=eligible.reduce((max,item) => Math.max(max,Number(item.sort_order || 0)), -Infinity);
-    const topTier=eligible.filter(item => Number(item.sort_order || 0) === highestPriority);
-    return topTier[Math.floor(Math.random()*topTier.length)] || null;
-  }
-
-  function storeListCampaignFor(page=1){
-    const now=Date.now();
-    const rows=Array.isArray(config.ad_public_campaigns) ? config.ad_public_campaigns : [];
-    const eligible=rows.filter(item=>{
-      if(!item?.id || !campaignImageForPlacement(item,"store_list") || !item.is_active) return false;
-      const start=item.starts_at ? new Date(item.starts_at).getTime() : 0;
-      const end=item.ends_at ? new Date(item.ends_at).getTime() : Infinity;
-      return start <= now && end > now && campaignMatchesPlacement(item,"store_list") && campaignMatchesRegion(item);
-    });
-    if(!eligible.length) return null;
-
-    const highestPriority=eligible.reduce((max,item)=>Math.max(max,Number(item.sort_order || 0)),-Infinity);
-    const topTier=eligible.filter(item=>Number(item.sort_order || 0)===highestPriority);
-    const signature=topTier.map(item=>String(item.creative_id || item.id)).sort().join(",");
-    const key=`${Number(page)||1}:${signature}`;
-    const cachedId=storeListAdSelection.get(key);
-    const cached=topTier.find(item=>String(item.creative_id || item.id)===String(cachedId));
-    if(cached) return cached;
-
-    const selected=topTier[Math.floor(Math.random()*topTier.length)] || null;
-    if(selected) storeListAdSelection.set(key,String(selected.creative_id || selected.id));
-    return selected;
-  }
-
-  function storeListAdMarkup(campaign){
-    const imageUrl=campaignImageForPlacement(campaign,"store_list");
-    if(!campaign?.id || !imageUrl) return "";
-    const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
-    const tag=clickUrl ? "a" : "div";
-    const href=clickUrl ? ` href="${escapeAttr(clickUrl)}" target="_blank" rel="noopener noreferrer"` : "";
-    return `<${tag} class="store-list-ad" data-store-list-ad="${escapeAttr(campaign.id)}" data-store-list-ad-creative="${escapeAttr(campaign.creative_id || `primary:${campaign.id}`)}" data-store-list-ad-store="${escapeAttr(campaign.target_store_id || "")}"${href}><img src="${escapeAttr(imageUrl)}" alt="" loading="lazy" decoding="async" /></${tag}>`;
-  }
-
-  function bindStoreListAd(campaign){
-    storeListAdObserver?.disconnect();
-    storeListAdObserver=null;
-    const node=$("#storeList [data-store-list-ad]");
-    if(!node || !campaign?.id) return;
-
-    node.addEventListener("click",event=>{
-      const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
-      if(!clickUrl){
-        event.preventDefault();
-        return;
-      }
-      trackAdEvent(campaign.id,"click",`${adSessionKey}:store-list:${storePage}`,{
-        store_id:campaign.target_store_id || "",
-        placement:"store_list", creative_id:campaign.creative_id || `primary:${campaign.id}`
-      });
-    });
-
-    const trackVisible=()=>{
-      if(node.dataset.impressionTracked==="1") return;
-      node.dataset.impressionTracked="1";
-      trackAdEvent(campaign.id,"impression",`${adSessionKey}:store-list:${storePage}`,{
-        store_id:campaign.target_store_id || "",
-        placement:"store_list", creative_id:campaign.creative_id || `primary:${campaign.id}`
-      });
-    };
-
-    if("IntersectionObserver" in window){
-      storeListAdObserver=new IntersectionObserver(entries=>{
-        if(entries.some(entry=>entry.isIntersecting && entry.intersectionRatio>=0.5)){
-          trackVisible();
-          storeListAdObserver?.disconnect();
-          storeListAdObserver=null;
-        }
-      },{threshold:[0.5]});
-      storeListAdObserver.observe(node);
-    }else{
-      trackVisible();
-    }
-  }
-
-  async function loadBanner(){
-    const banner = $("#homeAdBanner");
-    const image = $("#homeAdImage");
-    if(!banner || !image || !window.sb) return;
-
-    let homeCampaign=activeCampaignFor("home");
-    let takeoverCampaign=activeCampaignFor("takeover");
-
-    // Legacy fallback until an administrator opens the Ads page once and the
-    // public campaign config is synchronized.
-    if(!Array.isArray(config.ad_public_campaigns) || !config.ad_public_campaigns.length){
-      const { data, error } = await sb.rpc("biteboss_active_banner");
-      if(error) console.warn("BiteBoss banner:", error);
-      else if(data?.id && data?.image_url){ homeCampaign=data; takeoverCampaign=data; }
-    }
-
-    activeBanner = homeCampaign;
-    if(takeoverUi){
-      if(takeoverCampaign) renderTakeoverAd(takeoverCampaign);
-      else hideTakeoverAd();
-    }
-    if(!homeCampaign){
-      banner.classList.add("hidden");
-      banner.removeAttribute("href");
-      banner.onclick=null;
-      image.removeAttribute("src");
-      image.onerror=null;
-      return;
-    }
-
-    const homeProfile=campaignStoreProfile(homeCampaign);
-    const homeProfileImage=$("#homeAdProfileImage");
-    const homeProfileFallback=$("#homeAdProfileFallback");
-    if(homeProfileImage){
-      if(homeProfile.photoUrl){
-        homeProfileImage.src=homeProfile.photoUrl;
-        homeProfileImage.alt=`${homeProfile.storeName} 매장 사진`;
-        homeProfileImage.classList.remove("hidden");
-        if(homeProfileFallback) homeProfileFallback.classList.add("hidden");
-      }else{
-        homeProfileImage.removeAttribute("src");
-        homeProfileImage.classList.add("hidden");
-        if(homeProfileFallback){
-          homeProfileFallback.textContent=Array.from(homeProfile.storeName)[0] || "B";
-          homeProfileFallback.classList.remove("hidden");
-        }
-      }
-    }
-    image.src = homeCampaign.image_url;
-    image.alt = homeCampaign.advertiser_name ? `${homeCampaign.advertiser_name} sponsored banner` : "Sponsored banner";
-    banner.href = /^https?:\/\//i.test(String(homeCampaign.click_url || "")) ? homeCampaign.click_url : "#";
-    banner.classList.remove("hidden");
-    banner.onclick = event => {
-      if(!homeCampaign?.click_url){ event.preventDefault(); return; }
-      trackAdEvent(homeCampaign.id, "click", adSessionKey, { store_id:homeCampaign.target_store_id || "", placement:"home", creative_id:homeCampaign.creative_id || `primary:${homeCampaign.id}` });
-    };
-    image.onerror = () => { banner.classList.add("hidden"); image.removeAttribute("src"); };
-    trackAdEvent(homeCampaign.id, "impression", adSessionKey, { store_id:homeCampaign.target_store_id || "", placement:"home", creative_id:homeCampaign.creative_id || `primary:${homeCampaign.id}` });
-  }
-
-  function hideTakeoverAd(){
-    const slot=$("#takeoverAdSlot");
-    const link=$("#takeoverAdLink");
-    const image=$("#takeoverAdImage");
-    if(slot) slot.classList.add("hidden");
-    if(link){ link.removeAttribute("href"); link.onclick=null; }
-    if(image){ image.removeAttribute("src"); image.onerror=null; }
-  }
-
-  function renderTakeoverAd(campaign=activeCampaignFor("takeover")){
-    const slot=$("#takeoverAdSlot");
-    const link=$("#takeoverAdLink");
-    const image=$("#takeoverAdImage");
-    const advertiser=$("#takeoverAdAdvertiser");
-    const profileImage=$("#takeoverAdProfileImage");
-    const profileFallback=$("#takeoverAdProfileFallback");
-    if(!slot || !link || !image || !campaign?.id || !campaign?.image_url){
-      hideTakeoverAd();
-      return;
-    }
-
-    const storeId=String(takeoverUi?.storeId || "");
-    const profile=campaignStoreProfile(campaign);
-    if(profileImage){
-      if(profile.photoUrl){
-        profileImage.src=profile.photoUrl;
-        profileImage.alt=`${profile.storeName} 매장 사진`;
-        profileImage.classList.remove("hidden");
-        if(profileFallback) profileFallback.classList.add("hidden");
-      }else{
-        profileImage.removeAttribute("src");
-        profileImage.classList.add("hidden");
-        if(profileFallback){
-          profileFallback.textContent=Array.from(profile.storeName)[0] || "B";
-          profileFallback.classList.remove("hidden");
-        }
-      }
-    }
-    image.src=String(campaign.image_url);
-    image.alt=campaign.advertiser_name ? `${campaign.advertiser_name} 광고` : "Sponsored";
-    if(advertiser) advertiser.textContent=String(campaign.advertiser_name || "광고");
-    const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
-    if(clickUrl) link.href=clickUrl; else link.removeAttribute("href");
-    link.onclick=event=>{
-      if(!clickUrl){ event.preventDefault(); return; }
-      trackAdEvent(campaign.id,"click",`${adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
-    };
-    image.onerror=hideTakeoverAd;
-    slot.classList.remove("hidden");
-    trackAdEvent(campaign.id,"impression",`${adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
-  }
-
-  function rememberAdAttribution(campaign, eventType, storeId=""){
-    if(!campaign?.id) return;
-    const targetStoreId=String(campaign.target_store_id || storeId || "").trim();
-    if(!targetStoreId) return;
-    try{
-      sessionStorage.setItem("biteboss-ad-attribution",JSON.stringify({
-        campaign_id:String(campaign.campaign_id || campaign.id),
-        creative_id:String(campaign.creative_id || `primary:${campaign.campaign_id || campaign.id}`),
-        target_store_id:targetStoreId,
-        event_type:String(eventType||"impression"),
-        at:Date.now()
-      }));
-    }catch{}
-  }
-
-  async function trackAdEvent(campaignId, eventType, sessionKey=adSessionKey, context={}){
-    if(!campaignId || !window.sb) return;
-    const rows=Array.isArray(config.ad_public_campaigns)?config.ad_public_campaigns:[];
-    const creativeId=String(context.creative_id || "").trim();
-    const campaign=rows.find(row=>String(row.campaign_id || row.id)===String(campaignId) && (!creativeId || String(row.creative_id || `primary:${row.id}`)===creativeId))
-      || rows.find(row=>String(row.campaign_id || row.id)===String(campaignId))
-      || {id:campaignId,campaign_id:campaignId,creative_id:creativeId || `primary:${campaignId}`};
-    const resolvedCreativeId=creativeId || String(campaign.creative_id || `primary:${campaignId}`);
-    const storeId=String(context.store_id || campaign.target_store_id || "").trim();
-    rememberAdAttribution(campaign,eventType,storeId);
-    try{
-      const legacy = await sb.rpc("biteboss_track_ad_event_v8179", {
-        p_campaign_id:campaignId,
-        p_event_type:eventType,
-        p_session_key:sessionKey,
-        p_store_id:storeId || null,
-        p_placement:String(context.placement || "")
-      });
-      if(legacy.error) console.warn("BiteBoss ad tracking:", legacy.error);
-      const creative = await sb.rpc("biteboss_track_ad_creative_event_v8211", {
-        p_campaign_id:campaignId,
-        p_creative_id:resolvedCreativeId,
-        p_event_type:eventType,
-        p_session_key:sessionKey,
-        p_store_id:storeId || null,
-        p_placement:String(context.placement || "")
-      });
-      if(creative.error && !String(creative.error.message||"").includes("Could not find the function")) console.warn("BiteBoss creative tracking:",creative.error);
-    }catch(error){
-      console.warn("BiteBoss ad tracking:", error);
-    }
-  }
-
-  async function trackAdConversion(storeId, eventType){
-    const id=String(storeId||""); if(!id || !window.sb) return;
-    try{
-      const raw=sessionStorage.getItem("biteboss-ad-attribution");
-      const attribution=raw?JSON.parse(raw):null;
-      if(!attribution?.campaign_id || String(attribution.target_store_id)!==id) return;
-      if(Date.now()-Number(attribution.at||0)>7*86400000) return;
-      await trackAdEvent(attribution.campaign_id,eventType,`${adSessionKey}:conversion:${id}`,{store_id:id,placement:"conversion",creative_id:attribution.creative_id || `primary:${attribution.campaign_id}`});
-    }catch{}
-  }
-
-  function shouldRefreshNearbyStores(pos){
-    if(!pos?.coords) return false;
-
-    const lat = Number(pos.coords.latitude);
-    const lng = Number(pos.coords.longitude);
-    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-
-    const accuracy = Number(pos.coords.accuracy || 0);
-    const maxAccuracy = Math.max(
-      50,
-      Number(config.gps_nearby_watch_max_accuracy_m || 250)
-    );
-    if(accuracy && accuracy > maxAccuracy) return false;
-
-    if(!nearbyLastRefreshPosition?.coords) return true;
-
-    const moved = haversineMeters(
-      lat,
-      lng,
-      Number(nearbyLastRefreshPosition.coords.latitude),
-      Number(nearbyLastRefreshPosition.coords.longitude)
-    );
-
-    const minDistance = Math.max(
-      20,
-      Number(config.gps_nearby_refresh_distance_m || 80)
-    );
-    const minSeconds = Math.max(
-      5,
-      Number(config.gps_nearby_refresh_min_seconds || 12)
-    );
-    const elapsed = Date.now() - Number(nearbyLastRefreshAt || 0);
-
-    return moved >= minDistance && elapsed >= minSeconds * 1000;
-  }
-
-  async function refreshStoresForPosition(pos, { force=false } = {}){
-    if(!pos?.coords || nearbyRefreshBusy) return false;
-    if(!force && !shouldRefreshNearbyStores(pos)) return false;
-
-    nearbyRefreshBusy = true;
-    try{
-      lastPosition = pos;
-      await loadStores();
-      nearbyLastRefreshPosition = pos;
-      nearbyLastRefreshAt = Date.now();
-
-      const input = $("#storeSearch");
-      if(String(input?.value || "").trim()){
-        await searchStores();
-      }
-      return true;
-    }catch(error){
-      console.warn("BiteBoss live nearby refresh:", error);
-      return false;
-    }finally{
-      nearbyRefreshBusy = false;
-    }
-  }
-
-  function startNearbyLocationWatch(){
-    if(nearbyWatchId !== null) return;
-    if(!navigator.geolocation?.watchPosition) return;
-
-    try{
-      nearbyWatchId = navigator.geolocation.watchPosition(
-        position => {
-          const hadLocation = Boolean(lastPosition?.coords);
-          lastPosition = position;
-          updateStoreDetailUserLocation(position);
-          if(!hadLocation && $("#page-stores")?.classList.contains("active")){
-            gamePulseLoadedAt = 0;
-            void loadGamePulse(true);
-          }
-          void refreshStoresForPosition(position);
-        },
-        error => {
-          if(error?.code !== 1){
-            console.warn("BiteBoss location watch:", error);
-          }
-        },
-        {
-          enableHighAccuracy:true,
-          maximumAge:5000,
-          timeout:15000
-        }
-      );
-    }catch(error){
-      console.warn("BiteBoss location watch start:", error);
-    }
-  }
-
-  function stopNearbyLocationWatch(){
-    if(nearbyWatchId === null) return;
-    try{
-      navigator.geolocation?.clearWatch?.(nearbyWatchId);
-    }catch{}
-    nearbyWatchId = null;
-  }
-
-
-  function latestProtectionUntil(...values){
-    let latestValue = null;
-    let latestTime = 0;
-    values.forEach(value => {
-      const raw = String(value || "").trim();
-      if(!raw) return;
-      const time = new Date(raw).getTime();
-      if(Number.isFinite(time) && time > latestTime){
-        latestTime = time;
-        latestValue = raw;
-      }
-    });
-    return latestValue;
-  }
-
-  async function applyReclaimProtectionOverlay(list){
-    const source = Array.isArray(list) ? list : [];
-    const ids = [...new Set(source.map(store => String(store?.id || "").trim()).filter(Boolean))];
-    if(!ids.length || !window.sb) return source;
-
-    const { data, error } = await sb.rpc("biteboss_reclaim_protection_states_v8277", {
-      p_store_ids:ids
-    });
-
-    if(error){
-      if(!String(error?.message || "").includes("biteboss_reclaim_protection_states_v8277")){
-        console.warn("BiteBoss reclaim protection:", error);
-      }
-      return source;
-    }
-
-    const protectionByStore = new Map(
-      (Array.isArray(data) ? data : [])
-        .filter(row => row?.store_id && row?.protected_until)
-        .map(row => [String(row.store_id), String(row.protected_until)])
-    );
-
-    source.forEach(store => {
-      const protectedUntil = protectionByStore.get(String(store?.id || ""));
-      if(!protectedUntil) return;
-      store.protected_until = latestProtectionUntil(store.protected_until, protectedUntil);
-      const roleState = storeRoleMap.get(String(store.id));
-      if(roleState){
-        roleState.protected_until = latestProtectionUntil(roleState.protected_until, protectedUntil);
-      }
-    });
-
-    return source;
-  }
-
-  async function loadStoreRoles(list){
-    const ids = [...new Set(
-      (Array.isArray(list) ? list : [])
-        .map(store => String(store?.id || "").trim())
-        .filter(Boolean)
-    )];
-
-    if(!ids.length || !playerSession?.authenticated){
-      storeRoleMap.clear();
-      return;
-    }
-
-    const { data, error } = await sb.rpc("biteboss_my_store_roles", {
-      p_store_ids:ids
-    });
-
-    if(error){
-      console.warn("BiteBoss store roles:", error);
-      return;
-    }
-
-    ids.forEach(id => storeRoleMap.delete(id));
-
-    (Array.isArray(data) ? data : []).forEach(row => {
-      if(!row?.store_id) return;
-      const storeId=String(row.store_id);
-      storeRoleMap.set(storeId, row);
-      if(row.is_my_boss_store || row.my_role === "boss") locallyOwnedStoreIds.set(storeId,Date.now());
-    });
-    reconcileTakeoverOwnership();
-  }
-
-
-  function renderBaseStoreList(options = {}){
-    const keyword = String($("#storeSearch")?.value || "").trim();
-    if(keyword) return false;
-    renderStores(stores, options);
-    return true;
-  }
-
-  async function loadStores(){
-    let result;
-
-    if(lastPosition){
-      result = await sb.rpc("biteboss_nearby_stores_v631", {
-        p_lat:lastPosition.coords.latitude,
-        p_lng:lastPosition.coords.longitude,
-        p_radius_m:Number(config.nearby_radius_m || 3000),
-        p_limit:NEARBY_STORE_FETCH_LIMIT
-      });
-    }else{
-      result = await sb.rpc("biteboss_list_stores_v631", { p_limit:100 });
-    }
-
-    if(result.error){
-      console.warn(result.error);
-      toast("매장 정보를 불러오지 못했습니다.");
-      setRetryState("#storeList", "매장 정보를 불러오지 못했습니다.", async () => {
-        await loadStores();
-      });
-      return;
-    }
-
-    stores = Array.isArray(result.data) ? result.data : [];
-    await applyReclaimProtectionOverlay(stores);
-    stores.sort(compareNearbyStores);
-
-    // Fast first paint: show the nearby RPC result immediately.
-    renderBaseStoreList({ resetPage:true });
-    renderHomeNearbyBosses();
-
-    // The partner banner may have painted before stores were available.
-    // Repaint now that the canonical store rows (including photo_url) are loaded.
-    paintImmediatePartnerBanner();
-
-    const autoImportEnabled = config.auto_store_import_enabled !== false &&
-      String(config.auto_store_import_enabled).toLowerCase() !== "false";
-
-    const roleTask = loadStoreRoles(stores)
-      .then(async () => {
-        await applyReclaimProtectionOverlay(stores);
-        stores.sort(compareNearbyStores);
-        renderBaseStoreList({ patch:true });
-        void loadGamePulse(false);
-        void pingAccessTelemetry();
-      })
-      .catch(error => console.warn("BiteBoss store roles:", error));
-
-    const importTask = (lastPosition && autoImportEnabled)
-      ? syncNearbyAutoStores(lastPosition).catch(error => {
-          console.warn("BiteBoss auto store import:", error);
-          return null;
-        })
-      : Promise.resolve(null);
-
-    const sync = await importTask;
-    if(sync?.ok && lastPosition){
-      const refreshed = await sb.rpc("biteboss_nearby_stores_v631", {
-        p_lat:lastPosition.coords.latitude,
-        p_lng:lastPosition.coords.longitude,
-        p_radius_m:Number(config.nearby_radius_m || 3000),
-        p_limit:NEARBY_STORE_FETCH_LIMIT
-      });
-
-      if(!refreshed.error){
-        const nextStores = Array.isArray(refreshed.data) ? refreshed.data : stores;
-        const beforeIds = stores.map(store => String(store.id)).join("|");
-        const afterIds = nextStores.map(store => String(store.id)).join("|");
-        stores = nextStores;
-        await applyReclaimProtectionOverlay(stores);
-        await loadStoreRoles(stores);
-        await applyReclaimProtectionOverlay(stores);
-        void pingAccessTelemetry();
-        stores.sort(compareNearbyStores);
-
-        if(beforeIds === afterIds){
-          renderBaseStoreList({ patch:true });
-        }else{
-          renderBaseStoreList({ resetPage:true });
-        }
-        renderHomeNearbyBosses();
-        paintImmediatePartnerBanner();
-      }else{
-        console.warn("BiteBoss nearby refresh:", refreshed.error);
-      }
-    }
-
-    await roleTask;
-  }
-
-  // Must match RADIUS_BUCKETS_M in api/nearby-stores.js so the client attempt
-  // cache and the server cell cache use the same key.
-  const AUTO_IMPORT_RADIUS_BUCKETS_M = Object.freeze([300, 500, 1000, 2000]);
-
-  function normalizeAutoImportRadius(value){
-    const requested = Math.round(Number(value));
-    const bounded = Number.isFinite(requested) ? Math.max(300, Math.min(2000, requested)) : 1000;
-    return AUTO_IMPORT_RADIUS_BUCKETS_M.find(bucket => bucket >= bounded) || 2000;
-  }
-
-  function autoImportAttemptKey(pos, radius){
-    const lat = Number(pos?.coords?.latitude);
-    const lng = Number(pos?.coords?.longitude);
-    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return "";
-    return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radius}`;
-  }
-
-  function shouldAttemptAutoImport(pos, radius){
-    const key = autoImportAttemptKey(pos, radius);
-    if(!key) return false;
-    const now = Date.now();
-    const last = Number(autoImportAttempts.get(key) || 0);
-    if(now - last < RUNTIME.autoImportRetryMs) return false;
-    autoImportAttempts.set(key, now);
-
-    // Bound the small in-memory cache for long driving sessions.
-    if(autoImportAttempts.size > RUNTIME.autoImportCacheLimit){
-      const oldest = [...autoImportAttempts.entries()].sort((a,b) => a[1] - b[1]).slice(0, autoImportAttempts.size - RUNTIME.autoImportCacheLimit);
-      oldest.forEach(([oldKey]) => autoImportAttempts.delete(oldKey));
-    }
-    return true;
-  }
-
-  async function syncNearbyAutoStores(pos){
-    if(!pos?.coords) return null;
-
-    try{
-      const { data:sessionData } = await sb.auth.getSession();
-      const accessToken = sessionData?.session?.access_token;
-      if(!accessToken) return null;
-
-      const lat = Number(pos.coords.latitude);
-      const lng = Number(pos.coords.longitude);
-      const radius = normalizeAutoImportRadius(config.auto_store_import_radius_m || 1000);
-
-      if(!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-      if(!shouldAttemptAutoImport(pos, radius)) return null;
-
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), RUNTIME.apiTimeoutMs);
-
-      try{
-        const apiBase = resolveAutoImportApiBaseUrl();
-
-        // Native packaged origins cannot host /api routes.
-        // Without a configured HTTPS API, only auto-import is skipped.
-        if(!apiBase) return null;
-
-        const url = new URL("/api/nearby-stores", apiBase);
-        url.searchParams.set("lat", String(lat));
-        url.searchParams.set("lng", String(lng));
-        url.searchParams.set("radius", String(radius));
-
-        const response = await fetch(url, {
-          method:"GET",
-          headers:{
-            "Accept":"application/json",
-            "Authorization":`Bearer ${accessToken}`
-          },
-          cache:"no-store",
-          signal:controller.signal
-        });
-
-        if(!response.ok){
-          const message = await response.text().catch(() => "");
-          console.warn("BiteBoss auto store import:", response.status, message);
-          return null;
-        }
-
-        const payload = await response.json();
-        if(payload?.error){
-          console.warn("BiteBoss auto store import:", payload.error, payload.detail || "");
-          return null;
-        }
-        return payload && typeof payload === "object" ? payload : null;
-      }finally{
-        clearTimeout(timer);
-      }
-    }catch(error){
-      if(error?.name !== "AbortError"){
-        console.warn("BiteBoss auto store import:", error);
-      }
-      return null;
-    }
-  }
 
   function clampPage(page, totalItems, pageSize){
     const pages = Math.max(1, Math.ceil(Math.max(0, Number(totalItems || 0)) / Math.max(1, Number(pageSize || 1))));
@@ -2238,37 +1486,6 @@ await handleClaimParam();
     }
   }
 
-  function captureCooldownActive(){
-    const until = captureCooldown?.cooldown_until || null;
-    return Boolean(captureCooldown?.active && until && new Date(until).getTime() > Date.now());
-  }
-
-  async function loadCaptureCooldownStatus(force=false){
-    if(!playerSession?.authenticated){
-      captureCooldown = null;
-      return null;
-    }
-    if(!force && captureCooldown?.loaded_at && Date.now()-captureCooldown.loaded_at < 15000){
-      return captureCooldown;
-    }
-    try{
-      const {data,error}=await sb.rpc("biteboss_capture_cooldown_status_v7514");
-      if(error){
-        if(!String(error.message||"").includes("biteboss_capture_cooldown_status_v7514")) console.warn("BiteBoss capture cooldown:",error);
-        return captureCooldown;
-      }
-      captureCooldown={...(data||{}),loaded_at:Date.now()};
-      return captureCooldown;
-    }catch(error){
-      console.warn("BiteBoss capture cooldown:",error);
-      return captureCooldown;
-    }
-  }
-
-  function captureCooldownMessage(){
-    if(!captureCooldownActive()) return "";
-    return `다음 매장 점령까지 ${formatRemaining(captureCooldown.cooldown_until)} 남음`;
-  }
 
   function updateChallengeCommand(list = stores){
     const rows = Array.isArray(list) ? list : [];
@@ -2430,116 +1647,6 @@ await handleClaimParam();
     startStoreListReclaimCountdowns();
   }
 
-
-  async function searchStores(){
-    const input = $("#storeSearch");
-    const keyword = String(input?.value || "").trim();
-    const seq = ++storeSearchSeq;
-
-    if(!keyword){
-      renderStores(stores, { resetPage:true });
-      return;
-    }
-
-    const box = $("#storeList");
-    if(box) box.innerHTML = `<div class="app-state">검색 중…</div>`;
-
-    const { data, error } = await sb.rpc("biteboss_search_stores_v631", {
-      p_query:keyword,
-      p_lat:lastPosition?.coords?.latitude ?? null,
-      p_lng:lastPosition?.coords?.longitude ?? null,
-      p_limit:50
-    });
-
-    if(seq !== storeSearchSeq) return;
-
-    if(error){
-      console.error("BiteBoss store search:", error);
-      setRetryState(box, "매장 검색에 실패했습니다.", searchStores);
-      return;
-    }
-
-    const searchRows = Array.isArray(data) ? data : [];
-    searchRows.sort((a,b) => compareStoreSearchResults(a,b,keyword));
-
-    // The search RPC is the authoritative search result. Paint it immediately;
-    // role hydration is secondary metadata and must never block a registered
-    // store from appearing in search.
-    renderStores(searchRows, { resetPage:true });
-
-    try{
-      await loadStoreRoles(searchRows);
-    }catch(error){
-      console.warn("BiteBoss search store roles:", error);
-      return;
-    }
-
-    // Ignore stale role hydration when the user has already changed the query.
-    if(seq !== storeSearchSeq) return;
-    if(normalizeStoreSearchText($("#storeSearch")?.value) !== normalizeStoreSearchText(keyword)) return;
-
-    searchRows.sort((a,b) => compareStoreSearchResults(a,b,keyword));
-    renderStores(searchRows, { resetPage:true });
-  }
-
-  function normalizeStoreSearchText(value = ""){
-    return String(value || "")
-      .normalize("NFKC")
-      .toLocaleLowerCase("ko-KR")
-      .replace(/\s+/g," ")
-      .trim();
-  }
-
-  function storeSearchRelevance(row = {}, keyword = ""){
-    const query = normalizeStoreSearchText(keyword);
-    if(!query) return 4;
-
-    const name = normalizeStoreSearchText(row.name || row.store_name || "");
-    if(name === query) return 0;
-    if(name.startsWith(query)) return 1;
-
-    const tokens = name.split(/[\s·._()\-\/]+/).filter(Boolean);
-    if(tokens.some(token => token.startsWith(query))) return 2;
-    if(name.includes(query)) return 3;
-    return 4;
-  }
-
-  function compareStoreSearchResults(a,b,keyword){
-    const relevanceDelta = storeSearchRelevance(a,keyword) - storeSearchRelevance(b,keyword);
-    if(relevanceDelta) return relevanceDelta;
-
-    const aDistance = Number(a.distance_m ?? a.distance ?? Number.POSITIVE_INFINITY);
-    const bDistance = Number(b.distance_m ?? b.distance ?? Number.POSITIVE_INFINITY);
-    if(Number.isFinite(aDistance) || Number.isFinite(bDistance)){
-      if(aDistance !== bDistance) return aDistance - bDistance;
-    }
-
-    return compareNearbyStores(a,b);
-  }
-
-  function compareNearbyStores(a,b){
-    const ar=storeRoleMap.get(String(a.id))||{}, br=storeRoleMap.get(String(b.id))||{};
-    const aManaged=isManagedStoreRole(ar), bManaged=isManagedStoreRole(br);
-    // A store the signed-in user manages is visible for information/management,
-    // but it is never an active capture target. Keep managed stores below playable stores.
-    if(aManaged!==bManaged) return aManaged ? 1 : -1;
-    const aOwned=isMyBossStore(a), bOwned=isMyBossStore(b);
-    // Owned stores are reference/history items, not active targets. Keep them at the bottom.
-    if(aOwned!==bOwned) return aOwned ? 1 : -1;
-    const now=Date.now();
-    const aProtected=Boolean((ar.protected_until||a.protected_until)&&new Date(ar.protected_until||a.protected_until).getTime()>now);
-    const bProtected=Boolean((br.protected_until||b.protected_until)&&new Date(br.protected_until||b.protected_until).getTime()>now);
-    if(aProtected!==bProtected) return aProtected?1:-1;
-    const aPartner=String(a.partnership_status||"unclaimed")==="partnered", bPartner=String(b.partnership_status||"unclaimed")==="partnered";
-    if(aPartner!==bPartner) return aPartner?-1:1;
-    const aMyPower=Math.max(0,Number(ar.my_power ?? 0));
-    const bMyPower=Math.max(0,Number(br.my_power ?? 0));
-    const aDefense=Math.max(0,Number(a.boss_defense||ar.boss_defense||0)), bDefense=Math.max(0,Number(b.boss_defense||br.boss_defense||0));
-    const aAdv=aMyPower>aDefense, bAdv=bMyPower>bDefense; if(aAdv!==bAdv) return aAdv?-1:1;
-    const ad=Number.isFinite(Number(a.distance_m))?Number(a.distance_m):Number.MAX_SAFE_INTEGER;
-    const bd=Number.isFinite(Number(b.distance_m))?Number(b.distance_m):Number.MAX_SAFE_INTEGER;
-    return ad-bd;
-  }
 
   function storeAvatarMarkup(photoUrl, storeName, className = "store-avatar"){
     const url = String(photoUrl || "").trim();
@@ -2704,56 +1811,9 @@ await handleClaimParam();
     `;
   }
 
-  function normalizeStoreCoordinates(value = {}){
-    const latitude = value?.latitude == null || value.latitude === "" ? NaN : Number(value.latitude);
-    const longitude = value?.longitude == null || value.longitude === "" ? NaN : Number(value.longitude);
-    return Number.isFinite(latitude) && Number.isFinite(longitude)
-      ? { latitude, longitude }
-      : null;
-  }
 
   const storeDetailCoordinateCache = new Map();
 
-  function cacheStoreCoordinates(storeId, value = {}){
-    const id = String(storeId || value?.id || "").trim();
-    const coordinates = normalizeStoreCoordinates(value);
-    if(id && coordinates) storeDetailCoordinateCache.set(id, coordinates);
-    return coordinates;
-  }
-
-  async function resolveStoreDetailCoordinates(store = {}, cached = null){
-    const id = String(store.id || "").trim();
-    const direct = cacheStoreCoordinates(id, store);
-    if(direct) return direct;
-
-    const memory = cacheStoreCoordinates(id, cached) || storeDetailCoordinateCache.get(id) || null;
-    if(memory){
-      store.latitude = memory.latitude;
-      store.longitude = memory.longitude;
-      return memory;
-    }
-
-    if(!id) return null;
-
-    try{
-      const { data, error } = await sb
-        .from("biteboss_stores")
-        .select("id,latitude,longitude")
-        .eq("id", id)
-        .maybeSingle();
-      if(error) throw error;
-      const canonical = cacheStoreCoordinates(id, data);
-      if(canonical){
-        store.latitude = canonical.latitude;
-        store.longitude = canonical.longitude;
-        return canonical;
-      }
-    }catch(error){
-      console.warn("BiteBoss canonical store coordinates:", error);
-    }
-
-    return null;
-  }
 
   const STORE_DETAIL_CACHE_TTL_MS = 2 * 60 * 1000;
   const storeDetailMemoryCache = new Map();
@@ -3032,68 +2092,6 @@ await handleClaimParam();
     if(String(activeStoreDetailId || "") === key) applyOwnerReclaimState(data);
   }
 
-  const STORE_DAY_LABELS = Object.freeze({sun:"일",mon:"월",tue:"화",wed:"수",thu:"목",fri:"금",sat:"토"});
-  const STORE_DAY_ORDER = Object.freeze(["sun","mon","tue","wed","thu","fri","sat"]);
-
-  function parsePublicStoreHours(value){
-    const raw=String(value || "").trim();
-    const [timePart="",...metaParts]=raw.split("|").map(part=>part.trim());
-    const match=timePart.match(/^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/);
-    const meta={};
-    metaParts.forEach(part=>{
-      const index=part.indexOf("=");
-      if(index>0) meta[part.slice(0,index).trim()]=part.slice(index+1).trim();
-    });
-    const breakMatch=String(meta.break || "").match(/^(\d{2}:\d{2})-(\d{2}:\d{2})$/);
-    return {
-      open:match ? match[1] : "",
-      close:match ? match[2] : "",
-      breakStart:breakMatch ? breakMatch[1] : "",
-      breakEnd:breakMatch ? breakMatch[2] : "",
-      open24:meta.open24==="1",
-      closedDays:String(meta.closed || "").split(",").filter(day=>STORE_DAY_ORDER.includes(day))
-    };
-  }
-
-  function storeBusinessInfo(value, now = new Date()){
-    const hours=parsePublicStoreHours(value);
-    const dayKey=STORE_DAY_ORDER[now.getDay()];
-    const closedToday=hours.closedDays.includes(dayKey);
-    const closedLabel=hours.closedDays.map(day=>STORE_DAY_LABELS[day]).join("·");
-    const schedule=hours.open24 ? "24시간 영업" : (hours.open && hours.close ? `${hours.open}–${hours.close}` : "");
-    const breakSchedule=hours.breakStart && hours.breakEnd ? `${hours.breakStart}–${hours.breakEnd}` : "";
-    const current=now.getHours()*60+now.getMinutes();
-    const toMinutes=value=>{
-      const [h,m]=String(value || "").split(":").map(Number);
-      return Number.isFinite(h) && Number.isFinite(m) ? h*60+m : NaN;
-    };
-    const inRange=(value,start,end)=> end<=start ? value>=start || value<end : value>=start && value<end;
-    let status="";
-    let openNow=false;
-    if(closedToday){
-      status="오늘 휴무";
-    }else if(hours.open24){
-      status="24시간 영업";
-      openNow=true;
-    }else if(hours.open && hours.close){
-      const start=toMinutes(hours.open);
-      const end=toMinutes(hours.close);
-      openNow=inRange(current,start,end);
-      if(end<=start){
-        status=openNow ? `영업 중 · ${hours.close} 종료` : `영업 전 · ${hours.open} 시작`;
-      }else{
-        status=current<start ? `영업 전 · ${hours.open} 시작` : openNow ? `영업 중 · ${hours.close} 종료` : "영업 종료";
-      }
-    }
-    if(openNow && breakSchedule){
-      const breakStart=toMinutes(hours.breakStart);
-      const breakEnd=toMinutes(hours.breakEnd);
-      if(Number.isFinite(breakStart) && Number.isFinite(breakEnd) && inRange(current,breakStart,breakEnd)){
-        status=`브레이크 타임 · ${hours.breakEnd} 재개`;
-      }
-    }
-    return { ...hours, schedule, breakSchedule, closedLabel, closedToday, status };
-  }
 
   function youtubeVideoMeta(value){
     const raw=String(value || "").trim();
@@ -3488,7 +2486,6 @@ await handleClaimParam();
       challengers:impactChallengers,
       shares:impactShares
     }) : "";
-
 
 
     const powerState = isBoss
@@ -3962,163 +2959,6 @@ await handleClaimParam();
       ? { month:"numeric", day:"numeric" }
       : { year:"numeric", month:"numeric", day:"numeric" };
     return date.toLocaleDateString("ko-KR", options);
-  }
-
-  function destroyStoreDetailMap(){
-    if(storeDetailMap){
-      try{ storeDetailMap.remove(); }catch(_error){}
-    }
-    storeDetailMap = null;
-    storeDetailStorePoint = null;
-    storeDetailUserMarker = null;
-    storeDetailAccuracyCircle = null;
-  }
-
-  function fitStoreDetailMap(){
-    if(!storeDetailMap || !storeDetailStorePoint) return;
-
-    const points = [storeDetailStorePoint];
-    if(storeDetailUserMarker){
-      points.push(storeDetailUserMarker.getLatLng());
-    }
-
-    if(points.length > 1){
-      const bounds = L.latLngBounds(points);
-      storeDetailMap.fitBounds(bounds, {
-        padding:[28,28],
-        maxZoom:17,
-        animate:false
-      });
-    }else{
-      storeDetailMap.setView(storeDetailStorePoint,17,{animate:false});
-    }
-  }
-
-  function updateStoreDetailUserLocation(pos = lastPosition, { fit=false } = {}){
-    if(!storeDetailMap || !pos?.coords || typeof L === "undefined") return false;
-
-    const lat = Number(pos.coords.latitude);
-    const lng = Number(pos.coords.longitude);
-    if(!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-
-    const point = L.latLng(lat,lng);
-    const accuracy = Number(pos.coords.accuracy);
-
-    if(!storeDetailUserMarker){
-      storeDetailUserMarker = L.circleMarker(point, {
-        radius:6,
-        weight:2,
-        color:"#ffffff",
-        fillColor:"#d33f3f",
-        fillOpacity:1
-      }).addTo(storeDetailMap).bindTooltip("내 위치", {
-        permanent:false,
-        direction:"top",
-        offset:[0,-6]
-      });
-    }else{
-      storeDetailUserMarker.setLatLng(point);
-    }
-
-    if(Number.isFinite(accuracy) && accuracy > 0){
-      if(!storeDetailAccuracyCircle){
-        storeDetailAccuracyCircle = L.circle(point, {
-          radius:accuracy,
-          weight:1,
-          color:"#d33f3f",
-          opacity:.22,
-          fillColor:"#d33f3f",
-          fillOpacity:.06,
-          interactive:false
-        }).addTo(storeDetailMap);
-      }else{
-        storeDetailAccuracyCircle.setLatLng(point);
-        storeDetailAccuracyCircle.setRadius(accuracy);
-      }
-    }else if(storeDetailAccuracyCircle){
-      try{ storeDetailAccuracyCircle.remove(); }catch(_error){}
-      storeDetailAccuracyCircle = null;
-    }
-
-    if(fit) fitStoreDetailMap();
-    return true;
-  }
-
-  function renderStoreDetailMapState(message, { retry = false } = {}){
-    const mapEl = $("#storeDetailMap");
-    if(!mapEl) return;
-    mapEl.innerHTML = `<div class="store-detail-map-state"><span>${escapeHtml(message)}</span>${retry ? '<button class="store-detail-map-retry" type="button">다시 시도</button>' : ""}</div>`;
-    const retryButton = mapEl.querySelector(".store-detail-map-retry");
-    if(retryButton){
-      retryButton.onclick = () => {
-        const storeId = String(activeStoreDetailId || "").trim();
-        if(storeId) void openStoreDetail(storeId, { preserveModal:true });
-      };
-    }
-  }
-
-  async function renderStoreDetailMap(store = {}){
-    destroyStoreDetailMap();
-
-    const mapEl = $("#storeDetailMap");
-    if(!mapEl) return;
-
-    const coordinates = normalizeStoreCoordinates(store);
-    if(!coordinates){
-      renderStoreDetailMapState("매장 위치 정보가 없습니다.");
-      return;
-    }
-
-    if(!window.L && !await ensureRuntimeDependency("leaflet")){
-      renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
-      return;
-    }
-    if(!document.body.contains(mapEl) || typeof L === "undefined"){
-      renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
-      return;
-    }
-
-    try{
-      storeDetailMap = L.map(mapEl, {
-        zoomControl:true,
-        attributionControl:true,
-        preferCanvas:true,
-        scrollWheelZoom:false
-      });
-
-      L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          maxZoom:19,
-          subdomains:"abc",
-          attribution:'&copy; OpenStreetMap contributors'
-        }
-      ).addTo(storeDetailMap);
-
-      storeDetailStorePoint = L.latLng(coordinates.latitude, coordinates.longitude);
-
-      L.circleMarker(storeDetailStorePoint, {
-        radius:8,
-        weight:3,
-        color:"#ffffff",
-        fillColor:"#111111",
-        fillOpacity:1
-      }).addTo(storeDetailMap).bindTooltip(String(store.name || "매장"), {
-        permanent:false,
-        direction:"top",
-        offset:[0,-7]
-      });
-
-      const hasUserLocation = updateStoreDetailUserLocation(lastPosition);
-      if(hasUserLocation) fitStoreDetailMap();
-      else storeDetailMap.setView(storeDetailStorePoint,17,{animate:false});
-
-      window.requestAnimationFrame(() => storeDetailMap?.invalidateSize());
-    }catch(error){
-      console.warn("BiteBoss store detail map:", error);
-      destroyStoreDetailMap();
-      renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
-    }
   }
 
 
@@ -5102,414 +3942,6 @@ await handleClaimParam();
   }
 
 
-  function hasRecentLocalOwnership(storeId){
-    const key=String(storeId||"").trim();
-    if(!key) return false;
-    const ownedAt=Number(locallyOwnedStoreIds.get(key) || 0);
-    if(!ownedAt) return false;
-    if(Date.now()-ownedAt <= RUNTIME.localOwnershipGraceMs) return true;
-    locallyOwnedStoreIds.delete(key);
-    return false;
-  }
-
-  function currentUserIdSet(){
-    return new Set([
-      playerSession?.player_user_id,
-      profile?.user_id,
-      authUser?.id
-    ].filter(Boolean).map(String));
-  }
-
-  function isMyBossStore(store){
-    const storeId=String(store?.id || "").trim();
-    if(!storeId) return false;
-    if(hasRecentLocalOwnership(storeId)) return true;
-
-    const role=storeRoleMap.get(storeId)||{};
-    if(role.is_my_boss_store || role.my_role === "boss") return true;
-
-    const bossUserId=String(store.current_boss_user_id || store.boss_user_id || "");
-    if(bossUserId && currentUserIdSet().has(bossUserId)) return true;
-
-    const myNickname=String(profile?.nickname || playerSession?.nickname || "").trim();
-    const bossNickname=String(store.current_boss_nickname || "").trim();
-    return Boolean(myNickname && bossNickname && myNickname === bossNickname);
-  }
-
-  function markStoreOwnedLocally(store){
-    const storeId=String(store?.id || "").trim();
-    if(!storeId) return;
-    locallyOwnedStoreIds.set(storeId,Date.now());
-    const previous=storeRoleMap.get(storeId)||{};
-    storeRoleMap.set(storeId,{...previous,store_id:storeId,is_my_boss_store:true,my_role:"boss"});
-  }
-
-  function reconcileTakeoverOwnership(){
-    if(!takeoverUi?.storeId) return;
-    const activeStore=stores.find(item=>String(item.id)===String(takeoverUi.storeId));
-    if(!activeStore || isMyBossStore(activeStore) || isMyManagedStore(activeStore)) closeTakeoverUi();
-  }
-
-  function currentTakeoverVisualRemaining(){
-    if(!takeoverUi) return 0;
-    if(TAKEOVER_IDLE_STATES.has(String(takeoverUi.status||""))){
-      return Math.max(0,Number(takeoverRemaining||0));
-    }
-    const elapsed=Math.max(0,(Date.now()-takeoverLastServerAt)/1000);
-    return Math.max(0,Number(takeoverRemaining||0)-elapsed);
-  }
-
-  function takeoverModeLabel(mode){
-    return ({takeover:"TAKING OVER",challenge:"CHALLENGING",retake:"RETAKING",hot:"HOT TAKEOVER",reclaim:"RECLAIMING"})[String(mode||"")] || "TAKING OVER";
-  }
-
-  function takeoverModeFromStore(store){
-    const role=storeRoleMap.get(String(store?.id||""))||{};
-    if(isManagedStoreRole(role)) return "takeover";
-    if(role.was_previous_boss || role.can_retake) return "retake";
-    if(Number(store?.challenges_24h||0)>=Number(config.hot_store_challenges_24h||5) || store?.is_hot) return "hot";
-    const boss=String(store?.current_boss_nickname||"").trim();
-    return boss && boss!=="No Boss" && boss!=="미점령" ? "challenge" : "takeover";
-  }
-
-  function takeoverFallbackSeconds(){
-    // One authoritative capture clock: presence/dwell time.
-    // takeover-session RPC is used for eligibility/cooldown/mode only.
-    return Math.max(30,Number(config.gps_dwell_seconds||120));
-  }
-
-  function showTakeoverUi(store,state={}){
-    if(!store?.id || takeoverCancelledLocally || isMyManagedStore(store)) return;
-    const requestedMode=String(state.mode||"");
-    if(isMyBossStore(store) && requestedMode!=="reclaim"){
-      if(takeoverUi?.storeId===String(store.id)) closeTakeoverUi();
-      return;
-    }
-    const screen=$("#takeoverScreen");
-    if(!screen) return;
-    const mode=String(state.mode||takeoverModeFromStore(store));
-    const required=Math.max(5,Number(state.required_seconds||takeoverFallbackSeconds(mode)));
-    const remaining=Math.max(0,Number(state.remaining_seconds ?? required));
-    takeoverUi={storeId:String(store.id),storeName:String(store.name||"매장"),mode,status:String(state.status||"tracking")};
-    screen.dataset.mode=mode;
-    screen.dataset.status=String(state.status||"tracking");
-    takeoverRequired=required;
-    takeoverRemaining=remaining;
-    takeoverLastServerAt=Date.now();
-    $("#takeoverEyebrow").textContent=takeoverModeLabel(mode);
-    $("#takeoverStoreName").textContent=takeoverUi.storeName;
-    const cancelButton=$("#takeoverCancelBtn");
-    if(cancelButton) cancelButton.textContent=mode==="reclaim" ? "재점령 취소" : "점령 취소";
-    updateTakeoverUi(state.status||"tracking",state.reason||"");
-    screen.classList.remove("hidden");
-    document.body.classList.add("takeover-active");
-    renderTakeoverAd(activeCampaignFor("takeover"));
-    startTakeoverUiTicker();
-  }
-
-  function startTakeoverUiTicker(){
-    if(takeoverUiTimer) return;
-    takeoverUiTimer=window.setInterval(()=>{
-      if(!takeoverUi || TAKEOVER_IDLE_STATES.has(String(takeoverUi.status||""))) return;
-      const elapsed=Math.max(0,(Date.now()-takeoverLastServerAt)/1000);
-      const visual=Math.max(0,takeoverRemaining-elapsed);
-      renderTakeoverCount(visual);
-    },RUNTIME.takeoverUiTickMs);
-  }
-
-  function setTakeoverCountDisplay(value){
-    const count=$("#takeoverCount");
-    if(!count) return;
-    if(typeof value === "string"){
-      count.classList.add("is-word");
-      count.innerHTML=`<span class="takeover-word">${escapeHtml(value)}</span>`;
-      count.setAttribute("aria-label",value);
-      return;
-    }
-    const whole=Math.max(0,Math.ceil(Number(value||0)));
-    count.classList.remove("is-word");
-    if(!count.querySelector(".takeover-minutes")){
-      count.innerHTML='<span class="takeover-minutes">00</span><span class="takeover-colon" aria-hidden="true">:</span><span class="takeover-seconds">00</span>';
-    }
-    const minutes=count.querySelector(".takeover-minutes");
-    const seconds=count.querySelector(".takeover-seconds");
-    if(minutes) minutes.textContent=String(Math.floor(whole/60)).padStart(2,"0");
-    if(seconds) seconds.textContent=String(whole%60).padStart(2,"0");
-    count.setAttribute("aria-label",`${String(Math.floor(whole/60)).padStart(2,"0")}:${String(whole%60).padStart(2,"0")}`);
-    count.classList.toggle("is-final",whole>0&&whole<=5);
-  }
-
-  function renderTakeoverCount(seconds){
-    const bar=$("#takeoverProgressBar");
-    setTakeoverCountDisplay(seconds);
-    if(bar){
-      const done=takeoverRequired>0 ? Math.max(0,Math.min(100,(1-Number(seconds||0)/takeoverRequired)*100)) : 0;
-      bar.style.width=`${done}%`;
-    }
-  }
-
-  function updateTakeoverUi(status,reason=""){
-    if(!takeoverUi) return;
-    takeoverUi.status=String(status||"tracking");
-    const screen=$("#takeoverScreen");
-    if(screen){ screen.dataset.status=takeoverUi.status; screen.dataset.mode=takeoverUi.mode||"takeover"; }
-    const label=$("#takeoverStatus");
-    const count=$("#takeoverCount");
-    if(status==="hold" || status==="outside"){
-      if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "비정상 이동이 감지되어 점령을 확인 중입니다." : "HOLD · 매장 가까이 돌아오면 계속됩니다.";
-      count?.classList.add("is-hold");
-    }else if(status==="low_accuracy"){
-      if(label) label.textContent="HOLD · GPS 정확도를 확인하고 있습니다.";
-      count?.classList.add("is-hold");
-    }else if(status==="cancelled"){
-      if(label) label.textContent="점령이 취소되었습니다. 매장 가까이에서 다시 시작하세요.";
-      count?.classList.add("is-hold");
-    }else if(status==="ready"){
-      if(label) label.textContent="점령 판정 중…";
-      count?.classList.remove("is-hold");
-      renderTakeoverCount(0);
-    }else{
-      if(label) label.textContent="매장 안에서 위치를 유지하세요.";
-      count?.classList.remove("is-hold");
-    }
-    renderTakeoverCount(takeoverRemaining);
-  }
-
-  function syncTakeoverUi(store,state={}){
-    if(!store?.id) return;
-    const requestedMode=String(state.mode||"");
-    if(isMyBossStore(store) && requestedMode!=="reclaim"){
-      if(takeoverUi?.storeId===String(store.id)) closeTakeoverUi();
-      return;
-    }
-
-    const status=String(state.status||"tracking");
-    const storeId=String(store.id);
-    const freshSession=!takeoverUi || takeoverUi.storeId!==storeId ||
-      (["cancelled","ready"].includes(String(takeoverUi.status||"")) && status==="tracking");
-
-    if(freshSession){
-      showTakeoverUi(store,state);
-      return;
-    }
-
-    const visualNow=currentTakeoverVisualRemaining();
-    const incomingRaw=Number(state.remaining_seconds);
-    const incomingRemaining=Number.isFinite(incomingRaw) ? Math.max(0,incomingRaw) : visualNow;
-
-    // The server is authoritative, but a delayed GPS/RPC response must never make
-    // an active countdown move backwards. A genuinely new session is handled above.
-    takeoverRemaining=Math.min(visualNow,incomingRemaining);
-    takeoverLastServerAt=Date.now();
-
-    const incomingRequired=Number(state.required_seconds);
-    if(Number.isFinite(incomingRequired) && incomingRequired>0){
-      takeoverRequired=Math.max(30,incomingRequired);
-    }else if(!takeoverRequired){
-      takeoverRequired=takeoverFallbackSeconds();
-    }
-    if(state.mode) takeoverUi.mode=String(state.mode);
-    $("#takeoverEyebrow").textContent=takeoverModeLabel(takeoverUi.mode);
-    const cancelButton=$("#takeoverCancelBtn");
-    if(cancelButton) cancelButton.textContent=takeoverUi.mode==="reclaim" ? "재점령 취소" : "점령 취소";
-    updateTakeoverUi(status,state.reason||"");
-  }
-
-  function closeTakeoverUi(delay=0){
-    delayedTakeoverCloseTimer = clearTimeoutRef(delayedTakeoverCloseTimer);
-
-    const run=()=>{
-      $("#takeoverScreen")?.classList.add("hidden");
-      hideTakeoverAd();
-      document.body.classList.remove("takeover-active");
-      takeoverUiTimer = clearIntervalRef(takeoverUiTimer);
-      takeoverUi=null; takeoverRemaining=0; takeoverRequired=0; takeoverLastServerAt=0;
-      delayedTakeoverCloseTimer = null;
-    };
-
-    if(delay>0){
-      delayedTakeoverCloseTimer = window.setTimeout(run, delay);
-    }else{
-      run();
-    }
-  }
-
-  function isTakeoverStoreDismissed(storeId){
-    const id=String(storeId||"").trim();
-    return Boolean(id && dismissedTakeoverStores.has(id));
-  }
-
-  function dismissTakeoverStore(storeId){
-    const id=String(storeId||"").trim();
-    if(!id) return;
-    dismissedTakeoverStores.set(id,Date.now());
-    if(preferredTakeoverStoreId===id) preferredTakeoverStoreId="";
-  }
-
-  function pruneDismissedTakeoverStores(pos){
-    if(!pos?.coords) return;
-    for(const storeId of [...dismissedTakeoverStores.keys()]){
-      const store=stores.find(item=>String(item?.id||"")===storeId);
-      if(!store || !Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))){
-        dismissedTakeoverStores.delete(storeId);
-        continue;
-      }
-      const distance=haversineMeters(
-        pos.coords.latitude,
-        pos.coords.longitude,
-        Number(store.latitude),
-        Number(store.longitude)
-      );
-      if(distance>=TAKEOVER_DISMISS_RESET_DISTANCE_M) dismissedTakeoverStores.delete(storeId);
-    }
-    if(preferredTakeoverStoreId){
-      const preferred=stores.find(item=>String(item?.id||"")===preferredTakeoverStoreId);
-      if(!preferred || !Number.isFinite(Number(preferred.latitude)) || !Number.isFinite(Number(preferred.longitude))){
-        preferredTakeoverStoreId="";
-      }else{
-        const distance=haversineMeters(
-          pos.coords.latitude,
-          pos.coords.longitude,
-          Number(preferred.latitude),
-          Number(preferred.longitude)
-        );
-        if(distance>=TAKEOVER_DISMISS_RESET_DISTANCE_M) preferredTakeoverStoreId="";
-      }
-    }
-  }
-
-  function dismissVisibleTakeoverChoices(){
-    const body=$("#modalBody");
-    if(!body) return;
-    body.querySelectorAll("[data-takeover-choice]").forEach(button=>{
-      dismissTakeoverStore(String(button.dataset.takeoverChoice||"").trim());
-    });
-  }
-
-  function dismissNearbyTakeoverCandidates(pos, exceptStoreId=""){
-    if(!pos?.coords) return;
-    const excluded=String(exceptStoreId||"").trim();
-    const radius=Math.max(20,Number(config.gps_capture_radius_m||config.gps_radius_m||80));
-    stores.forEach(store=>{
-      const id=String(store?.id||"").trim();
-      if(!id || id===excluded || isMyBossStore(store)) return;
-      if(!Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))) return;
-      const distance=haversineMeters(
-        pos.coords.latitude,
-        pos.coords.longitude,
-        Number(store.latitude),
-        Number(store.longitude)
-      );
-      if(distance<=radius) dismissTakeoverStore(id);
-    });
-  }
-
-  function closeTakeoverChoice(){
-    takeoverChoiceOpen=false;
-    closeModal();
-  }
-
-  function takeoverChoiceCard(row){
-    const store=row?.store||{};
-    const roleState=storeRoleMap.get(String(store.id))||{};
-    const protectionUntil=roleState.protected_until||store.protected_until||null;
-    const protectedNow=Boolean(protectionUntil&&new Date(protectionUntil).getTime()>Date.now());
-    const isPartner=String(store.partnership_status||"unclaimed")==="partnered";
-    const hasBenefit=Boolean(store.has_benefit||Number(store.active_offer_count||0)>0);
-    const boss=String(store.current_boss_nickname||"").trim();
-    const bossExists=Boolean(boss&&boss!=="No Boss"&&boss!=="미점령");
-    const place=[store.city,store.district].filter(Boolean).join(" ");
-    const distance=Number.isFinite(Number(row?.distance))?formatDistance(row.distance):(Number.isFinite(Number(store.distance_m))?formatDistance(store.distance_m):"");
-    const protectionSummary=protectedNow?`보호 ${formatRemaining(protectionUntil)} 남음`:"";
-    const details=[categoryLabel(store.category),place,distance,protectionSummary].filter(Boolean).join(" · ");
-    const status=bossExists?`현재 BOSS · ${boss}`:"미점령";
-    const badges=[isPartner?{label:"제휴",cls:"partner"}:null,hasBenefit?{label:"혜택",cls:"benefit"}:null].filter(Boolean);
-    const cardMode=takeoverModeFromStore(store);
-    return `<div class="takeover-choice-row" data-choice-row="${escapeAttr(store.id)}">
-      <button class="takeover-choice-store" type="button" data-takeover-choice="${escapeAttr(store.id)}" aria-label="${escapeAttr(store.name||"매장")} 점령 선택">
-        <article class="store-card challenge-card mode-${escapeAttr(cardMode)} ${isPartner?"is-partner-store":""}">
-          <div class="store-card-main">
-            ${occupiedStoreAvatarMarkup(store,"store-card-photo")}
-            <div class="store-card-copy">
-              <div class="store-card-title-row">
-                <strong class="store-card-name">${escapeHtml(store.name||"매장")}</strong>
-                ${badges.length?`<div class="store-status-tags">${badges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>`:""}
-              </div>
-              ${details?`<div class="store-card-meta">${escapeHtml(details)}</div>`:""}
-              <div class="store-card-status ${protectedNow?"is-protected":""}">${escapeHtml(status)}</div>
-            </div>
-          </div>
-        </article>
-      </button>
-      <button class="takeover-choice-dismiss" type="button" data-takeover-dismiss="${escapeAttr(store.id)}">제외</button>
-    </div>`;
-  }
-
-  function openTakeoverChoice(rows){
-    if(Array.isArray(rows)) rows=rows.filter(row=>!isMyManagedStore(row?.store));
-    if(takeoverChoiceOpen||!Array.isArray(rows)||rows.length<2) return false;
-    const modal=$("#modal");
-    if(modal&&!modal.classList.contains("hidden")) return false;
-    takeoverChoiceOpen=true;
-    const visibleRows=rows.slice(0,8);
-    openModal("점령할 매장 선택",`
-      <div class="takeover-choice-copy">현재 위치에서 매장을 선택하세요.</div>
-      <div class="takeover-choice-list">${visibleRows.map(takeoverChoiceCard).join("")}</div>
-      ${rows.length>visibleRows.length?`<div class="takeover-choice-more">가까운 매장 ${visibleRows.length}곳을 먼저 표시합니다.</div>`:""}
-    `,{type:"notice"});
-    const body=$("#modalBody");
-    body?.querySelectorAll("[data-takeover-choice]").forEach(button=>{
-      button.addEventListener("click",()=>{
-        preferredTakeoverStoreId=String(button.dataset.takeoverChoice||"").trim();
-        takeoverCancelledLocally=false;
-        takeoverCancelResetTimer=clearTimeoutRef(takeoverCancelResetTimer);
-        closeTakeoverChoice();
-        void tickPresenceTracking();
-      });
-    });
-    body?.querySelectorAll("[data-takeover-dismiss]").forEach(button=>{
-      button.addEventListener("click",()=>{
-        const storeId=String(button.dataset.takeoverDismiss||"").trim();
-        dismissTakeoverStore(storeId);
-        button.closest("[data-choice-row]")?.remove();
-        const remaining=[...body.querySelectorAll("[data-takeover-choice]")].filter(item=>!dismissedTakeoverStores.has(String(item.dataset.takeoverChoice||"")));
-        if(remaining.length===1){preferredTakeoverStoreId=String(remaining[0].dataset.takeoverChoice||"").trim();closeTakeoverChoice();void tickPresenceTracking();}
-        else if(remaining.length===0) closeTakeoverChoice();
-      });
-    });
-    return true;
-  }
-
-  function cancelTakeoverUi(){
-    const cancelledStoreId=String(takeoverUi?.storeId||"").trim();
-    if(cancelledStoreId) dismissTakeoverStore(cancelledStoreId);
-    takeoverCancelledLocally=true;
-    closeTakeoverUi();
-    takeoverCancelResetTimer = clearTimeoutRef(takeoverCancelResetTimer);
-    takeoverCancelResetTimer = window.setTimeout(()=>{
-      takeoverCancelledLocally=false;
-      takeoverCancelResetTimer=null;
-    },Math.max(1200,Number(config.gps_presence_ping_seconds||10)*250));
-    showTakeoverCancelledNotice();
-  }
-
-  async function pingTakeoverSession(store,pos){
-    if(!store?.id || !pos?.coords || !window.sb || isMyManagedStore(store)) return null;
-    try{
-      const {data,error}=await sb.rpc("biteboss_takeover_session_ping_v8280",{
-        p_store_id:String(store.id),
-        p_lat:Number(pos.coords.latitude),
-        p_lng:Number(pos.coords.longitude),
-        p_accuracy_m:Number.isFinite(pos.coords.accuracy)?Number(pos.coords.accuracy):null
-      });
-      if(error){
-        if(!String(error.message||"").includes("biteboss_takeover_session_ping_v8280")) console.warn("BiteBoss takeover session:",error);
-        return null;
-      }
-      return data||null;
-    }catch{return null;}
-  }
-
   function resolvePulseStoreId(row){
     if(!row || typeof row !== "object") return "";
     const directCandidates = [row.store_id, row.store?.id, row.storeId]
@@ -5550,19 +3982,6 @@ await handleClaimParam();
       || null;
   }
 
-  function localStoreDistance(store){
-    const directRaw = store?.distance_m;
-    const direct = directRaw == null || directRaw === "" ? NaN : Number(directRaw);
-    if(Number.isFinite(direct)) return direct;
-    const lat = Number(store?.latitude);
-    const lng = Number(store?.longitude);
-    const userLat = Number(lastPosition?.coords?.latitude);
-    const userLng = Number(lastPosition?.coords?.longitude);
-    if([lat,lng,userLat,userLng].every(Number.isFinite)){
-      return haversineMeters(userLat,userLng,lat,lng);
-    }
-    return Number.MAX_SAFE_INTEGER;
-  }
 
   function nearbyHotRows(rows){
     const seen = new Set();
@@ -5811,7 +4230,6 @@ await handleClaimParam();
         </span>
       </a>`;
   }
-
 
 
   function newsDate(value){
@@ -6301,364 +4719,6 @@ await handleClaimParam();
   }
 
 
-  function startPresenceTracking(){
-    stopPresenceTracking();
-    if(document.hidden || !window.sb) return;
-    if(!playerSession?.authenticated){
-      presenceBlockedReason = "MEMBER_LOGIN_REQUIRED";
-      renderStores();
-      return;
-    }
-
-    const intervalSeconds = Math.max(5, Number(config.gps_presence_ping_seconds || 10));
-    tickPresenceTracking();
-    presenceTimer = window.setInterval(tickPresenceTracking, intervalSeconds * 1000);
-  }
-
-  function stopPresenceTracking(){
-    presenceTimer = clearIntervalRef(presenceTimer);
-  }
-
-  async function tickPresenceTracking(){
-    if(presenceBusy || document.hidden || !window.sb) return;
-    presenceBusy = true;
-
-    // Global capture cooldown is authoritative for every automatic nearby-capture flow.
-    // Refresh it before choosing a target so app startup / resume cannot race ahead of
-    // the cooldown RPC and reopen either an owned-store reclaim or a new-store chooser.
-    await loadCaptureCooldownStatus();
-    if(captureCooldownActive()){
-      preferredTakeoverStoreId = "";
-      if(takeoverChoiceOpen){
-        takeoverChoiceOpen = false;
-        closeModal();
-      }
-      if(takeoverUi) closeTakeoverUi();
-      updateChallengeCommand(stores);
-      presenceBusy = false;
-      return;
-    }
-
-    const candidates = stores.filter(store => {
-      if(!store?.id) return false;
-      // Partnership controls store-management/benefit features only.
-      // GPS capture eligibility is identical for partnered and ordinary stores.
-      if(!Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))) return false;
-
-      const roleState = storeRoleMap.get(String(store.id)) || {};
-      if(isMyManagedStore(store)) return false;
-      const ownedByMe = isMyBossStore(store);
-      const protectionUntil = latestProtectionUntil(roleState.protected_until, store.protected_until);
-      const protectedNow = Boolean(
-        protectionUntil &&
-        new Date(protectionUntil).getTime() > Date.now()
-      );
-
-      return ownedByMe || !protectedNow;
-    });
-
-    if(!candidates.length){
-      presenceBusy = false;
-      return;
-    }
-
-    try{
-      const pos = await getPositionSafe(false);
-      if(!pos) return;
-      lastPosition = pos;
-      pruneDismissedTakeoverStores(pos);
-      updateStoreDetailUserLocation(pos);
-      void refreshStoresForPosition(pos);
-
-      const accuracy = Number(pos.coords.accuracy || 0);
-      const maxAccuracy = Math.max(1, Number(config.max_location_accuracy_m || 100));
-      if(accuracy && accuracy > maxAccuracy){
-        candidates.forEach(store => presenceState.set(String(store.id), {
-          status:"low_accuracy",
-          accuracy_m:accuracy,
-          required_seconds:Number(config.gps_dwell_seconds || 120),
-          remaining_seconds:Number(config.gps_dwell_seconds || 120)
-        }));
-        if(takeoverUi){
-          const activeStore=stores.find(item=>String(item.id)===takeoverUi.storeId)||null;
-          if(!activeStore || isMyBossStore(activeStore) || isMyManagedStore(activeStore)) closeTakeoverUi();
-          else syncTakeoverUi(activeStore,{status:"low_accuracy",remaining_seconds:currentTakeoverVisualRemaining(),required_seconds:takeoverRequired});
-        }
-        const activeOwned = candidates.find(store => isMyBossStore(store) && String(store.id) === String(activeStoreDetailId || ""));
-        if(activeOwned){
-          syncOwnerReclaimPresence(activeOwned.id, {
-            status:"low_accuracy",
-            required_seconds:Number(config.gps_dwell_seconds || 120),
-            remaining_seconds:Number(config.gps_dwell_seconds || 120)
-          });
-        }
-        renderBaseStoreList({ patch:true });
-        return;
-      }
-
-      const radius = Math.max(1, Number(config.gps_radius_m || 50));
-      const distanceRows = candidates
-        .map(store => ({
-          store,
-          ownedByMe:isMyBossStore(store),
-          distance:haversineMeters(
-            pos.coords.latitude,
-            pos.coords.longitude,
-            Number(store.latitude),
-            Number(store.longitude)
-          )
-        }))
-        .sort((a,b) => a.distance - b.distance);
-
-      // Only an actually due reclaim should outrank a normal nearby challenge.
-      // Resolve current-Boss reclaim state from the authoritative server (cached for 60s)
-      // so an owned store still in its 24h cooldown cannot block another valid target.
-      const ownedInRadius = distanceRows
-        .filter(row => row.ownedByMe && row.distance <= radius)
-        .slice(0,5);
-
-      if(ownedInRadius.length){
-        await Promise.all(ownedInRadius.map(async row => {
-          const cached = getCachedStoreReclaimState(row.store.id);
-          let reclaim = cached?.data || null;
-          if(!cached?.fresh){
-            reclaim = await refreshOwnStoreReclaimState(row.store.id) || reclaim;
-          }
-          row.reclaim = reclaim;
-        }));
-      }
-
-      const reclaimTarget = ownedInRadius
-        .filter(row => !isTakeoverStoreDismissed(row.store.id) && row.reclaim?.is_boss !== false && (row.reclaim?.eligible === true || Number(row.reclaim?.remaining_seconds || 0) <= 0))
-        .sort((a,b) => a.distance - b.distance)[0];
-
-      const challengeRowsInRadius = distanceRows.filter(row =>
-        !row.ownedByMe &&
-        row.distance <= radius &&
-        !isTakeoverStoreDismissed(row.store.id)
-      );
-
-      let normalTarget = null;
-      if(preferredTakeoverStoreId){
-        normalTarget = distanceRows.find(row =>
-          !row.ownedByMe &&
-          String(row.store.id)===preferredTakeoverStoreId &&
-          !isTakeoverStoreDismissed(row.store.id)
-        ) || null;
-      }
-
-      if(!normalTarget && challengeRowsInRadius.length===1){
-        normalTarget=challengeRowsInRadius[0];
-        preferredTakeoverStoreId=String(normalTarget.store.id);
-      }else if(!normalTarget && challengeRowsInRadius.length>1 && !reclaimTarget){
-        if(openTakeoverChoice(challengeRowsInRadius)) return;
-        // Do not silently choose the nearest store while another modal is open.
-        return;
-      }
-
-      const nearest = reclaimTarget || normalTarget || distanceRows.find(row =>
-        !isTakeoverStoreDismissed(row.store.id)
-      );
-
-      if(!nearest) return;
-
-      const ownedByMe=nearest.ownedByMe;
-      if(ownedByMe && takeoverUi?.storeId===String(nearest.store.id) && takeoverUi?.mode!=="reclaim") closeTakeoverUi();
-
-      const nearestId = String(nearest.store.id);
-      const withinRadius = nearest.distance <= radius;
-      if(withinRadius){
-        presenceBoundaryTargetId = nearestId;
-        presenceLastInRadiusAt = Date.now();
-      }
-      const boundaryGraceActive = ownedByMe &&
-        !withinRadius &&
-        presenceBoundaryTargetId === nearestId &&
-        (Date.now() - presenceLastInRadiusAt) <= PRESENCE_BOUNDARY_GRACE_MS;
-
-      if(!withinRadius && !boundaryGraceActive){
-        presenceState.set(nearestId, {
-          status:"outside",
-          distance_m:nearest.distance,
-          required_seconds:Number(config.gps_dwell_seconds || 120),
-          remaining_seconds:Number(config.gps_dwell_seconds || 120)
-        });
-        if(ownedByMe){
-          const outsideState={
-            status:"outside",
-            mode:"reclaim",
-            distance_m:nearest.distance,
-            required_seconds:Number(config.gps_dwell_seconds || 120),
-            remaining_seconds:Number(config.gps_dwell_seconds || 120)
-          };
-          syncOwnerReclaimPresence(nearest.store.id, outsideState);
-          if(nearest.reclaim?.eligible === true || Number(nearest.reclaim?.remaining_seconds || 0) <= 0){
-            syncTakeoverUi(nearest.store,outsideState);
-          }
-        }else if(takeoverUi?.storeId===nearestId){
-          syncTakeoverUi(nearest.store,{status:"hold",reason:"OUTSIDE",remaining_seconds:currentTakeoverVisualRemaining(),required_seconds:takeoverRequired});
-        }
-        renderBaseStoreList({ patch:true });
-        return;
-      }
-
-      // Already-owned stores still send the presence ping so defense/visit records
-      // remain intact, but they never create a takeover session or takeover UI.
-      const takeoverSession = ownedByMe ? null : await pingTakeoverSession(nearest.store, pos);
-      if(takeoverSession?.reason === "CAPTURE_COOLDOWN"){
-        captureCooldown={active:true,cooldown_until:takeoverSession.cooldown_until,loaded_at:Date.now()};
-        if(takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
-        updateChallengeCommand(stores);
-        return;
-      }
-      if(takeoverSession?.reason === "STORE_PROTECTED"){
-        nearest.store.protected_until = latestProtectionUntil(nearest.store.protected_until, takeoverSession.protected_until);
-        preferredTakeoverStoreId = "";
-        if(takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
-        renderBaseStoreList({ patch:true });
-        updateChallengeCommand(stores);
-        return;
-      }
-      if(takeoverSession?.ok && takeoverSession.status === "cancelled"){
-        presenceState.set(String(nearest.store.id), takeoverSession);
-        if(takeoverUi?.storeId===String(nearest.store.id)){
-          syncTakeoverUi(nearest.store,{
-            ...takeoverSession,
-            required_seconds:takeoverRequired || takeoverFallbackSeconds(),
-            remaining_seconds:currentTakeoverVisualRemaining()
-          });
-        }
-        renderBaseStoreList({ patch:true });
-        return;
-      }
-
-      const hadOrganizationBeforeChallenge = Boolean(String(organization?.id || "").trim());
-
-      const { data, error } = await sb.rpc("biteboss_presence_ping_v8280", {
-        p_store_id:String(nearest.store.id),
-        p_lat:pos.coords.latitude,
-        p_lng:pos.coords.longitude,
-        p_accuracy_m:Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
-      });
-
-      if(error){
-        console.warn("BiteBoss presence:", error);
-        // Keep the last authoritative dwell clock on transient network failures.
-        // The server session grace window handles the missed ping when connectivity returns.
-        return;
-      }
-
-      if(!data?.eligible){
-        presenceBlockedReason = String(data?.reason || "");
-        if(presenceBlockedReason === "MEMBER_LOGIN_REQUIRED") stopPresenceTracking();
-        if(presenceBlockedReason === "STORE_PROTECTED" && data?.protected_until){
-          nearest.store.protected_until = latestProtectionUntil(nearest.store.protected_until, data.protected_until);
-          preferredTakeoverStoreId = "";
-          if(takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
-        }
-        const blockedPresence = {
-          status:data?.status || "blocked",
-          mode:ownedByMe ? "reclaim" : String(takeoverSession?.mode || takeoverModeFromStore(nearest.store)),
-          required_seconds:Number(data?.required_seconds || config.gps_dwell_seconds || 120),
-          remaining_seconds:Number(data?.remaining_seconds || config.gps_dwell_seconds || 120),
-          distance_m:Number(data?.distance_m || nearest.distance)
-        };
-        presenceState.set(String(nearest.store.id), blockedPresence);
-        if(ownedByMe && String(data?.reason || "") === "OWN_STORE_RECLAIM_COOLDOWN"){
-          const reclaimData = {
-            is_boss:true,
-            eligible:false,
-            available_at:data?.reclaim_available_at || null,
-            remaining_seconds:Number(data?.reclaim_remaining_seconds || 0)
-          };
-          storeReclaimCache.set(String(nearest.store.id), { data:reclaimData, fetchedAt:Date.now() });
-          if(String(activeStoreDetailId || "") === String(nearest.store.id)) applyOwnerReclaimState(reclaimData);
-          if(takeoverUi?.storeId===String(nearest.store.id) && takeoverUi?.mode==="reclaim") closeTakeoverUi();
-        }else if(ownedByMe){
-          syncOwnerReclaimPresence(nearest.store.id, blockedPresence);
-        }
-        renderBaseStoreList({ patch:true });
-        return;
-      }
-
-      presenceBlockedReason = "";
-      const presenceClock = {
-        status:String(data?.status || "tracking"),
-        mode:String(data?.mode || takeoverSession?.mode || (ownedByMe ? "reclaim" : takeoverModeFromStore(nearest.store))),
-        required_seconds:Number(data?.required_seconds || config.gps_dwell_seconds || 120),
-        remaining_seconds:Number(data?.remaining_seconds ?? data?.required_seconds ?? config.gps_dwell_seconds ?? 120),
-        elapsed_seconds:Number(data?.elapsed_seconds || 0),
-        distance_m:Number(data?.distance_m || nearest.distance)
-      };
-
-      // Single authoritative clock: the countdown the user sees is the same
-      // server presence/dwell clock that can actually complete the capture.
-      if(ownedByMe){
-        syncOwnerReclaimPresence(nearest.store.id, presenceClock);
-        if(!takeoverCancelledLocally && !isTakeoverStoreDismissed(nearest.store.id) && !["boss_visit","boss_reclaim"].includes(presenceClock.status)){
-          syncTakeoverUi(nearest.store,{...presenceClock,mode:"reclaim"});
-        }
-      }else if(!takeoverCancelledLocally && !["claimed","crew","boss_visit","boss_reclaim"].includes(presenceClock.status)){
-        syncTakeoverUi(nearest.store,presenceClock);
-      }
-      presenceState.set(String(nearest.store.id), presenceClock);
-
-      if(["claimed","crew","boss_visit","boss_reclaim"].includes(String(data?.status || ""))){
-        const outcomeStatus=String(data?.status || "");
-        const outcome=String(data?.outcome || "");
-        if(outcomeStatus === "claimed" || outcomeStatus === "boss_visit" || outcomeStatus === "boss_reclaim") markStoreOwnedLocally(nearest.store);
-        if(outcomeStatus === "claimed" || outcomeStatus === "boss_reclaim"){
-          // A completed capture must not immediately trigger another nearby-store
-          // chooser while the player is standing in the same place. Nearby
-          // candidates become available again after leaving their reset radius.
-          dismissNearbyTakeoverCandidates(pos, nearest.store.id);
-        }
-        if(outcome === "boss_reclaim" || outcomeStatus === "boss_reclaim"){
-          applyOptimisticReclaimCompletion(nearest.store.id, data?.reclaimed_at);
-        }
-        presenceState.delete(String(nearest.store.id));
-        dismissedTakeoverStores.delete(String(nearest.store.id));
-        if(preferredTakeoverStoreId===String(nearest.store.id)) preferredTakeoverStoreId="";
-        if(presenceBoundaryTargetId === String(nearest.store.id)){
-          presenceBoundaryTargetId = "";
-          presenceLastInRadiusAt = 0;
-        }
-        if(takeoverUi?.storeId===String(nearest.store.id)){
-          setTakeoverCountDisplay(String(data?.status||"")==="crew" ? "HOLD" : "BOSS");
-          const status=$("#takeoverStatus");
-          if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 재점령 완료` : `${nearest.store.name||"매장"} 점령 완료`);
-          closeTakeoverUi(900);
-        }
-        showChallengeOutcome({
-          ...data,
-          store_name:data?.store_name || nearest.store.name || "매장",
-          had_organization_before:hadOrganizationBeforeChallenge
-        });
-        void trackAdConversion(nearest.store.id, "visit");
-        if(["claimed","boss_reclaim"].includes(outcomeStatus)) void trackAdConversion(nearest.store.id, "capture");
-        await Promise.all([
-          loadCaptureCooldownStatus(true),
-          loadStores(),
-          loadHome(),
-          loadGameActivity(),
-          loadMyOrganization()
-        ]);
-        // Keep the capture result modal authoritative. Refreshing the store detail
-        // while the victory modal is visible would reuse #modalBody and erase the
-        // existing 확인 / 공유하기 / 매장 보기 actions before the user can act.
-        const victoryModalVisible = !$("#modal")?.classList.contains("hidden")
-          && $("#modal")?.classList.contains("victory-modal");
-        if(String(activeStoreDetailId || "") === String(nearest.store.id) && !victoryModalVisible)
-          await openStoreDetail(nearest.store.id, { preserveModal:true, showStoreManagerCard:false });
-        return;
-      }
-
-      renderBaseStoreList({ patch:true });
-    }finally{
-      presenceBusy = false;
-    }
-  }
-
   function updateStoreListReclaimCountdowns(){
     let active = false;
     const captureCooldownNow = captureCooldownActive();
@@ -6684,700 +4744,6 @@ await handleClaimParam();
       storeListReclaimTimer = window.setInterval(updateStoreListReclaimCountdowns, 1000);
   }
 
-  function formatPresenceSeconds(value){
-    const seconds = Math.max(0, Math.ceil(Number(value || 0)));
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds % 60;
-    if(minutes <= 0) return `${rest}초`;
-    return `${minutes}:${String(rest).padStart(2, "0")}`;
-  }
-
-  function haversineMeters(lat1, lng1, lat2, lng2){
-    const toRad = value => value * Math.PI / 180;
-    const earth = 6371000;
-    const dLat = toRad(lat2 - lat1);
-    const dLng = toRad(lng2 - lng1);
-    const a = Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-    return earth * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
-  }
-
-  function syncTerritoryMapVisibility(){
-    const section = $("#territoryMapSection");
-    if(!section) return;
-    section.classList.toggle("hidden", currentRank !== "territory");
-  }
-
-  async function fetchTerritoryRows({ force=false } = {}){
-    if(!force && territoryMapRows.length) return territoryMapRows;
-    if(territoryRowsPromise) return territoryRowsPromise;
-
-    territoryRowsPromise = (async () => {
-      const { data, error } = await sb.rpc("biteboss_territory_map");
-      if(error) throw error;
-      territoryMapRows = Array.isArray(data) ? data : [];
-      return territoryMapRows;
-    })();
-
-    try{
-      return await territoryRowsPromise;
-    }finally{
-      territoryRowsPromise = null;
-    }
-  }
-
-  function territoryRankMatchesStore(row = {}, target = {}){
-    const same = (a,b) => String(a || "").trim() === String(b || "").trim();
-    if(target.city && !same(row.city, target.city)) return false;
-    if(target.district && !same(row.district, target.district)) return false;
-
-    const targetOrganizationId = String(target.organizationId || "").trim();
-    const rowOrganizationId = String(row.organization_id || row.crew_id || "").trim();
-    if(targetOrganizationId) return rowOrganizationId === targetOrganizationId;
-
-    const targetOrganizationName = String(target.organizationName || "").trim();
-    return !targetOrganizationName || same(row.organization_name, targetOrganizationName);
-  }
-
-  async function openTerritoryRankStores(trigger){
-    if(!trigger) return;
-
-    const target = {
-      city:String(trigger.dataset.territoryCity || "").trim(),
-      district:String(trigger.dataset.territoryDistrict || "").trim(),
-      organizationId:String(trigger.dataset.territoryOrganizationId || "").trim(),
-      organizationName:String(trigger.dataset.territoryOrganizationName || "").trim()
-    };
-    const area = [target.city,target.district].filter(Boolean).join(" ") || "현재 점령 지역";
-    const organizationName = target.organizationName || "크루";
-    const TERRITORY_STORE_PAGE_SIZE = 10;
-    let territoryStorePage = 1;
-
-    openModal(area, `
-      <div class="rank-territory-detail">
-        <div class="rank-territory-detail-head">
-          <span>${escapeHtml(organizationName)}</span>
-          <strong>현재 점령 매장</strong>
-        </div>
-        <div class="rank-territory-store-list"><div class="app-state">점령 매장을 불러오는 중…</div></div>
-        <nav class="list-pagination rank-territory-pagination hidden" aria-label="현재 점령 매장 페이지"></nav>
-      </div>
-    `);
-
-    let rows = [];
-    try{
-      rows = (await fetchTerritoryRows()).filter(row => territoryRankMatchesStore(row, target));
-    }catch(error){
-      console.warn("BiteBoss territory rank stores:", error);
-      const list = $(".rank-territory-store-list", $("#modalBody"));
-      if(list) list.innerHTML = `<div class="app-state is-error">점령 매장을 불러오지 못했습니다.</div>`;
-      return;
-    }
-
-    const body = $("#modalBody");
-    const list = $(".rank-territory-store-list", body);
-    const nav = $(".rank-territory-pagination", body);
-    const head = $(".rank-territory-detail-head", body);
-    if(!list || !nav) return;
-
-    const bindStoreRows = () => {
-      $$('[data-territory-store]', list).forEach(button => {
-        button.addEventListener("click", async () => {
-          const storeId = String(button.dataset.territoryStore || "").trim();
-          if(!storeId) return;
-          closeModal();
-          await openStoreDetail(storeId);
-        });
-      });
-    };
-
-    const renderTerritoryStorePage = () => {
-      const slice = pageSlice(rows, territoryStorePage, TERRITORY_STORE_PAGE_SIZE);
-      territoryStorePage = slice.page;
-      list.innerHTML = slice.rows.length ? slice.rows.map(row => {
-        const protectedNow = Boolean(row.protected_until && new Date(row.protected_until).getTime() > Date.now());
-        const status = protectedNow ? `보호 ${formatRemaining(row.protected_until)} 남음` : "도전 가능";
-        return `
-          <button class="rank-territory-store" type="button" data-territory-store="${escapeAttr(row.store_id || "")}">
-            <span class="rank-territory-store-copy">
-              <strong>${escapeHtml(row.store_name || "매장")}</strong>
-              <small>${escapeHtml(row.boss_name || "보스")} · 방어력 ${Number(row.boss_defense || 0)} · ${escapeHtml(status)}</small>
-            </span>
-          </button>`;
-      }).join("") : `<div class="app-state">현재 점령 중인 매장이 없습니다.</div>`;
-      bindStoreRows();
-      renderPagination(nav, territoryStorePage, rows.length, TERRITORY_STORE_PAGE_SIZE, nextPage => {
-        territoryStorePage = nextPage;
-        renderTerritoryStorePage();
-        head?.scrollIntoView?.({block:"nearest"});
-      });
-    };
-
-    renderTerritoryStorePage();
-  }
-
-  async function loadTerritoryMap(){
-    const section = $("#territoryMapSection");
-    const mapEl = $("#territoryMap");
-    const summaryEl = $("#territoryMapSummary");
-
-    if(!section || !mapEl) return;
-    section.classList.remove("hidden");
-
-    if(summaryEl) summaryEl.textContent = "점령지 불러오는 중…";
-    if(!window.L && !await ensureRuntimeDependency("leaflet")){
-      if(summaryEl) summaryEl.textContent = "지도를 불러올 수 없습니다";
-      return;
-    }
-
-    let rows;
-    try{
-      rows = await fetchTerritoryRows({ force:true });
-    }catch(error){
-      console.warn("BiteBoss territory map:", error);
-      if(summaryEl) summaryEl.textContent = "점령지 지도를 불러오지 못했습니다";
-      return;
-    }
-
-    territoryMapRows = Array.isArray(rows) ? rows : [];
-
-    const currentPosition = await getPositionSafe(false);
-    const currentLat = Number(currentPosition?.coords?.latitude);
-    const currentLng = Number(currentPosition?.coords?.longitude);
-    const hasCurrentPosition = Number.isFinite(currentLat) && Number.isFinite(currentLng);
-
-    if(hasCurrentPosition){
-      territoryMapRows = [...territoryMapRows].sort((a,b) => {
-        const aLat = Number(a.latitude);
-        const aLng = Number(a.longitude);
-        const bLat = Number(b.latitude);
-        const bLng = Number(b.longitude);
-        const aDistance = Number.isFinite(aLat) && Number.isFinite(aLng)
-          ? haversineMeters(currentLat,currentLng,aLat,aLng)
-          : Number.POSITIVE_INFINITY;
-        const bDistance = Number.isFinite(bLat) && Number.isFinite(bLng)
-          ? haversineMeters(currentLat,currentLng,bLat,bLng)
-          : Number.POSITIVE_INFINITY;
-        return aDistance - bDistance;
-      });
-    }
-
-    if(!territoryMap){
-      territoryMap = L.map(mapEl, {
-        zoomControl:true,
-        attributionControl:true,
-        preferCanvas:true
-      });
-
-      L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          maxZoom:19,
-          subdomains:"abc",
-          attribution:'&copy; OpenStreetMap contributors'
-        }
-      ).addTo(territoryMap);
-
-      territoryMapLayer = L.layerGroup().addTo(territoryMap);
-      territoryUserLayer = L.layerGroup().addTo(territoryMap);
-
-      territoryMap.on("popupopen", event => {
-        const node = event.popup?.getElement?.();
-        const button = node?.querySelector?.("[data-map-store]");
-        if(!button) return;
-
-        button.onclick = () => {
-          const storeId = button.dataset.mapStore;
-          territoryMap.closePopup();
-          if(storeId) openStoreDetail(storeId);
-        };
-      });
-    }
-
-    territoryMapLayer.clearLayers();
-    territoryUserLayer?.clearLayers();
-
-    if(hasCurrentPosition && territoryUserLayer){
-      const userMarker = L.circleMarker([currentLat,currentLng], {
-        radius:7,
-        weight:3,
-        color:"#ffffff",
-        fillColor:"#111111",
-        fillOpacity:1
-      });
-      userMarker.bindTooltip("내 위치", {
-        permanent:false,
-        direction:"top",
-        offset:[0,-6]
-      });
-      userMarker.addTo(territoryUserLayer);
-    }
-
-    const bounds = [];
-    const orgIds = new Set();
-
-    territoryMapRows.forEach(row => {
-      const lat = Number(row.latitude);
-      const lng = Number(row.longitude);
-      if(!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-
-      bounds.push([lat,lng]);
-      if(row.organization_id) orgIds.add(String(row.organization_id));
-
-      const protectedNow = Boolean(
-        row.protected_until &&
-        new Date(row.protected_until).getTime() > Date.now()
-      );
-
-      const rowOrganizationId = String(row.organization_id || row.crew_id || "").trim();
-      const myOrganizationId = String(organization?.id || "").trim();
-      const mine = Boolean(
-        row.is_my_organization ||
-        (rowOrganizationId && myOrganizationId && rowOrganizationId === myOrganizationId)
-      );
-      const distanceMeters = hasCurrentPosition
-        ? haversineMeters(currentLat,currentLng,lat,lng)
-        : null;
-      const distanceLabel = Number.isFinite(distanceMeters)
-        ? (distanceMeters < 1000
-          ? `${Math.round(distanceMeters)}m`
-          : `${(distanceMeters / 1000).toFixed(1)}km`)
-        : "";
-
-      const marker = L.circleMarker([lat,lng], {
-        radius:mine ? 8 : 6,
-        weight:mine ? 3 : 2,
-        color:"#ffffff",
-        fillColor:mine ? "#d72f38" : "#c8c8cc",
-        fillOpacity:mine ? 1 : 0.95
-      });
-
-      marker.bindPopup(`
-        <div class="territory-map-popup">
-          <span>${escapeHtml(row.organization_name || "크루")}</span>
-          <strong>${escapeHtml(row.store_name || "매장")}</strong>
-          <p>${escapeHtml(row.boss_name || "보스")} · 방어력 ${Number(row.boss_defense || 0)}${distanceLabel ? ` · ${escapeHtml(distanceLabel)}` : ""}</p>
-          <small>${protectedNow ? `보호 ${escapeHtml(formatRemaining(row.protected_until))} 남음` : "도전 가능"}</small>
-          <button type="button" data-map-store="${escapeAttr(row.store_id)}">Open store</button>
-        </div>
-      `, {
-        closeButton:false,
-        offset:[0,-2]
-      });
-
-      marker.addTo(territoryMapLayer);
-    });
-
-    if(summaryEl){
-      const myOrganizationId = String(organization?.id || "").trim();
-      const myTerritoryCount = territoryMapRows.filter(row => {
-        const rowOrganizationId = String(row.organization_id || row.crew_id || "").trim();
-        return Boolean(row.is_my_organization || (myOrganizationId && rowOrganizationId === myOrganizationId));
-      }).length;
-      summaryEl.textContent = myOrganizationId
-        ? `${territoryMapRows.length}개 매장 · 내 크루 ${myTerritoryCount}개`
-        : `${territoryMapRows.length}개 매장 · ${orgIds.size}개 크루`;
-    }
-
-    requestAnimationFrame(() => {
-      territoryMap.invalidateSize();
-
-      if(hasCurrentPosition){
-        territoryMap.setView([currentLat,currentLng],15,{
-          animate:false
-        });
-      }else if(bounds.length === 1){
-        territoryMap.setView(bounds[0],15);
-      }else if(bounds.length > 1){
-        territoryMap.fitBounds(bounds,{
-          padding:[28,28],
-          maxZoom:15
-        });
-      }else{
-        territoryMap.setView([37.5665,126.9780],11);
-      }
-    });
-  }
-
-
-  function rankingPlayerName(row = {}){
-    const nickname = String(row?.nickname || "").trim();
-    if(nickname && nickname !== "사용자") return nickname;
-
-    const seed = String(row?.user_id || row?.username || "").trim();
-    return generateDefaultNickname(seed || "biteboss-player");
-  }
-
-  function renderRankPage(){
-    const box = $("#rankList");
-    if(!box) return;
-    const view = pageSlice(rankViewItems, rankPage, RANK_PAGE_SIZE);
-    rankPage = view.page;
-    box.innerHTML = view.rows.join("") || `<div class="app-state">표시할 순위가 없습니다.</div>`;
-    renderPagination("#rankPagination", rankPage, rankViewItems.length, RANK_PAGE_SIZE, nextPage => {
-      rankPage = nextPage;
-      renderRankPage();
-      window.scrollTo({ top:0, behavior:"smooth" });
-    });
-  }
-
-  function setRankItems(items, emptyText){
-    rankViewItems = Array.isArray(items) ? items : [];
-    rankPage = 1;
-    if(!rankViewItems.length){
-      const box = $("#rankList");
-      if(box) box.innerHTML = `<div class="app-state">${escapeHtml(emptyText || "표시할 순위가 없습니다.")}</div>`;
-      const nav = $("#rankPagination");
-      nav?.classList.add("hidden");
-      if(nav) nav.innerHTML = "";
-      return;
-    }
-    renderRankPage();
-  }
-
-  async function filterActivePlayerRankRows(rows){
-    const source = Array.isArray(rows) ? rows : [];
-    const ids = [...new Set(source.map(row => String(row?.user_id || "").trim()).filter(Boolean))];
-    if(!ids.length) return [];
-
-    try{
-      const { data, error } = await sb.rpc("biteboss_active_player_ids_v7520", { p_user_ids:ids });
-      if(error){
-        const message = String(error.message || "");
-        if(!message.includes("biteboss_active_player_ids_v7520")) console.warn("BiteBoss active ranking players:", error);
-        return source;
-      }
-      const activeIds = new Set((Array.isArray(data) ? data : []).map(value => String(value || "")));
-      return source.filter(row => activeIds.has(String(row?.user_id || "")));
-    }catch(error){
-      console.warn("BiteBoss active ranking players:", error);
-      return source;
-    }
-  }
-
-  function crewLeaderName(row = {}, members = []){
-    const direct = [row.leader_name, row.founder_name, row.founder_nickname]
-      .map(value => String(value || "").trim())
-      .find(Boolean);
-    if(direct) return direct;
-
-    const leader = (Array.isArray(members) ? members : []).find(member =>
-      String(member?.role || "").toLowerCase() === "leader"
-    );
-    return String(leader?.nickname || leader?.username || "").trim();
-  }
-
-  async function hydrateCrewLeaderNames(rows = [], idKeys = ["id"]){
-    const source = Array.isArray(rows) ? rows : [];
-    const missingIds = [...new Set(source
-      .filter(row => !crewLeaderName(row))
-      .map(row => idKeys.map(key => String(row?.[key] || "").trim()).find(Boolean) || "")
-      .filter(Boolean))];
-    if(!missingIds.length) return source;
-
-    try{
-      const { data, error } = await sb.rpc("biteboss_crew_leader_names_v8167", {
-        p_organization_ids:missingIds
-      });
-      if(error) throw error;
-      const names = new Map((Array.isArray(data) ? data : []).map(row => [
-        String(row.organization_id || ""),
-        String(row.leader_name || "").trim()
-      ]));
-      return source.map(row => {
-        if(crewLeaderName(row)) return row;
-        const id = idKeys.map(key => String(row?.[key] || "").trim()).find(Boolean) || "";
-        const leaderName = names.get(id) || "";
-        return leaderName ? {...row, leader_name:leaderName, founder_name:leaderName} : row;
-      });
-    }catch(error){
-      console.warn("BiteBoss crew leader names:", error);
-      return source;
-    }
-  }
-
-  function crewMetaMarkup(row = {}, members = []){
-    const leaderName = crewLeaderName(row, members);
-    const memberCount = Number(row.member_count || 0);
-    return escapeHtml([leaderName ? `개설자 ${leaderName}` : "", `멤버 ${memberCount}명`].filter(Boolean).join(" · "));
-  }
-
-  function syncRankPeriodVisibility(){
-    const periods = $("#rankPeriodTabs");
-    if(!periods) return;
-    const supported = currentRank === "players" || currentRank === "organizations";
-    periods.classList.toggle("hidden", !supported);
-    const activePeriod = normalizeRankPeriod(currentRankPeriod);
-    $$('[data-rank-period]').forEach(button => {
-      button.classList.toggle("active", button.dataset.rankPeriod === activePeriod);
-      button.setAttribute("aria-pressed", button.dataset.rankPeriod === activePeriod ? "true" : "false");
-    });
-  }
-
-  async function loadRank(){
-    const box = $("#rankList");
-    const myBox = $("#myRankSummary");
-    if(!box) return;
-
-    syncTerritoryMapVisibility();
-    const requestedRank = currentRank;
-    const requestSeq = ++rankLoadSeq;
-    const isCurrentRequest = () => requestSeq === rankLoadSeq && requestedRank === currentRank;
-    const commitRankView = ({ hideMyRank = true } = {}) => {
-      if(!isCurrentRequest()) return false;
-      if(hideMyRank) myBox?.classList.add("hidden");
-      return true;
-    };
-
-    if(config.feature_ranking === false){
-      if(commitRankView()) box.innerHTML = `<div class="app-state">순위 기능이 현재 비활성화되어 있습니다.</div>`;
-      return;
-    }
-
-    // Keep the previous tab visible while the next ranking is fetched.
-    // Replacing it with a temporary loading row caused a visible one-frame flash.
-
-    if(requestedRank === "local_crew"){
-      const position = lastPosition || await getPositionSafe(false, { timeout:2500, maximumAge:60000 });
-      if(!isCurrentRequest()) return;
-      if(!position){
-        commitRankView();
-        box.innerHTML = `<div class="app-state"><strong>위치 권한이 필요합니다.</strong><span>현재 위치를 허용하면 주변 크루 순위를 볼 수 있습니다.</span></div>`;
-        return;
-      }
-
-      const { data, error } = await sb.rpc("biteboss_local_crew_rank_v660", {
-        p_lat:Number(position.coords.latitude),
-        p_lng:Number(position.coords.longitude),
-        p_radius_km:5,
-        p_limit:30
-      });
-      if(!isCurrentRequest()) return;
-
-      if(error){
-        commitRankView();
-        console.warn("BiteBoss local crew ranking:", error);
-        box.innerHTML = `<div class="app-state is-error">주변 크루 순위를 불러오지 못했습니다.</div>`;
-        return;
-      }
-
-      let rows = Array.isArray(data) ? data : [];
-      rows = await hydrateCrewLeaderNames(rows, ["crew_id", "id"]);
-      if(!isCurrentRequest()) return;
-      if(!commitRankView()) return;
-      setRankItems(rows.map((row,index)=>`
-          <article class="rank-card local-crew-rank-card">
-            <span class="rank-number">${index+1}</span>
-            <span
-              class="rank-avatar-slot crew-rank-profile-trigger"
-              data-organization-profile="${escapeAttr(row.crew_id || "")}"
-              role="button"
-              tabindex="0"
-              aria-label="${escapeAttr(row.crew_name || "크루")} 크루 프로필 열기">
-              ${bossAvatarMarkup(row.avatar_url || "", row.crew_name || "크루", "crew-rank-avatar")}
-            </span>
-            <div class="rank-copy crew-rank-copy">
-              <strong
-                class="rank-title crew-rank-name-link crew-rank-profile-trigger"
-                data-organization-profile="${escapeAttr(row.crew_id || "")}"
-                role="button"
-                tabindex="0">${escapeHtml(row.crew_name || "크루")}</strong>
-              <div class="rank-meta meta">${crewMetaMarkup(row)}</div>
-            </div>
-            <div class="rank-result">
-              <b>${Number(row.territory_count || 0)}</b>
-              <span>점령지</span>
-            </div>
-          </article>
-        `), "주변에 점령지를 가진 크루가 아직 없습니다.");
-      return;
-    }
-
-    const period = normalizeRankPeriod(currentRankPeriod);
-    const usePeriodRanking = requestedRank === "players" || requestedRank === "organizations";
-    const rankingRequest = usePeriodRanking
-      ? sb.rpc("biteboss_period_rank_v8160", { p_scope:requestedRank, p_period:period, p_limit:50 })
-      : sb.rpc("biteboss_game_rankings_v656", { p_scope:requestedRank, p_limit:50 });
-    const { data, error } = await rankingRequest;
-    if(!isCurrentRequest()) return;
-
-    if(error){
-      commitRankView();
-      console.warn("BiteBoss ranking:", error);
-      box.innerHTML = `<div class="app-state is-error">순위를 불러오지 못했습니다.</div>`;
-      return;
-    }
-
-    let rows = Array.isArray(data) ? data : [];
-    if(requestedRank === "organizations"){
-      rows = await hydrateCrewLeaderNames(rows, ["id"]);
-      if(!isCurrentRequest()) return;
-    }
-
-    if(requestedRank === "organizations"){
-      if(!commitRankView()) return;
-      const myOrganizationId = String(organization?.id || "").trim();
-      const myOrganizationIndex = myOrganizationId
-        ? rows.findIndex(row => String(row.id || "").trim() === myOrganizationId)
-        : -1;
-
-      if(myBox && myOrganizationId){
-        const me = myOrganizationIndex >= 0 ? rows[myOrganizationIndex] : organization;
-        const myCrewName = String(me?.name || organization?.name || "내 크루").trim();
-        const myCrewAvatar = String(me?.avatar_url || organization?.avatar_url || "").trim();
-        const myCrewLeader = crewLeaderName(me, organizationMembers)
-          || crewLeaderName(organization, organizationMembers)
-          || (organization?.is_leader ? String(profile?.nickname || "").trim() : "");
-        const myCrewMembers = Number(me?.member_count ?? organization?.member_count ?? 0);
-        const myCrewTerritories = Number(me?.territory_count ?? organization?.territory_count ?? 0);
-
-        myBox.innerHTML=`
-          <strong class="my-rank-position ${myOrganizationIndex < 0 ? "is-out" : ""}">${myOrganizationIndex >= 0 ? myOrganizationIndex + 1 : "–"}</strong>
-          <span
-            class="crew-rank-profile-trigger"
-            data-organization-profile="${escapeAttr(myOrganizationId)}"
-            role="button"
-            tabindex="0"
-            aria-label="${escapeAttr(myCrewName)} 크루 프로필 열기">
-            ${bossAvatarMarkup(myCrewAvatar, myCrewName, "my-rank-avatar")}
-          </span>
-          <div class="my-rank-copy">
-            <b
-              class="crew-rank-profile-trigger"
-              data-organization-profile="${escapeAttr(myOrganizationId)}"
-              role="button"
-              tabindex="0">${escapeHtml(myCrewName)}</b>
-            <small>${escapeHtml([myCrewLeader ? `개설자 ${myCrewLeader}` : "", `멤버 ${myCrewMembers}명`, usePeriodRanking ? `활동 ${Number(me?.score || 0)}` : `점령지 ${myCrewTerritories}`].filter(Boolean).join(" · "))}</small>
-          </div>
-          <span class="my-rank-label">${myOrganizationIndex >= 0 ? "내 크루" : "50위 밖"}</span>`;
-        myBox.classList.remove("hidden");
-      }
-
-      setRankItems(rows.map((row,index)=>`
-        <article class="rank-card organization-rank-card">
-          <span class="rank-number">${index+1}</span>
-          <span
-            class="rank-avatar-slot crew-rank-profile-trigger"
-            data-organization-profile="${escapeAttr(row.id || "")}"
-            role="button"
-            tabindex="0"
-            aria-label="${escapeAttr(row.name || "크루")} 크루 프로필 열기">
-            ${bossAvatarMarkup(row.avatar_url || "", row.name || "크루", "crew-rank-avatar")}
-          </span>
-          <div class="rank-copy crew-rank-copy">
-            <strong
-              class="rank-title crew-rank-name-link crew-rank-profile-trigger"
-              data-organization-profile="${escapeAttr(row.id || "")}"
-              role="button"
-              tabindex="0">${escapeHtml(row.name || "크루")}</strong>
-            <div class="rank-meta meta">${crewMetaMarkup(row)}</div>
-          </div>
-          <div class="rank-result">
-            <b>${Number(usePeriodRanking ? row.score : (row.territory_count || 0)).toLocaleString("ko-KR")}</b>
-            <span>${usePeriodRanking ? "활동" : "점령지"}</span>
-          </div>
-        </article>
-      `), "아직 크루 순위가 없습니다.");
-      return;
-    }
-
-    if(requestedRank === "territory"){
-      if(!commitRankView()) return;
-      syncTerritoryMapVisibility();
-      loadTerritoryMap();
-      setRankItems(rows.map((row,index)=>{
-        const area=[row.city,row.district].filter(Boolean).join(" ");
-        return `
-          <article
-            class="rank-card territory-rank-card"
-            data-territory-rank
-            data-territory-city="${escapeAttr(row.city || "")}"
-            data-territory-district="${escapeAttr(row.district || "")}"
-            data-territory-organization-id="${escapeAttr(row.organization_id || row.crew_id || "")}"
-            data-territory-organization-name="${escapeAttr(row.organization_name || "")}"
-            role="button"
-            tabindex="0"
-            aria-label="${escapeAttr(`${area || "지역 정보 없음"} ${row.organization_name || "크루"} 현재 점령 매장 보기`)}">
-            <span class="rank-number">${index+1}</span>
-            <div>
-              <strong>${escapeHtml(area || "지역 정보 없음")}</strong>
-              <div class="meta">${escapeHtml(row.organization_name || "크루")}</div>
-            </div>
-            <div class="rank-result territory-rank-result">
-              <b>${Number(row.store_count || 0)}</b>
-              <span>매장</span>
-            </div>
-          </article>`;
-      }), "아직 현재 점령 순위가 없습니다.");
-      return;
-    }
-
-    // Ranking rows use BiteBoss's stable logical player ID.
-    // A member login can run on top of a different anonymous Supabase auth ID,
-    // so authUser.id must not be used as the primary identity here.
-    rows = await filterActivePlayerRankRows(rows);
-    if(!commitRankView()) return;
-
-    const myId=String(
-      playerSession?.player_user_id ||
-      profile?.user_id ||
-      authUser?.id ||
-      ""
-    );
-    const myIndex=rows.findIndex(row=>String(row.user_id || "")===myId);
-    if(myBox && myIndex>=0){
-      const me=rows[myIndex];
-      const myAvatar=String(profile?.avatar_url || me.avatar_url || "").trim();
-      const myCrewName=String(me.organization_name || organization?.name || "").trim();
-      const myRankMeta=[myCrewName, `BOSS ${Number(me.boss_count || 0)}`].filter(Boolean).join(" · ");
-      myBox.innerHTML=`
-        <strong class="my-rank-position">${myIndex+1}</strong>
-        ${bossAvatarMarkup(myAvatar, rankingPlayerName(me) || "나", "my-rank-avatar")}
-        <div class="my-rank-copy">
-          <b>${escapeHtml(rankingPlayerName(me) || profile?.nickname || playerSession?.nickname || "나")}</b>
-          <small>${escapeHtml(myRankMeta)} · Lv ${Number(me.level || 1)}</small>
-        </div>
-        <span class="my-rank-label">내 순위</span>`;
-      myBox.classList.remove("hidden");
-    }else if(myBox && playerSession?.authenticated){
-      const myAvatar=String(profile?.avatar_url || "").trim();
-      myBox.innerHTML=`
-        <strong class="my-rank-position is-out">–</strong>
-        ${bossAvatarMarkup(myAvatar, profile?.nickname || playerSession?.nickname || "나", "my-rank-avatar")}
-        <div class="my-rank-copy">
-          <b>${escapeHtml(profile?.nickname || playerSession?.nickname || "나")}</b>
-          <small>현재 상위 50명 목록에는 표시되지 않습니다.</small>
-        </div>
-        <span class="my-rank-label">50위 밖</span>`;
-      myBox.classList.remove("hidden");
-    }
-
-    setRankItems(rows.map((row,index)=>{
-      const rowIsMe = String(row.user_id || "") === myId;
-      const playerName=rankingPlayerName(row);
-      const crewName=String(row.organization_name || "").trim();
-      const rankMeta=[crewName, `BOSS ${Number(row.boss_count || 0)}`].filter(Boolean).join(" · ");
-      const personalAvatar = rowIsMe
-        ? String(profile?.avatar_url || row.avatar_url || "").trim()
-        : String(row.avatar_url || "").trim();
-      return `
-        <article
-          class="rank-card player-rank-card ${rowIsMe ? "is-me" : ""}"
-          data-player-profile="${escapeAttr(row.user_id || "")}"
-          data-player-avatar="${escapeAttr(personalAvatar)}">
-          <span class="rank-number">${index+1}</span>
-          <span class="rank-avatar-slot">${bossAvatarMarkup(personalAvatar, playerName, "rank-player-avatar")}</span>
-          <div class="rank-copy rank-player-copy">
-            <strong class="rank-title">${escapeHtml(playerName)}</strong>
-            <div class="rank-meta meta">${escapeHtml(rankMeta)}</div>
-          </div>
-          <div class="rank-result">
-            <b>${Number(usePeriodRanking ? row.score : (row.xp || 0)).toLocaleString("ko-KR")}</b>
-            <span>${usePeriodRanking ? "활동" : "XP"}</span>
-          </div>
-        </article>`;
-    }), "아직 사용자 순위가 없습니다.");
-  }
 
   async function loadAlerts(){
     const box = $("#alertsList");
@@ -7420,123 +4786,6 @@ await handleClaimParam();
     }).join("") || `<div class="app-state">아직 새로운 매장 소식이 없습니다.</div>`;
   }
 
-  async function scanPrompt(){
-    if(!playerSession?.authenticated) return openMemberLogin();
-    if(!window.Html5Qrcode && !await ensureRuntimeDependency("scanner")){
-      toast("QR 스캐너를 불러오지 못했습니다.");
-      return;
-    }
-    openModal("QR 스캔", `
-      <div class="scan-direct" data-scanner-state="opening">
-        <div class="scanner-viewport">
-          <div id="qrReader" class="scanner-box" aria-label="QR 카메라"></div>
-          <div class="scanner-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-          <div id="scannerError" class="scanner-error hidden" role="status" aria-live="polite">
-            <span class="scanner-error-icon" aria-hidden="true">!</span>
-            <strong>QR을 인식할 수 없습니다.</strong>
-            <p>매장 또는 크루 QR이 화면 안에 잘 보이도록 맞춰주세요.</p>
-            <button id="scannerRetry" class="scanner-retry" type="button">다시 시도</button>
-          </div>
-        </div>
-        <p id="scannerHint" class="scanner-hint">매장 또는 크루 QR을 스캔하세요.</p>
-      </div>
-    `, {type:"scanner"});
-
-    requestAnimationFrame(() => startScanner());
-  }
-
-  async function startScanner(){
-    if(!window.Html5Qrcode){
-      return toast("QR 스캐너를 불러오지 못했습니다.");
-    }
-
-    try{
-      scanner = new Html5Qrcode("qrReader");
-      // html5-qrcode keeps decoding (fps:10) until stop() resolves, so the
-      // success callback can fire several times for one QR. Only the first
-      // decode of this scanner session is handled.
-      let scanHandled = false;
-      await scanner.start(
-        { facingMode:"environment" },
-        { fps:10, qrbox:{ width:240, height:240 } },
-        async decodedText => {
-          if(scanHandled) return;
-          scanHandled = true;
-          await stopScanner();
-          closeModal();
-          await handleScannedQr(decodedText);
-        }
-      );
-
-      const scanDirect = $(".scan-direct");
-      if(scanDirect) scanDirect.dataset.scannerState = "scanning";
-      const hint = $("#scannerHint");
-      if(hint) hint.textContent = "매장 또는 크루 QR을 스캔하세요.";
-    }catch(error){
-      console.warn(error);
-      const scanDirect = $(".scan-direct");
-      if(scanDirect) scanDirect.dataset.scannerState = "error";
-      const hint = $("#scannerHint");
-      if(hint) hint.textContent = "카메라 권한을 확인한 뒤 다시 시도하세요.";
-      const errorPanel = $("#scannerError");
-      errorPanel?.classList.remove("hidden");
-      const retry = $("#scannerRetry");
-      if(retry){
-        retry.onclick = async () => {
-          await stopScanner();
-          errorPanel?.classList.add("hidden");
-          if(scanDirect) scanDirect.dataset.scannerState = "opening";
-          if(hint) hint.textContent = "카메라를 여는 중입니다…";
-          await startScanner();
-        };
-      }
-    }
-  }
-
-  async function stopScanner(){
-    if(!scanner) return;
-    try{ await scanner.stop(); }catch{}
-    try{ await scanner.clear(); }catch{}
-    scanner = null;
-  }
-
-  function extractCrewInviteToken(raw){
-    const value = String(raw || "").trim();
-    if(!value) return "";
-
-    if(value.startsWith("BITEBOSS:CREW:")){
-      return value.slice("BITEBOSS:CREW:".length).trim();
-    }
-
-    try{
-      const parsed = new URL(value, location.origin);
-      return String(parsed.searchParams.get("crew_invite") || "").trim();
-    }catch{
-      return "";
-    }
-  }
-
-  async function handleScannedQr(decodedText){
-    const crewToken = extractCrewInviteToken(decodedText);
-    if(crewToken){
-      await previewCrewInvite(crewToken);
-      return;
-    }
-
-    await claimByQrToken(extractToken(decodedText));
-  }
-
-  async function handleCrewInviteParam(){
-    const url = new URL(location.href);
-    const token = String(url.searchParams.get("crew_invite") || "").trim();
-    if(!token) return;
-
-    url.searchParams.delete("crew_invite");
-    const next = `${url.pathname}${url.search}${url.hash}`;
-    history.replaceState({}, "", next || location.pathname);
-
-    await previewCrewInvite(token);
-  }
 
   function publicAppBaseUrl(){
     const configured = String(cfg.publicAppUrl || "").trim();
@@ -7694,207 +4943,6 @@ await handleClaimParam();
     }
   }
 
-  async function claimByQrToken(token){
-    const cleanToken = String(token || "").trim();
-    if(!cleanToken) return toast("유효한 QR이 아닙니다.");
-
-    // One claim request at a time (QR callback, ?claim= deep link, app URL
-    // listener). The server-side single-winner guarantee still applies.
-    if(claimInFlight) return;
-    claimInFlight = true;
-    try{
-      await claimByQrTokenOnce(cleanToken);
-    }finally{
-      claimInFlight = false;
-    }
-  }
-
-  async function claimByQrTokenOnce(cleanToken){
-    await loadCaptureCooldownStatus(true);
-    if(captureCooldownActive()) return toast(captureCooldownMessage());
-
-    const pos = await getPositionSafe(true);
-    if(!pos) return toast("보스 점령에는 위치 권한이 필요합니다.");
-
-    const hadOrganizationBeforeChallenge = Boolean(String(organization?.id || "").trim());
-
-    const { data, error } = await sb.rpc("biteboss_claim_store", {
-      p_qr_token:cleanToken,
-      p_lat:pos.coords.latitude,
-      p_lng:pos.coords.longitude,
-      p_accuracy_m:Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
-    });
-
-    if(error){
-      console.warn(error);
-      return toast(claimErrorMessage(error.message));
-    }
-
-    showChallengeOutcome({
-      ...data,
-      had_organization_before:hadOrganizationBeforeChallenge
-    });
-    if(data?.store_id){
-      void trackAdConversion(data.store_id, "visit");
-      if(String(data?.outcome || "") === "boss") void trackAdConversion(data.store_id, "capture");
-    }
-    lastPosition = pos;
-    await Promise.all([
-      loadCaptureCooldownStatus(true),
-      loadStores(),
-      loadHome(),
-      loadRank(),
-      loadGameActivity(),
-      loadAlerts(),
-      loadMyOrganization()
-    ]);
-  }
-
-  function showChallengeOutcome(data){
-    const storeName = data?.store_name || "매장";
-    const outcome = String(data?.outcome || "boss");
-
-    if(outcome === "crew"){
-      const myPower = Number(data?.challenger_power || 0);
-      const bossPower = Number(data?.defender_power || 0);
-      const needed = myPower && bossPower && myPower <= bossPower ? bossPower - myPower + 1 : 0;
-      const hadOrganizationBefore = Boolean(data?.had_organization_before);
-      const resultCopy = hadOrganizationBefore
-        ? "도전 실패 · 기존 크루 유지 + 상대 정보 공개."
-        : "도전 실패 · 크루 합류 + 상대 정보 공개.";
-      return toast(`${storeName} ${resultCopy}${myPower && bossPower ? ` 내 파워 ${myPower} / 보스 방어력 ${bossPower}.` : ""}${needed ? ` 파워 +${needed}이면 다시 도전할 수 있습니다.` : ""}`);
-    }
-
-    if(outcome === "boss_visit"){
-      return toast(`${storeName} 보스 활동이 갱신되었습니다. 이 매장의 방어력 감소가 초기화됩니다.`);
-    }
-
-    if(outcome === "boss_reclaim"){
-      openModal("재점령 완료", `
-        <div class="boss-victory">
-          <div class="boss-victory-copy">
-            <span>BOSS 유지</span>
-            <strong>${escapeHtml(storeName)}</strong>
-            <p>재방문이 확인되어 점령 기록과 보호시간이 갱신되었습니다.</p>
-          </div>
-          <div class="boss-victory-actions">
-            <button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>
-          </div>
-        </div>
-      `, { type:"victory" });
-      $("#reclaimOkBtn")?.addEventListener("click", closeModal);
-      return;
-    }
-
-    const myPower = Number(data?.challenger_power || 0);
-    const bossPower = Number(data?.defender_power || 0);
-    const storeId = String(data?.store_id || "");
-    const store = stores.find(item => String(item.id) === storeId) || {
-      id:storeId,
-      name:storeName
-    };
-
-    openModal("점령 완료", `
-      <div class="boss-victory">
-        <div class="boss-victory-copy">
-          <span>새로운 BOSS</span>
-          <strong>${escapeHtml(storeName)}</strong>
-          <p>이 매장의 새로운 BOSS가 되었습니다.${myPower ? ` 파워 ${myPower}${bossPower ? ` · 이전 방어력 ${bossPower}` : ""}` : ""}</p>
-        </div>
-        <div class="boss-victory-actions">
-          <button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
-          <div class="boss-victory-secondary-actions">
-            <button id="shareVictoryBtn" class="secondary-btn" type="button">공유하기</button>
-            <button id="openVictoryStoreBtn" class="secondary-btn" type="button">매장 보기</button>
-          </div>
-        </div>
-      </div>
-    `, { type:"victory" });
-
-    $("#victoryOkBtn")?.addEventListener("click", closeModal);
-
-    $("#shareVictoryBtn")?.addEventListener("click", () => shareBossCard({
-      store,
-      bossName:String(data?.boss_nickname || profile?.nickname || "보스"),
-      bossDefense:Math.max(0, Number(data?.challenger_power || 0)),
-      protectedNow:Boolean(data?.protected_until),
-      protectionUntil:data?.protected_until || null,
-      myPower,
-      isBoss:true,
-      context:"boss_win"
-    }));
-
-    $("#openVictoryStoreBtn")?.addEventListener("click", async () => {
-      closeModal();
-      if(storeId) await openStoreDetail(storeId);
-    });
-  }
-
-  function claimErrorMessage(rawMessage){
-    const message = String(rawMessage || "");
-    if(message.includes("MEMBER_LOGIN_REQUIRED")) return "회원 로그인이 필요합니다.";
-    if(message.includes("PARTNER_ONLY_QR")) return "QR 점령은 제휴 매장에서만 사용할 수 있습니다.";
-    if(message.includes("INVALID_QR")) return "유효하지 않거나 만료된 QR입니다.";
-    if(message.includes("STORE_NOT_AVAILABLE")) return "현재 점령할 수 없는 매장입니다.";
-    if(message.includes("STORE_OWNER_CANNOT_CLAIM") || message.includes("STORE_MANAGER_CANNOT_CLAIM")) return "내가 관리하는 매장에서는 보스에 도전할 수 없습니다.";
-    if(message.includes("STORE_STAFF_CANNOT_CLAIM")) return "이 매장의 직원 계정은 보스에 도전할 수 없습니다.";
-    if(message.includes("ADMIN_CANNOT_CLAIM")) return "운영자 계정은 보스 경쟁에서 제외됩니다.";
-    if(message.includes("LOCATION_REQUIRED")) return "현재 위치를 확인할 수 없습니다.";
-    if(message.includes("STORE_LOCATION_MISSING")) return "매장 위치가 아직 등록되지 않았습니다.";
-    if(message.includes("LOCATION_ACCURACY_LOW")) return "GPS 정확도가 낮습니다. 매장 가까이에서 다시 시도하세요.";
-    if(message.includes("TOO_FAR:")){
-      const meters = Number(message.split("TOO_FAR:")[1]?.match(/\d+/)?.[0]);
-      return Number.isFinite(meters) ? `매장과 약 ${meters}m 떨어져 있습니다.` : "매장 가까이에서만 점령할 수 있습니다.";
-    }
-    if(message.includes("STORE_PROTECTED:")) return `현재 보스 보호시간이 남아 있습니다. ${secondsFromError(message, "STORE_PROTECTED:")}`;
-    if(message.includes("ALREADY_BOSS:")) return `이미 이 매장의 보스입니다. ${secondsFromError(message, "ALREADY_BOSS:")}`;
-    if(message.includes("CAPTURE_COOLDOWN:")) return `다음 매장 점령 대기 중입니다. ${secondsFromError(message, "CAPTURE_COOLDOWN:")}`;
-    if(message.includes("RECLAIM_COOLDOWN:")) return `이 매장은 재점령 쿨다운 중입니다. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
-    if(message.includes("DAILY_LIMIT_REACHED")) return "오늘 이 매장에서 가능한 점령 횟수를 모두 사용했습니다.";
-    if(message.includes("ACCOUNT_BLOCKED")) return "현재 이 계정에서는 보스 기능을 사용할 수 없습니다.";
-    return "점령에 실패했습니다. 잠시 후 다시 시도하세요.";
-  }
-
-  function secondsFromError(message, prefix){
-    const value = Number(message.split(prefix)[1]?.match(/\d+/)?.[0] || 0);
-    if(!value) return "";
-    const minutes = Math.ceil(value / 60);
-    if(minutes < 60) return `약 ${minutes}분 후 다시 시도하세요.`;
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return `약 ${hours}시간${rest ? ` ${rest}분` : ""} 후 다시 시도하세요.`;
-  }
-
-  async function handleClaimParam(){
-    const url = new URL(location.href);
-    const token = url.searchParams.get("claim");
-    if(!token) return;
-    history.replaceState({}, "", location.pathname);
-    await claimByQrToken(token);
-  }
-
-  function extractToken(raw){
-    try{
-      const parsed = new URL(raw);
-      return parsed.searchParams.get("claim") || raw;
-    }catch{
-      return raw;
-    }
-  }
-
-
-  async function restorePlayerSession(){
-    try{
-      const { data, error } = await sb.rpc("biteboss_player_session");
-      if(error) throw error;
-      playerSession = data?.authenticated ? data : null;
-      return playerSession;
-    }catch(error){
-      console.warn("BiteBoss player session:", error);
-      playerSession = null;
-      return null;
-    }
-  }
 
   function openMemberLogin(){
     openModal("로그인", `
@@ -9083,10 +6131,6 @@ await handleClaimParam();
     openPlayerProfile(userId, avatarHint);
   }
 
-  function isMissingRpcError(error){
-    const message = String(error?.message || "");
-    return message.includes("Could not find the function") || message.includes("PGRST202");
-  }
 
   async function fetchPlayerProfileData(userId){
     const params = { p_user_id:userId };
@@ -9190,39 +6234,6 @@ await handleClaimParam();
     }
   }
 
-
-  function battleCount(value){
-    const number=Math.floor(Number(value));
-    return Number.isFinite(number) && number > 0 ? number : 0;
-  }
-
-  function normalizeBattleRecord(candidate){
-    if(!candidate || typeof candidate !== "object") return null;
-    const wins=battleCount(candidate.wins ?? candidate.win_count ?? candidate.victories);
-    const rawLosses=candidate.losses ?? candidate.loss_count ?? candidate.defeats;
-    const rawTotal=candidate.total ?? candidate.total_battles ?? candidate.matches;
-    const hasTotal=rawTotal !== undefined && rawTotal !== null && rawTotal !== "" && Number.isFinite(Number(rawTotal));
-    const total=hasTotal ? battleCount(rawTotal) : 0;
-    // Battles have no draws: when only total and wins are known, the rest are losses.
-    let losses=battleCount(rawLosses);
-    if(hasTotal && total > wins + losses) losses = Math.max(losses, total - wins);
-    return { total:Math.max(total,wins+losses), wins, losses };
-  }
-
-  function getPlayerBattleRecord(data){
-    const candidates=[
-      data?.canonical_battle_record,
-      data?.battle_record,
-      data?.record,
-      data?.player?.battle_record,
-      data?.player?.record
-    ];
-    for(const candidate of candidates){
-      const record=normalizeBattleRecord(candidate);
-      if(record) return record;
-    }
-    return { total:0,wins:0,losses:0 };
-  }
 
   function renderPlayerProfile(data, userId){
     const player = data.player || {};
@@ -10976,69 +7987,8 @@ await handleClaimParam();
     void pingAccessTelemetry();
   }
 
-  async function getPositionSafe(showErrors = false, options = {}){
-    const timeout = Math.max(1000, Number(options.timeout || 10000));
-    const maximumAge = Math.max(0, Number(options.maximumAge ?? 10000));
-    const enableHighAccuracy = options.enableHighAccuracy !== false;
 
-    try{
-      const geo = window.Capacitor?.Plugins?.Geolocation;
-      if(geo){
-        const result = await geo.getCurrentPosition({
-          enableHighAccuracy,
-          timeout,
-          maximumAge
-        });
-        return result || null;
-      }
-    }catch(error){
-      if(showErrors) console.warn("Native geolocation:", error);
-    }
 
-    return new Promise(resolve => {
-      if(!navigator.geolocation) return resolve(null);
-      navigator.geolocation.getCurrentPosition(
-        position => resolve(position),
-        error => {
-          if(showErrors) console.warn("Web geolocation:", error);
-          resolve(null);
-        },
-        { enableHighAccuracy, timeout, maximumAge }
-      );
-    });
-  }
-
-  // Canonical level curve. Keep the client and database level curve synchronized.
-  // XP is cumulative; only the requirement for the next level grows.
-  function xpRequiredForNextLevel(level = 1){
-    const lv = Math.max(1, Math.floor(Number(level) || 1));
-    if(lv <= 4) return [500,650,800,1000][lv - 1];
-    if(lv <= 10) return Math.round((1200 + (lv - 5) * (800 / 5)) / 50) * 50;
-    if(lv <= 30) return Math.round((2000 + (lv - 10) * 150) / 50) * 50;
-    return Math.round((5000 + (lv - 30) * 150) / 50) * 50;
-  }
-
-  function levelProgressFromXp(xp = 0){
-    const totalXp = Math.max(0, Math.floor(Number(xp) || 0));
-    let level = 1;
-    let floorXp = 0;
-    let target = xpRequiredForNextLevel(level);
-
-    // A hard guard protects rendering even if a malformed XP value reaches the client.
-    while(level < 1000 && totalXp >= floorXp + target){
-      floorXp += target;
-      level += 1;
-      target = xpRequiredForNextLevel(level);
-    }
-
-    return {
-      level,
-      current:Math.max(0, totalXp - floorXp),
-      target,
-      floorXp,
-      totalXp
-    };
-  }
 
   function updateRankMeter(xp = 0){
     const progress = levelProgressFromXp(xp);
@@ -11080,8 +8030,6 @@ await handleClaimParam();
   }
 
 
-
-
   function updateOwnerReclaimCountdown(){
     const target = $("#ownerReclaimCountdown");
     if(!target) return false;
@@ -11120,9 +8068,6 @@ await handleClaimParam();
       storeReclaimTimer = setInterval(updateOwnerReclaimCountdown, 1000);
     }
   }
-
-
-
 
 
   function updateNetworkState(){
@@ -11237,7 +8182,6 @@ await handleClaimParam();
     const el = $(selector);
     if(el) el.textContent = String(value ?? "");
   }
-
 
 
   function imageFileToJpegBlob(file, maxWidth, maxHeight, quality){

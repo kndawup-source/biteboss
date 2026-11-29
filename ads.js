@@ -1,0 +1,335 @@
+(() => {
+  "use strict";
+
+  // Domain module. Shared dependencies are injected by app.js through
+  // live accessors; private state belongs to this module.
+  function createAds(bridge){
+    const storeListAdSelection = new Map();
+
+    let storeListAdObserver = null;
+
+    function adRegionKeyForStore(store){
+      return [String(store?.city || "").trim(), String(store?.district || "").trim()].filter(Boolean).join(" ").trim();
+    }
+
+    function currentAdRegion(){
+      const takeoverStore=bridge.takeoverUi?.storeId ? bridge.stores.find(store => String(store.id) === String(bridge.takeoverUi.storeId)) : null;
+      if(takeoverStore) return adRegionKeyForStore(takeoverStore);
+      if(!bridge.lastPosition?.coords) return "";
+      const nearby=bridge.stores.filter(store => Number.isFinite(Number(store.latitude)) && Number.isFinite(Number(store.longitude)))
+        .map(store => ({ store, distance:(0, bridge.localStoreDistance)(store) }))
+        .filter(item => Number.isFinite(item.distance))
+        .sort((a,b) => a.distance-b.distance)[0]?.store;
+      return adRegionKeyForStore(nearby);
+    }
+
+    function campaignMatchesPlacement(campaign, placement){
+      const value=String(campaign?.placement || "both");
+      if(value === "all") return true;
+      if(value === "both") return placement === "home" || placement === "takeover";
+      return value === placement;
+    }
+
+    function campaignMatchesRegion(campaign){
+      if(String(campaign?.target_type || "all") !== "region") return true;
+      const target=String(campaign?.target_region || "").replace(/\s+/g," ").trim();
+      const current=currentAdRegion().replace(/\s+/g," ").trim();
+      return Boolean(target && current && (current === target || current.includes(target) || target.includes(current)));
+    }
+
+    function campaignStoreProfile(campaign){
+      if(!campaign) return { photoUrl:"", storeName:"" };
+      const targetStoreId=String(campaign.target_store_id || "").trim();
+      const targetStore=targetStoreId
+        ? bridge.stores.find(store=>String(store.id)===targetStoreId) || null
+        : null;
+      return {
+        photoUrl:String(
+          targetStore?.photo_url
+          || campaign.store_photo_url
+          || campaign.profile_image_url
+          || campaign.photo_url
+          || ""
+        ).trim(),
+        storeName:String(
+          targetStore?.name
+          || campaign.store_name
+          || campaign.advertiser_name
+          || "광고"
+        ).trim()
+      };
+    }
+
+    function campaignImageForPlacement(campaign, placement){
+      if(placement === "store_list") return String(campaign?.store_list_image_url || "").trim();
+      return String(campaign?.image_url || "").trim();
+    }
+
+    function activeCampaignFor(placement){
+      const now=Date.now();
+      const rows=Array.isArray(bridge.config.ad_public_campaigns) ? bridge.config.ad_public_campaigns : [];
+      const eligible=rows.filter(item => {
+        if(!item?.id || !campaignImageForPlacement(item,placement) || !item.is_active) return false;
+        const start=item.starts_at ? new Date(item.starts_at).getTime() : 0;
+        const end=item.ends_at ? new Date(item.ends_at).getTime() : Infinity;
+        return start <= now && end > now && campaignMatchesPlacement(item,placement) && campaignMatchesRegion(item);
+      });
+      if(!eligible.length) return null;
+
+      // Priority is authoritative. When several eligible campaigns share the
+      // highest priority, choose one at random so inventory rotates fairly.
+      const highestPriority=eligible.reduce((max,item) => Math.max(max,Number(item.sort_order || 0)), -Infinity);
+      const topTier=eligible.filter(item => Number(item.sort_order || 0) === highestPriority);
+      return topTier[Math.floor(Math.random()*topTier.length)] || null;
+    }
+
+    function storeListCampaignFor(page=1){
+      const now=Date.now();
+      const rows=Array.isArray(bridge.config.ad_public_campaigns) ? bridge.config.ad_public_campaigns : [];
+      const eligible=rows.filter(item=>{
+        if(!item?.id || !campaignImageForPlacement(item,"store_list") || !item.is_active) return false;
+        const start=item.starts_at ? new Date(item.starts_at).getTime() : 0;
+        const end=item.ends_at ? new Date(item.ends_at).getTime() : Infinity;
+        return start <= now && end > now && campaignMatchesPlacement(item,"store_list") && campaignMatchesRegion(item);
+      });
+      if(!eligible.length) return null;
+
+      const highestPriority=eligible.reduce((max,item)=>Math.max(max,Number(item.sort_order || 0)),-Infinity);
+      const topTier=eligible.filter(item=>Number(item.sort_order || 0)===highestPriority);
+      const signature=topTier.map(item=>String(item.creative_id || item.id)).sort().join(",");
+      const key=`${Number(page)||1}:${signature}`;
+      const cachedId=storeListAdSelection.get(key);
+      const cached=topTier.find(item=>String(item.creative_id || item.id)===String(cachedId));
+      if(cached) return cached;
+
+      const selected=topTier[Math.floor(Math.random()*topTier.length)] || null;
+      if(selected) storeListAdSelection.set(key,String(selected.creative_id || selected.id));
+      return selected;
+    }
+
+    function storeListAdMarkup(campaign){
+      const imageUrl=campaignImageForPlacement(campaign,"store_list");
+      if(!campaign?.id || !imageUrl) return "";
+      const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
+      const tag=clickUrl ? "a" : "div";
+      const href=clickUrl ? ` href="${(0, bridge.escapeAttr)(clickUrl)}" target="_blank" rel="noopener noreferrer"` : "";
+      return `<${tag} class="store-list-ad" data-store-list-ad="${(0, bridge.escapeAttr)(campaign.id)}" data-store-list-ad-creative="${(0, bridge.escapeAttr)(campaign.creative_id || `primary:${campaign.id}`)}" data-store-list-ad-store="${(0, bridge.escapeAttr)(campaign.target_store_id || "")}"${href}><img src="${(0, bridge.escapeAttr)(imageUrl)}" alt="" loading="lazy" decoding="async" /></${tag}>`;
+    }
+
+    function bindStoreListAd(campaign){
+      storeListAdObserver?.disconnect();
+      storeListAdObserver=null;
+      const node=(0, bridge.$)("#storeList [data-store-list-ad]");
+      if(!node || !campaign?.id) return;
+
+      node.addEventListener("click",event=>{
+        const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
+        if(!clickUrl){
+          event.preventDefault();
+          return;
+        }
+        trackAdEvent(campaign.id,"click",`${bridge.adSessionKey}:store-list:${bridge.storePage}`,{
+          store_id:campaign.target_store_id || "",
+          placement:"store_list", creative_id:campaign.creative_id || `primary:${campaign.id}`
+        });
+      });
+
+      const trackVisible=()=>{
+        if(node.dataset.impressionTracked==="1") return;
+        node.dataset.impressionTracked="1";
+        trackAdEvent(campaign.id,"impression",`${bridge.adSessionKey}:store-list:${bridge.storePage}`,{
+          store_id:campaign.target_store_id || "",
+          placement:"store_list", creative_id:campaign.creative_id || `primary:${campaign.id}`
+        });
+      };
+
+      if("IntersectionObserver" in window){
+        storeListAdObserver=new IntersectionObserver(entries=>{
+          if(entries.some(entry=>entry.isIntersecting && entry.intersectionRatio>=0.5)){
+            trackVisible();
+            storeListAdObserver?.disconnect();
+            storeListAdObserver=null;
+          }
+        },{threshold:[0.5]});
+        storeListAdObserver.observe(node);
+      }else{
+        trackVisible();
+      }
+    }
+
+    async function loadBanner(){
+      const banner = (0, bridge.$)("#homeAdBanner");
+      const image = (0, bridge.$)("#homeAdImage");
+      if(!banner || !image || !window.sb) return;
+
+      let homeCampaign=activeCampaignFor("home");
+      let takeoverCampaign=activeCampaignFor("takeover");
+
+      // Legacy fallback until an administrator opens the Ads page once and the
+      // public campaign config is synchronized.
+      if(!Array.isArray(bridge.config.ad_public_campaigns) || !bridge.config.ad_public_campaigns.length){
+        const { data, error } = await sb.rpc("biteboss_active_banner");
+        if(error) console.warn("BiteBoss banner:", error);
+        else if(data?.id && data?.image_url){ homeCampaign=data; takeoverCampaign=data; }
+      }
+
+      bridge.activeBanner = homeCampaign;
+      if(bridge.takeoverUi){
+        if(takeoverCampaign) renderTakeoverAd(takeoverCampaign);
+        else hideTakeoverAd();
+      }
+      if(!homeCampaign){
+        banner.classList.add("hidden");
+        banner.removeAttribute("href");
+        banner.onclick=null;
+        image.removeAttribute("src");
+        image.onerror=null;
+        return;
+      }
+
+      const homeProfile=campaignStoreProfile(homeCampaign);
+      const homeProfileImage=(0, bridge.$)("#homeAdProfileImage");
+      const homeProfileFallback=(0, bridge.$)("#homeAdProfileFallback");
+      if(homeProfileImage){
+        if(homeProfile.photoUrl){
+          homeProfileImage.src=homeProfile.photoUrl;
+          homeProfileImage.alt=`${homeProfile.storeName} 매장 사진`;
+          homeProfileImage.classList.remove("hidden");
+          if(homeProfileFallback) homeProfileFallback.classList.add("hidden");
+        }else{
+          homeProfileImage.removeAttribute("src");
+          homeProfileImage.classList.add("hidden");
+          if(homeProfileFallback){
+            homeProfileFallback.textContent=Array.from(homeProfile.storeName)[0] || "B";
+            homeProfileFallback.classList.remove("hidden");
+          }
+        }
+      }
+      image.src = homeCampaign.image_url;
+      image.alt = homeCampaign.advertiser_name ? `${homeCampaign.advertiser_name} sponsored banner` : "Sponsored banner";
+      banner.href = /^https?:\/\//i.test(String(homeCampaign.click_url || "")) ? homeCampaign.click_url : "#";
+      banner.classList.remove("hidden");
+      banner.onclick = event => {
+        if(!homeCampaign?.click_url){ event.preventDefault(); return; }
+        trackAdEvent(homeCampaign.id, "click", bridge.adSessionKey, { store_id:homeCampaign.target_store_id || "", placement:"home", creative_id:homeCampaign.creative_id || `primary:${homeCampaign.id}` });
+      };
+      image.onerror = () => { banner.classList.add("hidden"); image.removeAttribute("src"); };
+      trackAdEvent(homeCampaign.id, "impression", bridge.adSessionKey, { store_id:homeCampaign.target_store_id || "", placement:"home", creative_id:homeCampaign.creative_id || `primary:${homeCampaign.id}` });
+    }
+
+    function hideTakeoverAd(){
+      const slot=(0, bridge.$)("#takeoverAdSlot");
+      const link=(0, bridge.$)("#takeoverAdLink");
+      const image=(0, bridge.$)("#takeoverAdImage");
+      if(slot) slot.classList.add("hidden");
+      if(link){ link.removeAttribute("href"); link.onclick=null; }
+      if(image){ image.removeAttribute("src"); image.onerror=null; }
+    }
+
+    function renderTakeoverAd(campaign=activeCampaignFor("takeover")){
+      const slot=(0, bridge.$)("#takeoverAdSlot");
+      const link=(0, bridge.$)("#takeoverAdLink");
+      const image=(0, bridge.$)("#takeoverAdImage");
+      const advertiser=(0, bridge.$)("#takeoverAdAdvertiser");
+      const profileImage=(0, bridge.$)("#takeoverAdProfileImage");
+      const profileFallback=(0, bridge.$)("#takeoverAdProfileFallback");
+      if(!slot || !link || !image || !campaign?.id || !campaign?.image_url){
+        hideTakeoverAd();
+        return;
+      }
+
+      const storeId=String(bridge.takeoverUi?.storeId || "");
+      const profile=campaignStoreProfile(campaign);
+      if(profileImage){
+        if(profile.photoUrl){
+          profileImage.src=profile.photoUrl;
+          profileImage.alt=`${profile.storeName} 매장 사진`;
+          profileImage.classList.remove("hidden");
+          if(profileFallback) profileFallback.classList.add("hidden");
+        }else{
+          profileImage.removeAttribute("src");
+          profileImage.classList.add("hidden");
+          if(profileFallback){
+            profileFallback.textContent=Array.from(profile.storeName)[0] || "B";
+            profileFallback.classList.remove("hidden");
+          }
+        }
+      }
+      image.src=String(campaign.image_url);
+      image.alt=campaign.advertiser_name ? `${campaign.advertiser_name} 광고` : "Sponsored";
+      if(advertiser) advertiser.textContent=String(campaign.advertiser_name || "광고");
+      const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
+      if(clickUrl) link.href=clickUrl; else link.removeAttribute("href");
+      link.onclick=event=>{
+        if(!clickUrl){ event.preventDefault(); return; }
+        trackAdEvent(campaign.id,"click",`${bridge.adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
+      };
+      image.onerror=hideTakeoverAd;
+      slot.classList.remove("hidden");
+      trackAdEvent(campaign.id,"impression",`${bridge.adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
+    }
+
+    function rememberAdAttribution(campaign, eventType, storeId=""){
+      if(!campaign?.id) return;
+      const targetStoreId=String(campaign.target_store_id || storeId || "").trim();
+      if(!targetStoreId) return;
+      try{
+        sessionStorage.setItem("biteboss-ad-attribution",JSON.stringify({
+          campaign_id:String(campaign.campaign_id || campaign.id),
+          creative_id:String(campaign.creative_id || `primary:${campaign.campaign_id || campaign.id}`),
+          target_store_id:targetStoreId,
+          event_type:String(eventType||"impression"),
+          at:Date.now()
+        }));
+      }catch{}
+    }
+
+    async function trackAdEvent(campaignId, eventType, sessionKey=bridge.adSessionKey, context={}){
+      if(!campaignId || !window.sb) return;
+      const rows=Array.isArray(bridge.config.ad_public_campaigns)?bridge.config.ad_public_campaigns:[];
+      const creativeId=String(context.creative_id || "").trim();
+      const campaign=rows.find(row=>String(row.campaign_id || row.id)===String(campaignId) && (!creativeId || String(row.creative_id || `primary:${row.id}`)===creativeId))
+        || rows.find(row=>String(row.campaign_id || row.id)===String(campaignId))
+        || {id:campaignId,campaign_id:campaignId,creative_id:creativeId || `primary:${campaignId}`};
+      const resolvedCreativeId=creativeId || String(campaign.creative_id || `primary:${campaignId}`);
+      const storeId=String(context.store_id || campaign.target_store_id || "").trim();
+      rememberAdAttribution(campaign,eventType,storeId);
+      try{
+        const legacy = await sb.rpc("biteboss_track_ad_event_v8179", {
+          p_campaign_id:campaignId,
+          p_event_type:eventType,
+          p_session_key:sessionKey,
+          p_store_id:storeId || null,
+          p_placement:String(context.placement || "")
+        });
+        if(legacy.error) console.warn("BiteBoss ad tracking:", legacy.error);
+        const creative = await sb.rpc("biteboss_track_ad_creative_event_v8211", {
+          p_campaign_id:campaignId,
+          p_creative_id:resolvedCreativeId,
+          p_event_type:eventType,
+          p_session_key:sessionKey,
+          p_store_id:storeId || null,
+          p_placement:String(context.placement || "")
+        });
+        if(creative.error && !String(creative.error.message||"").includes("Could not find the function")) console.warn("BiteBoss creative tracking:",creative.error);
+      }catch(error){
+        console.warn("BiteBoss ad tracking:", error);
+      }
+    }
+
+    async function trackAdConversion(storeId, eventType){
+      const id=String(storeId||""); if(!id || !window.sb) return;
+      try{
+        const raw=sessionStorage.getItem("biteboss-ad-attribution");
+        const attribution=raw?JSON.parse(raw):null;
+        if(!attribution?.campaign_id || String(attribution.target_store_id)!==id) return;
+        if(Date.now()-Number(attribution.at||0)>7*86400000) return;
+        await trackAdEvent(attribution.campaign_id,eventType,`${bridge.adSessionKey}:conversion:${id}`,{store_id:id,placement:"conversion",creative_id:attribution.creative_id || `primary:${attribution.campaign_id}`});
+      }catch{}
+    }
+
+    return Object.freeze({ adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion });
+  }
+
+  window.BiteBossAds = Object.freeze({ createAds });
+})();

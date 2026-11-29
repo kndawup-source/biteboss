@@ -10,6 +10,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const app = read('app.js');
+const runtime = read('runtime-api.js');
+const game = read('game-capture.js');
 const admin = read('admin.js');
 const storeAdmin = read('store-admin.js');
 const BUILD = read('index.html').match(/<meta name="biteboss-build" content="([^"]+)"/)?.[1] || '';
@@ -98,8 +100,9 @@ test('radius is normalized to fixed buckets (no cache bypass by radius 999/1001)
 });
 
 test('client radius buckets match the server buckets', () => {
-  const block = blockBetween(app, '  const AUTO_IMPORT_RADIUS_BUCKETS_M', '  function autoImportAttemptKey');
-  const { normalizeAutoImportRadius } = new Function(`${block}\nreturn { normalizeAutoImportRadius };`)();
+  const window = {};
+  new Function('window', read('store-discovery.js'))(window);
+  const { normalizeAutoImportRadius } = window.BiteBossStoreDiscovery.createStoreDiscovery({});
   const { __test:h } = loadNearby();
   for(const value of [300, 301, 499, 500, 750, 999, 1000, 1500, 2000]){
     assert.equal(normalizeAutoImportRadius(value), h.normalizeRadius(String(value)), `radius ${value}`);
@@ -440,9 +443,9 @@ test('signature menu change is transactional (RPC) with a compensating legacy pa
 // 3. Game: QR duplicate callbacks, cooldown UI
 // ---------------------------------------------------------------------------
 test('QR success callback is handled once per scanner session and claims are serialized', () => {
-  const scanner = blockBetween(app, '  async function startScanner(){', '  async function stopScanner(){');
+  const scanner = blockBetween(game, '    async function startScanner(){', '    async function stopScanner(){');
   assert.match(scanner, /let scanHandled = false;[\s\S]*?if\(scanHandled\) return;\s*scanHandled = true;\s*await stopScanner\(\);/);
-  const claim = blockBetween(app, '  async function claimByQrToken(token){', '  async function claimByQrTokenOnce(');
+  const claim = blockBetween(game, '    async function claimByQrToken(token){', '    async function claimByQrTokenOnce(');
   assert.match(claim, /if\(claimInFlight\) return;\s*claimInFlight = true;/);
   assert.match(claim, /finally\{\s*claimInFlight = false;/);
 });
@@ -633,7 +636,7 @@ test('admin store photo upload no longer references undefined variables', () => 
 });
 
 test('relative page links resolve from the site root on nested web routes', () => {
-  const block = blockBetween(app, '  function appPageHref(path){', '  async function ensureRuntimeDependency');
+  const block = blockBetween(runtime, '    function appPageHref(path){', '    async function ensureRuntimeDependency');
   const make = native => new Function('window', `${block}\nreturn appPageHref;`)({ Capacitor:native ? { isNativePlatform:() => true } : undefined });
   assert.equal(make(false)('./privacy-policy.html?return=profile'), '/privacy-policy.html?return=profile');
   assert.equal(make(false)('./store-admin.html'), '/store-admin.html');

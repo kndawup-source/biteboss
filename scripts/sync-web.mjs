@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const canonical = [
-  "index.html", "core-utils.js", "app.js", "styles.css", "bootstrap.js", "app-config.js",
+  "index.html", "core-utils.js", "runtime-api.js", "auth-session.js", "store-discovery.js", "store-maps.js", "game-capture.js", "ranking.js", "ads.js", "app.js", "styles.css", "bootstrap.js", "app-config.js",
   "supabase.js", "service-worker.js", "manifest.webmanifest",
   "privacy-policy.html", "support.html", "legal-page.js"
 ];

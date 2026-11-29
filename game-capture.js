@@ -1,0 +1,1127 @@
+(() => {
+  "use strict";
+
+  // Domain module. Shared dependencies are injected by app.js through
+  // live accessors; private state belongs to this module.
+  function createGameCapture(bridge){
+    let claimInFlight = false;
+
+    let scanner = null;
+
+    function captureCooldownActive(){
+      const until = bridge.captureCooldown?.cooldown_until || null;
+      return Boolean(bridge.captureCooldown?.active && until && new Date(until).getTime() > Date.now());
+    }
+
+    async function loadCaptureCooldownStatus(force=false){
+      if(!bridge.playerSession?.authenticated){
+        bridge.captureCooldown = null;
+        return null;
+      }
+      if(!force && bridge.captureCooldown?.loaded_at && Date.now()-bridge.captureCooldown.loaded_at < 15000){
+        return bridge.captureCooldown;
+      }
+      try{
+        const {data,error}=await sb.rpc("biteboss_capture_cooldown_status_v7514");
+        if(error){
+          if(!String(error.message||"").includes("biteboss_capture_cooldown_status_v7514")) console.warn("BiteBoss capture cooldown:",error);
+          return bridge.captureCooldown;
+        }
+        bridge.captureCooldown={...(data||{}),loaded_at:Date.now()};
+        return bridge.captureCooldown;
+      }catch(error){
+        console.warn("BiteBoss capture cooldown:",error);
+        return bridge.captureCooldown;
+      }
+    }
+
+    function captureCooldownMessage(){
+      if(!captureCooldownActive()) return "";
+      return `다음 매장 점령까지 ${(0, bridge.formatRemaining)(bridge.captureCooldown.cooldown_until)} 남음`;
+    }
+
+    function hasRecentLocalOwnership(storeId){
+      const key=String(storeId||"").trim();
+      if(!key) return false;
+      const ownedAt=Number(bridge.locallyOwnedStoreIds.get(key) || 0);
+      if(!ownedAt) return false;
+      if(Date.now()-ownedAt <= bridge.RUNTIME.localOwnershipGraceMs) return true;
+      bridge.locallyOwnedStoreIds.delete(key);
+      return false;
+    }
+
+    function currentUserIdSet(){
+      return new Set([
+        bridge.playerSession?.player_user_id,
+        bridge.profile?.user_id,
+        bridge.authUser?.id
+      ].filter(Boolean).map(String));
+    }
+
+    function isMyBossStore(store){
+      const storeId=String(store?.id || "").trim();
+      if(!storeId) return false;
+      if(hasRecentLocalOwnership(storeId)) return true;
+
+      const role=bridge.storeRoleMap.get(storeId)||{};
+      if(role.is_my_boss_store || role.my_role === "boss") return true;
+
+      const bossUserId=String(store.current_boss_user_id || store.boss_user_id || "");
+      if(bossUserId && currentUserIdSet().has(bossUserId)) return true;
+
+      const myNickname=String(bridge.profile?.nickname || bridge.playerSession?.nickname || "").trim();
+      const bossNickname=String(store.current_boss_nickname || "").trim();
+      return Boolean(myNickname && bossNickname && myNickname === bossNickname);
+    }
+
+    function markStoreOwnedLocally(store){
+      const storeId=String(store?.id || "").trim();
+      if(!storeId) return;
+      bridge.locallyOwnedStoreIds.set(storeId,Date.now());
+      const previous=bridge.storeRoleMap.get(storeId)||{};
+      bridge.storeRoleMap.set(storeId,{...previous,store_id:storeId,is_my_boss_store:true,my_role:"boss"});
+    }
+
+    function reconcileTakeoverOwnership(){
+      if(!bridge.takeoverUi?.storeId) return;
+      const activeStore=bridge.stores.find(item=>String(item.id)===String(bridge.takeoverUi.storeId));
+      if(!activeStore || isMyBossStore(activeStore) || (0, bridge.isMyManagedStore)(activeStore)) closeTakeoverUi();
+    }
+
+    function currentTakeoverVisualRemaining(){
+      if(!bridge.takeoverUi) return 0;
+      if(bridge.TAKEOVER_IDLE_STATES.has(String(bridge.takeoverUi.status||""))){
+        return Math.max(0,Number(bridge.takeoverRemaining||0));
+      }
+      const elapsed=Math.max(0,(Date.now()-bridge.takeoverLastServerAt)/1000);
+      return Math.max(0,Number(bridge.takeoverRemaining||0)-elapsed);
+    }
+
+    function takeoverModeLabel(mode){
+      return ({takeover:"TAKING OVER",challenge:"CHALLENGING",retake:"RETAKING",hot:"HOT TAKEOVER",reclaim:"RECLAIMING"})[String(mode||"")] || "TAKING OVER";
+    }
+
+    function takeoverModeFromStore(store){
+      const role=bridge.storeRoleMap.get(String(store?.id||""))||{};
+      if((0, bridge.isManagedStoreRole)(role)) return "takeover";
+      if(role.was_previous_boss || role.can_retake) return "retake";
+      if(Number(store?.challenges_24h||0)>=Number(bridge.config.hot_store_challenges_24h||5) || store?.is_hot) return "hot";
+      const boss=String(store?.current_boss_nickname||"").trim();
+      return boss && boss!=="No Boss" && boss!=="미점령" ? "challenge" : "takeover";
+    }
+
+    function takeoverFallbackSeconds(){
+      // One authoritative capture clock: presence/dwell time.
+      // takeover-session RPC is used for eligibility/cooldown/mode only.
+      return Math.max(30,Number(bridge.config.gps_dwell_seconds||120));
+    }
+
+    function showTakeoverUi(store,state={}){
+      if(!store?.id || bridge.takeoverCancelledLocally || (0, bridge.isMyManagedStore)(store)) return;
+      const requestedMode=String(state.mode||"");
+      if(isMyBossStore(store) && requestedMode!=="reclaim"){
+        if(bridge.takeoverUi?.storeId===String(store.id)) closeTakeoverUi();
+        return;
+      }
+      const screen=(0, bridge.$)("#takeoverScreen");
+      if(!screen) return;
+      const mode=String(state.mode||takeoverModeFromStore(store));
+      const required=Math.max(5,Number(state.required_seconds||takeoverFallbackSeconds(mode)));
+      const remaining=Math.max(0,Number(state.remaining_seconds ?? required));
+      bridge.takeoverUi={storeId:String(store.id),storeName:String(store.name||"매장"),mode,status:String(state.status||"tracking")};
+      screen.dataset.mode=mode;
+      screen.dataset.status=String(state.status||"tracking");
+      bridge.takeoverRequired=required;
+      bridge.takeoverRemaining=remaining;
+      bridge.takeoverLastServerAt=Date.now();
+      (0, bridge.$)("#takeoverEyebrow").textContent=takeoverModeLabel(mode);
+      (0, bridge.$)("#takeoverStoreName").textContent=bridge.takeoverUi.storeName;
+      const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
+      if(cancelButton) cancelButton.textContent=mode==="reclaim" ? "재점령 취소" : "점령 취소";
+      updateTakeoverUi(state.status||"tracking",state.reason||"");
+      screen.classList.remove("hidden");
+      document.body.classList.add("takeover-active");
+      (0, bridge.renderTakeoverAd)((0, bridge.activeCampaignFor)("takeover"));
+      startTakeoverUiTicker();
+    }
+
+    function startTakeoverUiTicker(){
+      if(bridge.takeoverUiTimer) return;
+      bridge.takeoverUiTimer=window.setInterval(()=>{
+        if(!bridge.takeoverUi || bridge.TAKEOVER_IDLE_STATES.has(String(bridge.takeoverUi.status||""))) return;
+        const elapsed=Math.max(0,(Date.now()-bridge.takeoverLastServerAt)/1000);
+        const visual=Math.max(0,bridge.takeoverRemaining-elapsed);
+        renderTakeoverCount(visual);
+      },bridge.RUNTIME.takeoverUiTickMs);
+    }
+
+    function setTakeoverCountDisplay(value){
+      const count=(0, bridge.$)("#takeoverCount");
+      if(!count) return;
+      if(typeof value === "string"){
+        count.classList.add("is-word");
+        count.innerHTML=`<span class="takeover-word">${(0, bridge.escapeHtml)(value)}</span>`;
+        count.setAttribute("aria-label",value);
+        return;
+      }
+      const whole=Math.max(0,Math.ceil(Number(value||0)));
+      count.classList.remove("is-word");
+      if(!count.querySelector(".takeover-minutes")){
+        count.innerHTML='<span class="takeover-minutes">00</span><span class="takeover-colon" aria-hidden="true">:</span><span class="takeover-seconds">00</span>';
+      }
+      const minutes=count.querySelector(".takeover-minutes");
+      const seconds=count.querySelector(".takeover-seconds");
+      if(minutes) minutes.textContent=String(Math.floor(whole/60)).padStart(2,"0");
+      if(seconds) seconds.textContent=String(whole%60).padStart(2,"0");
+      count.setAttribute("aria-label",`${String(Math.floor(whole/60)).padStart(2,"0")}:${String(whole%60).padStart(2,"0")}`);
+      count.classList.toggle("is-final",whole>0&&whole<=5);
+    }
+
+    function renderTakeoverCount(seconds){
+      const bar=(0, bridge.$)("#takeoverProgressBar");
+      setTakeoverCountDisplay(seconds);
+      if(bar){
+        const done=bridge.takeoverRequired>0 ? Math.max(0,Math.min(100,(1-Number(seconds||0)/bridge.takeoverRequired)*100)) : 0;
+        bar.style.width=`${done}%`;
+      }
+    }
+
+    function updateTakeoverUi(status,reason=""){
+      if(!bridge.takeoverUi) return;
+      bridge.takeoverUi.status=String(status||"tracking");
+      const screen=(0, bridge.$)("#takeoverScreen");
+      if(screen){ screen.dataset.status=bridge.takeoverUi.status; screen.dataset.mode=bridge.takeoverUi.mode||"takeover"; }
+      const label=(0, bridge.$)("#takeoverStatus");
+      const count=(0, bridge.$)("#takeoverCount");
+      if(status==="hold" || status==="outside"){
+        if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "비정상 이동이 감지되어 점령을 확인 중입니다." : "HOLD · 매장 가까이 돌아오면 계속됩니다.";
+        count?.classList.add("is-hold");
+      }else if(status==="low_accuracy"){
+        if(label) label.textContent="HOLD · GPS 정확도를 확인하고 있습니다.";
+        count?.classList.add("is-hold");
+      }else if(status==="cancelled"){
+        if(label) label.textContent="점령이 취소되었습니다. 매장 가까이에서 다시 시작하세요.";
+        count?.classList.add("is-hold");
+      }else if(status==="ready"){
+        if(label) label.textContent="점령 판정 중…";
+        count?.classList.remove("is-hold");
+        renderTakeoverCount(0);
+      }else{
+        if(label) label.textContent="매장 안에서 위치를 유지하세요.";
+        count?.classList.remove("is-hold");
+      }
+      renderTakeoverCount(bridge.takeoverRemaining);
+    }
+
+    function syncTakeoverUi(store,state={}){
+      if(!store?.id) return;
+      const requestedMode=String(state.mode||"");
+      if(isMyBossStore(store) && requestedMode!=="reclaim"){
+        if(bridge.takeoverUi?.storeId===String(store.id)) closeTakeoverUi();
+        return;
+      }
+
+      const status=String(state.status||"tracking");
+      const storeId=String(store.id);
+      const freshSession=!bridge.takeoverUi || bridge.takeoverUi.storeId!==storeId ||
+        (["cancelled","ready"].includes(String(bridge.takeoverUi.status||"")) && status==="tracking");
+
+      if(freshSession){
+        showTakeoverUi(store,state);
+        return;
+      }
+
+      const visualNow=currentTakeoverVisualRemaining();
+      const incomingRaw=Number(state.remaining_seconds);
+      const incomingRemaining=Number.isFinite(incomingRaw) ? Math.max(0,incomingRaw) : visualNow;
+
+      // The server is authoritative, but a delayed GPS/RPC response must never make
+      // an active countdown move backwards. A genuinely new session is handled above.
+      bridge.takeoverRemaining=Math.min(visualNow,incomingRemaining);
+      bridge.takeoverLastServerAt=Date.now();
+
+      const incomingRequired=Number(state.required_seconds);
+      if(Number.isFinite(incomingRequired) && incomingRequired>0){
+        bridge.takeoverRequired=Math.max(30,incomingRequired);
+      }else if(!bridge.takeoverRequired){
+        bridge.takeoverRequired=takeoverFallbackSeconds();
+      }
+      if(state.mode) bridge.takeoverUi.mode=String(state.mode);
+      (0, bridge.$)("#takeoverEyebrow").textContent=takeoverModeLabel(bridge.takeoverUi.mode);
+      const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
+      if(cancelButton) cancelButton.textContent=bridge.takeoverUi.mode==="reclaim" ? "재점령 취소" : "점령 취소";
+      updateTakeoverUi(status,state.reason||"");
+    }
+
+    function closeTakeoverUi(delay=0){
+      bridge.delayedTakeoverCloseTimer = (0, bridge.clearTimeoutRef)(bridge.delayedTakeoverCloseTimer);
+
+      const run=()=>{
+        (0, bridge.$)("#takeoverScreen")?.classList.add("hidden");
+        (0, bridge.hideTakeoverAd)();
+        document.body.classList.remove("takeover-active");
+        bridge.takeoverUiTimer = (0, bridge.clearIntervalRef)(bridge.takeoverUiTimer);
+        bridge.takeoverUi=null; bridge.takeoverRemaining=0; bridge.takeoverRequired=0; bridge.takeoverLastServerAt=0;
+        bridge.delayedTakeoverCloseTimer = null;
+      };
+
+      if(delay>0){
+        bridge.delayedTakeoverCloseTimer = window.setTimeout(run, delay);
+      }else{
+        run();
+      }
+    }
+
+    function isTakeoverStoreDismissed(storeId){
+      const id=String(storeId||"").trim();
+      return Boolean(id && bridge.dismissedTakeoverStores.has(id));
+    }
+
+    function dismissTakeoverStore(storeId){
+      const id=String(storeId||"").trim();
+      if(!id) return;
+      bridge.dismissedTakeoverStores.set(id,Date.now());
+      if(bridge.preferredTakeoverStoreId===id) bridge.preferredTakeoverStoreId="";
+    }
+
+    function pruneDismissedTakeoverStores(pos){
+      if(!pos?.coords) return;
+      for(const storeId of [...bridge.dismissedTakeoverStores.keys()]){
+        const store=bridge.stores.find(item=>String(item?.id||"")===storeId);
+        if(!store || !Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))){
+          bridge.dismissedTakeoverStores.delete(storeId);
+          continue;
+        }
+        const distance=(0, bridge.haversineMeters)(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          Number(store.latitude),
+          Number(store.longitude)
+        );
+        if(distance>=bridge.TAKEOVER_DISMISS_RESET_DISTANCE_M) bridge.dismissedTakeoverStores.delete(storeId);
+      }
+      if(bridge.preferredTakeoverStoreId){
+        const preferred=bridge.stores.find(item=>String(item?.id||"")===bridge.preferredTakeoverStoreId);
+        if(!preferred || !Number.isFinite(Number(preferred.latitude)) || !Number.isFinite(Number(preferred.longitude))){
+          bridge.preferredTakeoverStoreId="";
+        }else{
+          const distance=(0, bridge.haversineMeters)(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            Number(preferred.latitude),
+            Number(preferred.longitude)
+          );
+          if(distance>=bridge.TAKEOVER_DISMISS_RESET_DISTANCE_M) bridge.preferredTakeoverStoreId="";
+        }
+      }
+    }
+
+    function dismissVisibleTakeoverChoices(){
+      const body=(0, bridge.$)("#modalBody");
+      if(!body) return;
+      body.querySelectorAll("[data-takeover-choice]").forEach(button=>{
+        dismissTakeoverStore(String(button.dataset.takeoverChoice||"").trim());
+      });
+    }
+
+    function dismissNearbyTakeoverCandidates(pos, exceptStoreId=""){
+      if(!pos?.coords) return;
+      const excluded=String(exceptStoreId||"").trim();
+      const radius=Math.max(20,Number(bridge.config.gps_capture_radius_m||bridge.config.gps_radius_m||80));
+      bridge.stores.forEach(store=>{
+        const id=String(store?.id||"").trim();
+        if(!id || id===excluded || isMyBossStore(store)) return;
+        if(!Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))) return;
+        const distance=(0, bridge.haversineMeters)(
+          pos.coords.latitude,
+          pos.coords.longitude,
+          Number(store.latitude),
+          Number(store.longitude)
+        );
+        if(distance<=radius) dismissTakeoverStore(id);
+      });
+    }
+
+    function closeTakeoverChoice(){
+      bridge.takeoverChoiceOpen=false;
+      (0, bridge.closeModal)();
+    }
+
+    function takeoverChoiceCard(row){
+      const store=row?.store||{};
+      const roleState=bridge.storeRoleMap.get(String(store.id))||{};
+      const protectionUntil=roleState.protected_until||store.protected_until||null;
+      const protectedNow=Boolean(protectionUntil&&new Date(protectionUntil).getTime()>Date.now());
+      const isPartner=String(store.partnership_status||"unclaimed")==="partnered";
+      const hasBenefit=Boolean(store.has_benefit||Number(store.active_offer_count||0)>0);
+      const boss=String(store.current_boss_nickname||"").trim();
+      const bossExists=Boolean(boss&&boss!=="No Boss"&&boss!=="미점령");
+      const place=[store.city,store.district].filter(Boolean).join(" ");
+      const distance=Number.isFinite(Number(row?.distance))?(0, bridge.formatDistance)(row.distance):(Number.isFinite(Number(store.distance_m))?(0, bridge.formatDistance)(store.distance_m):"");
+      const protectionSummary=protectedNow?`보호 ${(0, bridge.formatRemaining)(protectionUntil)} 남음`:"";
+      const details=[(0, bridge.categoryLabel)(store.category),place,distance,protectionSummary].filter(Boolean).join(" · ");
+      const status=bossExists?`현재 BOSS · ${boss}`:"미점령";
+      const badges=[isPartner?{label:"제휴",cls:"partner"}:null,hasBenefit?{label:"혜택",cls:"benefit"}:null].filter(Boolean);
+      const cardMode=takeoverModeFromStore(store);
+      return `<div class="takeover-choice-row" data-choice-row="${(0, bridge.escapeAttr)(store.id)}">
+        <button class="takeover-choice-store" type="button" data-takeover-choice="${(0, bridge.escapeAttr)(store.id)}" aria-label="${(0, bridge.escapeAttr)(store.name||"매장")} 점령 선택">
+          <article class="store-card challenge-card mode-${(0, bridge.escapeAttr)(cardMode)} ${isPartner?"is-partner-store":""}">
+            <div class="store-card-main">
+              ${(0, bridge.occupiedStoreAvatarMarkup)(store,"store-card-photo")}
+              <div class="store-card-copy">
+                <div class="store-card-title-row">
+                  <strong class="store-card-name">${(0, bridge.escapeHtml)(store.name||"매장")}</strong>
+                  ${badges.length?`<div class="store-status-tags">${badges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>`:""}
+                </div>
+                ${details?`<div class="store-card-meta">${(0, bridge.escapeHtml)(details)}</div>`:""}
+                <div class="store-card-status ${protectedNow?"is-protected":""}">${(0, bridge.escapeHtml)(status)}</div>
+              </div>
+            </div>
+          </article>
+        </button>
+        <button class="takeover-choice-dismiss" type="button" data-takeover-dismiss="${(0, bridge.escapeAttr)(store.id)}">제외</button>
+      </div>`;
+    }
+
+    function openTakeoverChoice(rows){
+      if(Array.isArray(rows)) rows=rows.filter(row=>!(0, bridge.isMyManagedStore)(row?.store));
+      if(bridge.takeoverChoiceOpen||!Array.isArray(rows)||rows.length<2) return false;
+      const modal=(0, bridge.$)("#modal");
+      if(modal&&!modal.classList.contains("hidden")) return false;
+      bridge.takeoverChoiceOpen=true;
+      const visibleRows=rows.slice(0,8);
+      (0, bridge.openModal)("점령할 매장 선택",`
+        <div class="takeover-choice-copy">현재 위치에서 매장을 선택하세요.</div>
+        <div class="takeover-choice-list">${visibleRows.map(takeoverChoiceCard).join("")}</div>
+        ${rows.length>visibleRows.length?`<div class="takeover-choice-more">가까운 매장 ${visibleRows.length}곳을 먼저 표시합니다.</div>`:""}
+      `,{type:"notice"});
+      const body=(0, bridge.$)("#modalBody");
+      body?.querySelectorAll("[data-takeover-choice]").forEach(button=>{
+        button.addEventListener("click",()=>{
+          bridge.preferredTakeoverStoreId=String(button.dataset.takeoverChoice||"").trim();
+          bridge.takeoverCancelledLocally=false;
+          bridge.takeoverCancelResetTimer=(0, bridge.clearTimeoutRef)(bridge.takeoverCancelResetTimer);
+          closeTakeoverChoice();
+          void tickPresenceTracking();
+        });
+      });
+      body?.querySelectorAll("[data-takeover-dismiss]").forEach(button=>{
+        button.addEventListener("click",()=>{
+          const storeId=String(button.dataset.takeoverDismiss||"").trim();
+          dismissTakeoverStore(storeId);
+          button.closest("[data-choice-row]")?.remove();
+          const remaining=[...body.querySelectorAll("[data-takeover-choice]")].filter(item=>!bridge.dismissedTakeoverStores.has(String(item.dataset.takeoverChoice||"")));
+          if(remaining.length===1){bridge.preferredTakeoverStoreId=String(remaining[0].dataset.takeoverChoice||"").trim();closeTakeoverChoice();void tickPresenceTracking();}
+          else if(remaining.length===0) closeTakeoverChoice();
+        });
+      });
+      return true;
+    }
+
+    function cancelTakeoverUi(){
+      const cancelledStoreId=String(bridge.takeoverUi?.storeId||"").trim();
+      if(cancelledStoreId) dismissTakeoverStore(cancelledStoreId);
+      bridge.takeoverCancelledLocally=true;
+      closeTakeoverUi();
+      bridge.takeoverCancelResetTimer = (0, bridge.clearTimeoutRef)(bridge.takeoverCancelResetTimer);
+      bridge.takeoverCancelResetTimer = window.setTimeout(()=>{
+        bridge.takeoverCancelledLocally=false;
+        bridge.takeoverCancelResetTimer=null;
+      },Math.max(1200,Number(bridge.config.gps_presence_ping_seconds||10)*250));
+      (0, bridge.showTakeoverCancelledNotice)();
+    }
+
+    async function pingTakeoverSession(store,pos){
+      if(!store?.id || !pos?.coords || !window.sb || (0, bridge.isMyManagedStore)(store)) return null;
+      try{
+        const {data,error}=await sb.rpc("biteboss_takeover_session_ping_v8280",{
+          p_store_id:String(store.id),
+          p_lat:Number(pos.coords.latitude),
+          p_lng:Number(pos.coords.longitude),
+          p_accuracy_m:Number.isFinite(pos.coords.accuracy)?Number(pos.coords.accuracy):null
+        });
+        if(error){
+          if(!String(error.message||"").includes("biteboss_takeover_session_ping_v8280")) console.warn("BiteBoss takeover session:",error);
+          return null;
+        }
+        return data||null;
+      }catch{return null;}
+    }
+
+    function startPresenceTracking(){
+      stopPresenceTracking();
+      if(document.hidden || !window.sb) return;
+      if(!bridge.playerSession?.authenticated){
+        bridge.presenceBlockedReason = "MEMBER_LOGIN_REQUIRED";
+        (0, bridge.renderStores)();
+        return;
+      }
+
+      const intervalSeconds = Math.max(5, Number(bridge.config.gps_presence_ping_seconds || 10));
+      tickPresenceTracking();
+      bridge.presenceTimer = window.setInterval(tickPresenceTracking, intervalSeconds * 1000);
+    }
+
+    function stopPresenceTracking(){
+      bridge.presenceTimer = (0, bridge.clearIntervalRef)(bridge.presenceTimer);
+    }
+
+    async function tickPresenceTracking(){
+      if(bridge.presenceBusy || document.hidden || !window.sb) return;
+      bridge.presenceBusy = true;
+
+      // Global capture cooldown is authoritative for every automatic nearby-capture flow.
+      // Refresh it before choosing a target so app startup / resume cannot race ahead of
+      // the cooldown RPC and reopen either an owned-store reclaim or a new-store chooser.
+      await loadCaptureCooldownStatus();
+      if(captureCooldownActive()){
+        bridge.preferredTakeoverStoreId = "";
+        if(bridge.takeoverChoiceOpen){
+          bridge.takeoverChoiceOpen = false;
+          (0, bridge.closeModal)();
+        }
+        if(bridge.takeoverUi) closeTakeoverUi();
+        (0, bridge.updateChallengeCommand)(bridge.stores);
+        bridge.presenceBusy = false;
+        return;
+      }
+
+      const candidates = bridge.stores.filter(store => {
+        if(!store?.id) return false;
+        // Partnership controls store-management/benefit features only.
+        // GPS capture eligibility is identical for partnered and ordinary stores.
+        if(!Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))) return false;
+
+        const roleState = bridge.storeRoleMap.get(String(store.id)) || {};
+        if((0, bridge.isMyManagedStore)(store)) return false;
+        const ownedByMe = isMyBossStore(store);
+        const protectionUntil = (0, bridge.latestProtectionUntil)(roleState.protected_until, store.protected_until);
+        const protectedNow = Boolean(
+          protectionUntil &&
+          new Date(protectionUntil).getTime() > Date.now()
+        );
+
+        return ownedByMe || !protectedNow;
+      });
+
+      if(!candidates.length){
+        bridge.presenceBusy = false;
+        return;
+      }
+
+      try{
+        const pos = await (0, bridge.getPositionSafe)(false);
+        if(!pos) return;
+        bridge.lastPosition = pos;
+        pruneDismissedTakeoverStores(pos);
+        (0, bridge.updateStoreDetailUserLocation)(pos);
+        void (0, bridge.refreshStoresForPosition)(pos);
+
+        const accuracy = Number(pos.coords.accuracy || 0);
+        const maxAccuracy = Math.max(1, Number(bridge.config.max_location_accuracy_m || 100));
+        if(accuracy && accuracy > maxAccuracy){
+          candidates.forEach(store => bridge.presenceState.set(String(store.id), {
+            status:"low_accuracy",
+            accuracy_m:accuracy,
+            required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
+            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+          }));
+          if(bridge.takeoverUi){
+            const activeStore=bridge.stores.find(item=>String(item.id)===bridge.takeoverUi.storeId)||null;
+            if(!activeStore || isMyBossStore(activeStore) || (0, bridge.isMyManagedStore)(activeStore)) closeTakeoverUi();
+            else syncTakeoverUi(activeStore,{status:"low_accuracy",remaining_seconds:currentTakeoverVisualRemaining(),required_seconds:bridge.takeoverRequired});
+          }
+          const activeOwned = candidates.find(store => isMyBossStore(store) && String(store.id) === String(bridge.activeStoreDetailId || ""));
+          if(activeOwned){
+            (0, bridge.syncOwnerReclaimPresence)(activeOwned.id, {
+              status:"low_accuracy",
+              required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
+              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+            });
+          }
+          (0, bridge.renderBaseStoreList)({ patch:true });
+          return;
+        }
+
+        const radius = Math.max(1, Number(bridge.config.gps_radius_m || 50));
+        const distanceRows = candidates
+          .map(store => ({
+            store,
+            ownedByMe:isMyBossStore(store),
+            distance:(0, bridge.haversineMeters)(
+              pos.coords.latitude,
+              pos.coords.longitude,
+              Number(store.latitude),
+              Number(store.longitude)
+            )
+          }))
+          .sort((a,b) => a.distance - b.distance);
+
+        // Only an actually due reclaim should outrank a normal nearby challenge.
+        // Resolve current-Boss reclaim state from the authoritative server (cached for 60s)
+        // so an owned store still in its 24h cooldown cannot block another valid target.
+        const ownedInRadius = distanceRows
+          .filter(row => row.ownedByMe && row.distance <= radius)
+          .slice(0,5);
+
+        if(ownedInRadius.length){
+          await Promise.all(ownedInRadius.map(async row => {
+            const cached = (0, bridge.getCachedStoreReclaimState)(row.store.id);
+            let reclaim = cached?.data || null;
+            if(!cached?.fresh){
+              reclaim = await (0, bridge.refreshOwnStoreReclaimState)(row.store.id) || reclaim;
+            }
+            row.reclaim = reclaim;
+          }));
+        }
+
+        const reclaimTarget = ownedInRadius
+          .filter(row => !isTakeoverStoreDismissed(row.store.id) && row.reclaim?.is_boss !== false && (row.reclaim?.eligible === true || Number(row.reclaim?.remaining_seconds || 0) <= 0))
+          .sort((a,b) => a.distance - b.distance)[0];
+
+        const challengeRowsInRadius = distanceRows.filter(row =>
+          !row.ownedByMe &&
+          row.distance <= radius &&
+          !isTakeoverStoreDismissed(row.store.id)
+        );
+
+        let normalTarget = null;
+        if(bridge.preferredTakeoverStoreId){
+          normalTarget = distanceRows.find(row =>
+            !row.ownedByMe &&
+            String(row.store.id)===bridge.preferredTakeoverStoreId &&
+            !isTakeoverStoreDismissed(row.store.id)
+          ) || null;
+        }
+
+        if(!normalTarget && challengeRowsInRadius.length===1){
+          normalTarget=challengeRowsInRadius[0];
+          bridge.preferredTakeoverStoreId=String(normalTarget.store.id);
+        }else if(!normalTarget && challengeRowsInRadius.length>1 && !reclaimTarget){
+          if(openTakeoverChoice(challengeRowsInRadius)) return;
+          // Do not silently choose the nearest store while another modal is open.
+          return;
+        }
+
+        const nearest = reclaimTarget || normalTarget || distanceRows.find(row =>
+          !isTakeoverStoreDismissed(row.store.id)
+        );
+
+        if(!nearest) return;
+
+        const ownedByMe=nearest.ownedByMe;
+        if(ownedByMe && bridge.takeoverUi?.storeId===String(nearest.store.id) && bridge.takeoverUi?.mode!=="reclaim") closeTakeoverUi();
+
+        const nearestId = String(nearest.store.id);
+        const withinRadius = nearest.distance <= radius;
+        if(withinRadius){
+          bridge.presenceBoundaryTargetId = nearestId;
+          bridge.presenceLastInRadiusAt = Date.now();
+        }
+        const boundaryGraceActive = ownedByMe &&
+          !withinRadius &&
+          bridge.presenceBoundaryTargetId === nearestId &&
+          (Date.now() - bridge.presenceLastInRadiusAt) <= bridge.PRESENCE_BOUNDARY_GRACE_MS;
+
+        if(!withinRadius && !boundaryGraceActive){
+          bridge.presenceState.set(nearestId, {
+            status:"outside",
+            distance_m:nearest.distance,
+            required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
+            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+          });
+          if(ownedByMe){
+            const outsideState={
+              status:"outside",
+              mode:"reclaim",
+              distance_m:nearest.distance,
+              required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
+              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+            };
+            (0, bridge.syncOwnerReclaimPresence)(nearest.store.id, outsideState);
+            if(nearest.reclaim?.eligible === true || Number(nearest.reclaim?.remaining_seconds || 0) <= 0){
+              syncTakeoverUi(nearest.store,outsideState);
+            }
+          }else if(bridge.takeoverUi?.storeId===nearestId){
+            syncTakeoverUi(nearest.store,{status:"hold",reason:"OUTSIDE",remaining_seconds:currentTakeoverVisualRemaining(),required_seconds:bridge.takeoverRequired});
+          }
+          (0, bridge.renderBaseStoreList)({ patch:true });
+          return;
+        }
+
+        // Already-owned stores still send the presence ping so defense/visit records
+        // remain intact, but they never create a takeover session or takeover UI.
+        const takeoverSession = ownedByMe ? null : await pingTakeoverSession(nearest.store, pos);
+        if(takeoverSession?.reason === "CAPTURE_COOLDOWN"){
+          bridge.captureCooldown={active:true,cooldown_until:takeoverSession.cooldown_until,loaded_at:Date.now()};
+          if(bridge.takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
+          (0, bridge.updateChallengeCommand)(bridge.stores);
+          return;
+        }
+        if(takeoverSession?.reason === "STORE_PROTECTED"){
+          nearest.store.protected_until = (0, bridge.latestProtectionUntil)(nearest.store.protected_until, takeoverSession.protected_until);
+          bridge.preferredTakeoverStoreId = "";
+          if(bridge.takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
+          (0, bridge.renderBaseStoreList)({ patch:true });
+          (0, bridge.updateChallengeCommand)(bridge.stores);
+          return;
+        }
+        if(takeoverSession?.ok && takeoverSession.status === "cancelled"){
+          bridge.presenceState.set(String(nearest.store.id), takeoverSession);
+          if(bridge.takeoverUi?.storeId===String(nearest.store.id)){
+            syncTakeoverUi(nearest.store,{
+              ...takeoverSession,
+              required_seconds:bridge.takeoverRequired || takeoverFallbackSeconds(),
+              remaining_seconds:currentTakeoverVisualRemaining()
+            });
+          }
+          (0, bridge.renderBaseStoreList)({ patch:true });
+          return;
+        }
+
+        const hadOrganizationBeforeChallenge = Boolean(String(bridge.organization?.id || "").trim());
+
+        const { data, error } = await sb.rpc("biteboss_presence_ping_v8280", {
+          p_store_id:String(nearest.store.id),
+          p_lat:pos.coords.latitude,
+          p_lng:pos.coords.longitude,
+          p_accuracy_m:Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
+        });
+
+        if(error){
+          console.warn("BiteBoss presence:", error);
+          // Keep the last authoritative dwell clock on transient network failures.
+          // The server session grace window handles the missed ping when connectivity returns.
+          return;
+        }
+
+        if(!data?.eligible){
+          bridge.presenceBlockedReason = String(data?.reason || "");
+          if(bridge.presenceBlockedReason === "MEMBER_LOGIN_REQUIRED") stopPresenceTracking();
+          if(bridge.presenceBlockedReason === "STORE_PROTECTED" && data?.protected_until){
+            nearest.store.protected_until = (0, bridge.latestProtectionUntil)(nearest.store.protected_until, data.protected_until);
+            bridge.preferredTakeoverStoreId = "";
+            if(bridge.takeoverUi?.storeId===String(nearest.store.id)) closeTakeoverUi();
+          }
+          const blockedPresence = {
+            status:data?.status || "blocked",
+            mode:ownedByMe ? "reclaim" : String(takeoverSession?.mode || takeoverModeFromStore(nearest.store)),
+            required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 120),
+            remaining_seconds:Number(data?.remaining_seconds || bridge.config.gps_dwell_seconds || 120),
+            distance_m:Number(data?.distance_m || nearest.distance)
+          };
+          bridge.presenceState.set(String(nearest.store.id), blockedPresence);
+          if(ownedByMe && String(data?.reason || "") === "OWN_STORE_RECLAIM_COOLDOWN"){
+            const reclaimData = {
+              is_boss:true,
+              eligible:false,
+              available_at:data?.reclaim_available_at || null,
+              remaining_seconds:Number(data?.reclaim_remaining_seconds || 0)
+            };
+            bridge.storeReclaimCache.set(String(nearest.store.id), { data:reclaimData, fetchedAt:Date.now() });
+            if(String(bridge.activeStoreDetailId || "") === String(nearest.store.id)) (0, bridge.applyOwnerReclaimState)(reclaimData);
+            if(bridge.takeoverUi?.storeId===String(nearest.store.id) && bridge.takeoverUi?.mode==="reclaim") closeTakeoverUi();
+          }else if(ownedByMe){
+            (0, bridge.syncOwnerReclaimPresence)(nearest.store.id, blockedPresence);
+          }
+          (0, bridge.renderBaseStoreList)({ patch:true });
+          return;
+        }
+
+        bridge.presenceBlockedReason = "";
+        const presenceClock = {
+          status:String(data?.status || "tracking"),
+          mode:String(data?.mode || takeoverSession?.mode || (ownedByMe ? "reclaim" : takeoverModeFromStore(nearest.store))),
+          required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 120),
+          remaining_seconds:Number(data?.remaining_seconds ?? data?.required_seconds ?? bridge.config.gps_dwell_seconds ?? 120),
+          elapsed_seconds:Number(data?.elapsed_seconds || 0),
+          distance_m:Number(data?.distance_m || nearest.distance)
+        };
+
+        // Single authoritative clock: the countdown the user sees is the same
+        // server presence/dwell clock that can actually complete the capture.
+        if(ownedByMe){
+          (0, bridge.syncOwnerReclaimPresence)(nearest.store.id, presenceClock);
+          if(!bridge.takeoverCancelledLocally && !isTakeoverStoreDismissed(nearest.store.id) && !["boss_visit","boss_reclaim"].includes(presenceClock.status)){
+            syncTakeoverUi(nearest.store,{...presenceClock,mode:"reclaim"});
+          }
+        }else if(!bridge.takeoverCancelledLocally && !["claimed","crew","boss_visit","boss_reclaim"].includes(presenceClock.status)){
+          syncTakeoverUi(nearest.store,presenceClock);
+        }
+        bridge.presenceState.set(String(nearest.store.id), presenceClock);
+
+        if(["claimed","crew","boss_visit","boss_reclaim"].includes(String(data?.status || ""))){
+          const outcomeStatus=String(data?.status || "");
+          const outcome=String(data?.outcome || "");
+          if(outcomeStatus === "claimed" || outcomeStatus === "boss_visit" || outcomeStatus === "boss_reclaim") markStoreOwnedLocally(nearest.store);
+          if(outcomeStatus === "claimed" || outcomeStatus === "boss_reclaim"){
+            // A completed capture must not immediately trigger another nearby-store
+            // chooser while the player is standing in the same place. Nearby
+            // candidates become available again after leaving their reset radius.
+            dismissNearbyTakeoverCandidates(pos, nearest.store.id);
+          }
+          if(outcome === "boss_reclaim" || outcomeStatus === "boss_reclaim"){
+            (0, bridge.applyOptimisticReclaimCompletion)(nearest.store.id, data?.reclaimed_at);
+          }
+          bridge.presenceState.delete(String(nearest.store.id));
+          bridge.dismissedTakeoverStores.delete(String(nearest.store.id));
+          if(bridge.preferredTakeoverStoreId===String(nearest.store.id)) bridge.preferredTakeoverStoreId="";
+          if(bridge.presenceBoundaryTargetId === String(nearest.store.id)){
+            bridge.presenceBoundaryTargetId = "";
+            bridge.presenceLastInRadiusAt = 0;
+          }
+          if(bridge.takeoverUi?.storeId===String(nearest.store.id)){
+            setTakeoverCountDisplay(String(data?.status||"")==="crew" ? "HOLD" : "BOSS");
+            const status=(0, bridge.$)("#takeoverStatus");
+            if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 재점령 완료` : `${nearest.store.name||"매장"} 점령 완료`);
+            closeTakeoverUi(900);
+          }
+          showChallengeOutcome({
+            ...data,
+            store_name:data?.store_name || nearest.store.name || "매장",
+            had_organization_before:hadOrganizationBeforeChallenge
+          });
+          void (0, bridge.trackAdConversion)(nearest.store.id, "visit");
+          if(["claimed","boss_reclaim"].includes(outcomeStatus)) void (0, bridge.trackAdConversion)(nearest.store.id, "capture");
+          await Promise.all([
+            loadCaptureCooldownStatus(true),
+            (0, bridge.loadStores)(),
+            (0, bridge.loadHome)(),
+            (0, bridge.loadGameActivity)(),
+            (0, bridge.loadMyOrganization)()
+          ]);
+          // Keep the capture result modal authoritative. Refreshing the store detail
+          // while the victory modal is visible would reuse #modalBody and erase the
+          // existing 확인 / 공유하기 / 매장 보기 actions before the user can act.
+          const victoryModalVisible = !(0, bridge.$)("#modal")?.classList.contains("hidden")
+            && (0, bridge.$)("#modal")?.classList.contains("victory-modal");
+          if(String(bridge.activeStoreDetailId || "") === String(nearest.store.id) && !victoryModalVisible)
+            await (0, bridge.openStoreDetail)(nearest.store.id, { preserveModal:true, showStoreManagerCard:false });
+          return;
+        }
+
+        (0, bridge.renderBaseStoreList)({ patch:true });
+      }finally{
+        bridge.presenceBusy = false;
+      }
+    }
+
+    function formatPresenceSeconds(value){
+      const seconds = Math.max(0, Math.ceil(Number(value || 0)));
+      const minutes = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      if(minutes <= 0) return `${rest}초`;
+      return `${minutes}:${String(rest).padStart(2, "0")}`;
+    }
+
+    async function scanPrompt(){
+      if(!bridge.playerSession?.authenticated) return (0, bridge.openMemberLogin)();
+      if(!window.Html5Qrcode && !await (0, bridge.ensureRuntimeDependency)("scanner")){
+        (0, bridge.toast)("QR 스캐너를 불러오지 못했습니다.");
+        return;
+      }
+      (0, bridge.openModal)("QR 스캔", `
+        <div class="scan-direct" data-scanner-state="opening">
+          <div class="scanner-viewport">
+            <div id="qrReader" class="scanner-box" aria-label="QR 카메라"></div>
+            <div class="scanner-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div id="scannerError" class="scanner-error hidden" role="status" aria-live="polite">
+              <span class="scanner-error-icon" aria-hidden="true">!</span>
+              <strong>QR을 인식할 수 없습니다.</strong>
+              <p>매장 또는 크루 QR이 화면 안에 잘 보이도록 맞춰주세요.</p>
+              <button id="scannerRetry" class="scanner-retry" type="button">다시 시도</button>
+            </div>
+          </div>
+          <p id="scannerHint" class="scanner-hint">매장 또는 크루 QR을 스캔하세요.</p>
+        </div>
+      `, {type:"scanner"});
+
+      requestAnimationFrame(() => startScanner());
+    }
+
+    async function startScanner(){
+      if(!window.Html5Qrcode){
+        return (0, bridge.toast)("QR 스캐너를 불러오지 못했습니다.");
+      }
+
+      try{
+        scanner = new Html5Qrcode("qrReader");
+        // html5-qrcode keeps decoding (fps:10) until stop() resolves, so the
+        // success callback can fire several times for one QR. Only the first
+        // decode of this scanner session is handled.
+        let scanHandled = false;
+        await scanner.start(
+          { facingMode:"environment" },
+          { fps:10, qrbox:{ width:240, height:240 } },
+          async decodedText => {
+            if(scanHandled) return;
+            scanHandled = true;
+            await stopScanner();
+            (0, bridge.closeModal)();
+            await handleScannedQr(decodedText);
+          }
+        );
+
+        const scanDirect = (0, bridge.$)(".scan-direct");
+        if(scanDirect) scanDirect.dataset.scannerState = "scanning";
+        const hint = (0, bridge.$)("#scannerHint");
+        if(hint) hint.textContent = "매장 또는 크루 QR을 스캔하세요.";
+      }catch(error){
+        console.warn(error);
+        const scanDirect = (0, bridge.$)(".scan-direct");
+        if(scanDirect) scanDirect.dataset.scannerState = "error";
+        const hint = (0, bridge.$)("#scannerHint");
+        if(hint) hint.textContent = "카메라 권한을 확인한 뒤 다시 시도하세요.";
+        const errorPanel = (0, bridge.$)("#scannerError");
+        errorPanel?.classList.remove("hidden");
+        const retry = (0, bridge.$)("#scannerRetry");
+        if(retry){
+          retry.onclick = async () => {
+            await stopScanner();
+            errorPanel?.classList.add("hidden");
+            if(scanDirect) scanDirect.dataset.scannerState = "opening";
+            if(hint) hint.textContent = "카메라를 여는 중입니다…";
+            await startScanner();
+          };
+        }
+      }
+    }
+
+    async function stopScanner(){
+      if(!scanner) return;
+      try{ await scanner.stop(); }catch{}
+      try{ await scanner.clear(); }catch{}
+      scanner = null;
+    }
+
+    function extractCrewInviteToken(raw){
+      const value = String(raw || "").trim();
+      if(!value) return "";
+
+      if(value.startsWith("BITEBOSS:CREW:")){
+        return value.slice("BITEBOSS:CREW:".length).trim();
+      }
+
+      try{
+        const parsed = new URL(value, location.origin);
+        return String(parsed.searchParams.get("crew_invite") || "").trim();
+      }catch{
+        return "";
+      }
+    }
+
+    async function handleScannedQr(decodedText){
+      const crewToken = extractCrewInviteToken(decodedText);
+      if(crewToken){
+        await (0, bridge.previewCrewInvite)(crewToken);
+        return;
+      }
+
+      await claimByQrToken(extractToken(decodedText));
+    }
+
+    async function handleCrewInviteParam(){
+      const url = new URL(location.href);
+      const token = String(url.searchParams.get("crew_invite") || "").trim();
+      if(!token) return;
+
+      url.searchParams.delete("crew_invite");
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      history.replaceState({}, "", next || location.pathname);
+
+      await (0, bridge.previewCrewInvite)(token);
+    }
+
+    async function claimByQrToken(token){
+      const cleanToken = String(token || "").trim();
+      if(!cleanToken) return (0, bridge.toast)("유효한 QR이 아닙니다.");
+
+      // One claim request at a time (QR callback, ?claim= deep link, app URL
+      // listener). The server-side single-winner guarantee still applies.
+      if(claimInFlight) return;
+      claimInFlight = true;
+      try{
+        await claimByQrTokenOnce(cleanToken);
+      }finally{
+        claimInFlight = false;
+      }
+    }
+
+    async function claimByQrTokenOnce(cleanToken){
+      await loadCaptureCooldownStatus(true);
+      if(captureCooldownActive()) return (0, bridge.toast)(captureCooldownMessage());
+
+      const pos = await (0, bridge.getPositionSafe)(true);
+      if(!pos) return (0, bridge.toast)("보스 점령에는 위치 권한이 필요합니다.");
+
+      const hadOrganizationBeforeChallenge = Boolean(String(bridge.organization?.id || "").trim());
+
+      const { data, error } = await sb.rpc("biteboss_claim_store", {
+        p_qr_token:cleanToken,
+        p_lat:pos.coords.latitude,
+        p_lng:pos.coords.longitude,
+        p_accuracy_m:Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
+      });
+
+      if(error){
+        console.warn(error);
+        return (0, bridge.toast)(claimErrorMessage(error.message));
+      }
+
+      showChallengeOutcome({
+        ...data,
+        had_organization_before:hadOrganizationBeforeChallenge
+      });
+      if(data?.store_id){
+        void (0, bridge.trackAdConversion)(data.store_id, "visit");
+        if(String(data?.outcome || "") === "boss") void (0, bridge.trackAdConversion)(data.store_id, "capture");
+      }
+      bridge.lastPosition = pos;
+      await Promise.all([
+        loadCaptureCooldownStatus(true),
+        (0, bridge.loadStores)(),
+        (0, bridge.loadHome)(),
+        (0, bridge.loadRank)(),
+        (0, bridge.loadGameActivity)(),
+        (0, bridge.loadAlerts)(),
+        (0, bridge.loadMyOrganization)()
+      ]);
+    }
+
+    function showChallengeOutcome(data){
+      const storeName = data?.store_name || "매장";
+      const outcome = String(data?.outcome || "boss");
+
+      if(outcome === "crew"){
+        const myPower = Number(data?.challenger_power || 0);
+        const bossPower = Number(data?.defender_power || 0);
+        const needed = myPower && bossPower && myPower <= bossPower ? bossPower - myPower + 1 : 0;
+        const hadOrganizationBefore = Boolean(data?.had_organization_before);
+        const resultCopy = hadOrganizationBefore
+          ? "도전 실패 · 기존 크루 유지 + 상대 정보 공개."
+          : "도전 실패 · 크루 합류 + 상대 정보 공개.";
+        return (0, bridge.toast)(`${storeName} ${resultCopy}${myPower && bossPower ? ` 내 파워 ${myPower} / 보스 방어력 ${bossPower}.` : ""}${needed ? ` 파워 +${needed}이면 다시 도전할 수 있습니다.` : ""}`);
+      }
+
+      if(outcome === "boss_visit"){
+        return (0, bridge.toast)(`${storeName} 보스 활동이 갱신되었습니다. 이 매장의 방어력 감소가 초기화됩니다.`);
+      }
+
+      if(outcome === "boss_reclaim"){
+        (0, bridge.openModal)("재점령 완료", `
+          <div class="boss-victory">
+            <div class="boss-victory-copy">
+              <span>BOSS 유지</span>
+              <strong>${(0, bridge.escapeHtml)(storeName)}</strong>
+              <p>재방문이 확인되어 점령 기록과 보호시간이 갱신되었습니다.</p>
+            </div>
+            <div class="boss-victory-actions">
+              <button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>
+            </div>
+          </div>
+        `, { type:"victory" });
+        (0, bridge.$)("#reclaimOkBtn")?.addEventListener("click", bridge.closeModal);
+        return;
+      }
+
+      const myPower = Number(data?.challenger_power || 0);
+      const bossPower = Number(data?.defender_power || 0);
+      const storeId = String(data?.store_id || "");
+      const store = bridge.stores.find(item => String(item.id) === storeId) || {
+        id:storeId,
+        name:storeName
+      };
+
+      (0, bridge.openModal)("점령 완료", `
+        <div class="boss-victory">
+          <div class="boss-victory-copy">
+            <span>새로운 BOSS</span>
+            <strong>${(0, bridge.escapeHtml)(storeName)}</strong>
+            <p>이 매장의 새로운 BOSS가 되었습니다.${myPower ? ` 파워 ${myPower}${bossPower ? ` · 이전 방어력 ${bossPower}` : ""}` : ""}</p>
+          </div>
+          <div class="boss-victory-actions">
+            <button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
+            <div class="boss-victory-secondary-actions">
+              <button id="shareVictoryBtn" class="secondary-btn" type="button">공유하기</button>
+              <button id="openVictoryStoreBtn" class="secondary-btn" type="button">매장 보기</button>
+            </div>
+          </div>
+        </div>
+      `, { type:"victory" });
+
+      (0, bridge.$)("#victoryOkBtn")?.addEventListener("click", bridge.closeModal);
+
+      (0, bridge.$)("#shareVictoryBtn")?.addEventListener("click", () => (0, bridge.shareBossCard)({
+        store,
+        bossName:String(data?.boss_nickname || bridge.profile?.nickname || "보스"),
+        bossDefense:Math.max(0, Number(data?.challenger_power || 0)),
+        protectedNow:Boolean(data?.protected_until),
+        protectionUntil:data?.protected_until || null,
+        myPower,
+        isBoss:true,
+        context:"boss_win"
+      }));
+
+      (0, bridge.$)("#openVictoryStoreBtn")?.addEventListener("click", async () => {
+        (0, bridge.closeModal)();
+        if(storeId) await (0, bridge.openStoreDetail)(storeId);
+      });
+    }
+
+    function claimErrorMessage(rawMessage){
+      const message = String(rawMessage || "");
+      if(message.includes("MEMBER_LOGIN_REQUIRED")) return "회원 로그인이 필요합니다.";
+      if(message.includes("PARTNER_ONLY_QR")) return "QR 점령은 제휴 매장에서만 사용할 수 있습니다.";
+      if(message.includes("INVALID_QR")) return "유효하지 않거나 만료된 QR입니다.";
+      if(message.includes("STORE_NOT_AVAILABLE")) return "현재 점령할 수 없는 매장입니다.";
+      if(message.includes("STORE_OWNER_CANNOT_CLAIM") || message.includes("STORE_MANAGER_CANNOT_CLAIM")) return "내가 관리하는 매장에서는 보스에 도전할 수 없습니다.";
+      if(message.includes("STORE_STAFF_CANNOT_CLAIM")) return "이 매장의 직원 계정은 보스에 도전할 수 없습니다.";
+      if(message.includes("ADMIN_CANNOT_CLAIM")) return "운영자 계정은 보스 경쟁에서 제외됩니다.";
+      if(message.includes("LOCATION_REQUIRED")) return "현재 위치를 확인할 수 없습니다.";
+      if(message.includes("STORE_LOCATION_MISSING")) return "매장 위치가 아직 등록되지 않았습니다.";
+      if(message.includes("LOCATION_ACCURACY_LOW")) return "GPS 정확도가 낮습니다. 매장 가까이에서 다시 시도하세요.";
+      if(message.includes("TOO_FAR:")){
+        const meters = Number(message.split("TOO_FAR:")[1]?.match(/\d+/)?.[0]);
+        return Number.isFinite(meters) ? `매장과 약 ${meters}m 떨어져 있습니다.` : "매장 가까이에서만 점령할 수 있습니다.";
+      }
+      if(message.includes("STORE_PROTECTED:")) return `현재 보스 보호시간이 남아 있습니다. ${secondsFromError(message, "STORE_PROTECTED:")}`;
+      if(message.includes("ALREADY_BOSS:")) return `이미 이 매장의 보스입니다. ${secondsFromError(message, "ALREADY_BOSS:")}`;
+      if(message.includes("CAPTURE_COOLDOWN:")) return `다음 매장 점령 대기 중입니다. ${secondsFromError(message, "CAPTURE_COOLDOWN:")}`;
+      if(message.includes("RECLAIM_COOLDOWN:")) return `이 매장은 재점령 쿨다운 중입니다. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
+      if(message.includes("DAILY_LIMIT_REACHED")) return "오늘 이 매장에서 가능한 점령 횟수를 모두 사용했습니다.";
+      if(message.includes("ACCOUNT_BLOCKED")) return "현재 이 계정에서는 보스 기능을 사용할 수 없습니다.";
+      return "점령에 실패했습니다. 잠시 후 다시 시도하세요.";
+    }
+
+    function secondsFromError(message, prefix){
+      const value = Number(message.split(prefix)[1]?.match(/\d+/)?.[0] || 0);
+      if(!value) return "";
+      const minutes = Math.ceil(value / 60);
+      if(minutes < 60) return `약 ${minutes}분 후 다시 시도하세요.`;
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return `약 ${hours}시간${rest ? ` ${rest}분` : ""} 후 다시 시도하세요.`;
+    }
+
+    async function handleClaimParam(){
+      const url = new URL(location.href);
+      const token = url.searchParams.get("claim");
+      if(!token) return;
+      history.replaceState({}, "", location.pathname);
+      await claimByQrToken(token);
+    }
+
+    function extractToken(raw){
+      try{
+        const parsed = new URL(raw);
+        return parsed.searchParams.get("claim") || raw;
+      }catch{
+        return raw;
+      }
+    }
+
+    return Object.freeze({ captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken });
+  }
+
+  window.BiteBossGameCapture = Object.freeze({ createGameCapture });
+})();

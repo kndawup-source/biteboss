@@ -32,12 +32,10 @@ test('Kakao normalization drops invalid rows and maps cafe category',()=>{
 // reconciliation helpers (isBattleChallenger / battleRecordFromActivity) no
 // longer exist, so these tests cover the client normalizer that remains.
 function loadBattleHelpers(){
-  const source=require('node:fs').readFileSync(new URL('../app.js',import.meta.url),'utf8');
-  const start=source.indexOf('  function battleCount');
-  const end=source.indexOf('\n  function renderPlayerProfile',start);
-  assert.ok(start>=0 && end>start,'battle helper block should exist');
-  const block=source.slice(start,end);
-  return new Function(`${block}\nreturn {normalizeBattleRecord,getPlayerBattleRecord};`)();
+  const source=require('node:fs').readFileSync(new URL('../ranking.js',import.meta.url),'utf8');
+  const window = {};
+  new Function('window', source)(window);
+  return window.BiteBossRanking.createRanking({});
 }
 
 test('canonical battle record is preferred over legacy aggregates',()=>{

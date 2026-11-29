@@ -15,6 +15,13 @@ const missingSql = (...files) => {
 
 const html = read('index.html');
 const app = read('app.js');
+const runtime = read('runtime-api.js');
+const discovery = read('store-discovery.js');
+const maps = read('store-maps.js');
+const game = read('game-capture.js');
+const ranking = read('ranking.js');
+const ads = read('ads.js');
+const applicationSources = [app, runtime, discovery, maps, game, ranking, ads, read('auth-session.js'), read('core-utils.js')].join('\n');
 const css = read('styles.css');
 const admin = read('admin.js');
 const adminHtmlGlobal = read('admin.html');
@@ -72,10 +79,10 @@ test('release build version is synchronized across public assets', () => {
 });
 
 test('store detail coordinates resolve from detail data, memory, then canonical store row', () => {
-  assert.match(app, /function normalizeStoreCoordinates\(/);
+  assert.match(discovery, /function normalizeStoreCoordinates\(/);
   assert.match(app, /const storeDetailCoordinateCache = new Map\(\)/);
-  assert.match(app, /async function resolveStoreDetailCoordinates\(/);
-  const resolver = blockBetween(app, 'async function resolveStoreDetailCoordinates', 'async function openStoreDetail');
+  assert.match(maps, /async function resolveStoreDetailCoordinates\(/);
+  const resolver = blockBetween(maps, 'async function resolveStoreDetailCoordinates', 'function destroyStoreDetailMap');
   assert.match(resolver, /cacheStoreCoordinates\(id, store\)/);
   assert.match(resolver, /storeDetailCoordinateCache\.get\(id\)/);
   assert.match(resolver, /\.from\("biteboss_stores"\)[\s\S]*?\.select\("id,latitude,longitude"\)/);
@@ -91,10 +98,10 @@ test('store detail map is always placed directly under store identity', () => {
 });
 
 test('store detail map has explicit missing-library, missing-coordinate and retry states', () => {
-  assert.match(app, /function renderStoreDetailMapState\(/);
-  assert.match(app, /매장 위치 정보가 없습니다\./);
-  assert.match(app, /지도를 불러오지 못했습니다\./);
-  assert.match(app, /store-detail-map-retry/);
+  assert.match(maps, /function renderStoreDetailMapState\(/);
+  assert.match(maps, /매장 위치 정보가 없습니다\./);
+  assert.match(maps, /지도를 불러오지 못했습니다\./);
+  assert.match(maps, /store-detail-map-retry/);
   assert.match(css, /\.store-detail-map-state\{/);
   assert.match(css, /\.store-detail-map-retry\{/);
 });
@@ -114,16 +121,16 @@ test('owner store layout keeps defense status without self-vs-self battle UI', (
 });
 
 test('takeover uses the server presence clock and suppresses takeover session for owned stores', () => {
-  assert.match(app, /const takeoverSession = ownedByMe \? null : await pingTakeoverSession/);
-  assert.match(app, /const presenceClock = \{/);
-  assert.match(app, /remaining_seconds:Number\(data\?\.remaining_seconds \?\? data\?\.required_seconds/);
-  assert.match(app, /if\(ownedByMe\)\{[\s\S]*?syncOwnerReclaimPresence/);
-  assert.match(app, /else if\(!takeoverCancelledLocally/);
+  assert.match(game, /const takeoverSession = ownedByMe \? null : await pingTakeoverSession/);
+  assert.match(game, /const presenceClock = \{/);
+  assert.match(game, /remaining_seconds:Number\(data\?\.remaining_seconds \?\? data\?\.required_seconds/);
+  assert.match(game, /if\(ownedByMe\)\{[\s\S]*?syncOwnerReclaimPresence/);
+  assert.match(game, /else if\(!bridge\.takeoverCancelledLocally/);
 });
 
 test('owned stores are sorted after challengeable stores', () => {
-  const compare = blockBetween(app, 'function compareNearbyStores', 'function storeAvatarMarkup');
-  assert.match(compare, /const aOwned=isMyBossStore\(a\), bOwned=isMyBossStore\(b\)/);
+  const compare = blockBetween(discovery, 'function compareNearbyStores', 'function normalizeStoreCoordinates');
+  assert.match(compare, /const aOwned=\(0, bridge\.isMyBossStore\)\(a\), bOwned=\(0, bridge\.isMyBossStore\)\(b\)/);
   assert.match(compare, /if\(aOwned!==bOwned\) return aOwned \? 1 : -1/);
 });
 
@@ -138,7 +145,7 @@ test('high-volume public lists and profile activity use real pagination controls
     assert.match(html, new RegExp(`id="${id}"`));
   }
   assert.match(app, /const STORE_PAGE_SIZE = 15/);
-  assert.match(app, /const RANK_PAGE_SIZE = 10/);
+  assert.match(ranking, /const RANK_PAGE_SIZE = 10/);
   assert.match(app, /const PROFILE_ACTIVITY_ALL_PAGE_SIZE = 10/);
   assert.match(app, /function renderPagination\(/);
   assert.match(app, /profile-activity-pagination/);
@@ -167,7 +174,7 @@ test('player battle record uses the canonical server record and keeps totals con
   // biteboss_player_battle_record_v8280 RPC. The client only normalizes it.
   assert.match(app, /biteboss_player_battle_record_v8280/);
   assert.match(app, /data\.canonical_battle_record = canonicalRecord/);
-  const record = blockBetween(app, 'function battleCount', 'function renderPlayerProfile');
+  const record = blockBetween(ranking, 'function battleCount', 'function xpRequiredForNextLevel');
   assert.match(record, /data\?\.canonical_battle_record,\s*data\?\.battle_record/);
   assert.match(record, /if\(hasTotal && total > wins \+ losses\) losses = Math\.max\(losses, total - wins\)/);
   assert.match(record, /total:Math\.max\(total,wins\+losses\)/);
@@ -215,13 +222,13 @@ test('ranking and profile avatars remain circular', () => {
 
 test('network-bound user views retain retry states', () => {
   assert.match(app, /function setRetryState\(/);
-  assert.match(app, /setRetryState\("#storeList", "매장 정보를 불러오지 못했습니다\.",/);
+  assert.match(discovery, /\(0, bridge\.setRetryState\)\("#storeList", "매장 정보를 불러오지 못했습니다\.",/);
   assert.match(app, /setRetryState\(\$\("#modalBody"\),"매장 정보를 불러오지 못했습니다\.",/);
   assert.match(css, /\.app-state-retry-btn\{/);
 });
 
 test('release source contains no temporary patch markers', () => {
-  assert.doesNotMatch(`${app}\n${css}\n${html}`, /\b(?:TODO|FIXME|HACK|HOTFIX)\b/i);
+  assert.doesNotMatch(`${applicationSources}\n${css}\n${html}`, /\b(?:TODO|FIXME|HACK|HOTFIX)\b/i);
 });
 
 test('deleted stores preserve battle history and do not expose dead store navigation', () => {
@@ -248,15 +255,15 @@ test('ads separate campaign management from creative management without breaking
   assert.match(admin, /function campaignCreatives\(/);
   assert.match(admin, /key:"ad_creatives"/);
   assert.match(admin, /creative_id:creative\.id/);
-  assert.match(app, /biteboss_track_ad_event_v8179/);
-  assert.match(app, /biteboss_track_ad_creative_event_v8211/);
-  assert.match(app, /creative_id:attribution\.creative_id/);
+  assert.match(ads, /biteboss_track_ad_event_v8179/);
+  assert.match(ads, /biteboss_track_ad_creative_event_v8211/);
+  assert.match(ads, /creative_id:attribution\.creative_id/);
 });
 
 test('capture victory modal keeps share actions visible while store detail refreshes', () => {
-  assert.match(app, /id="shareVictoryBtn"[^>]*>공유하기<\/button>/);
-  assert.match(app, /classList\.contains\("victory-modal"\)/);
-  assert.match(app, /activeStoreDetailId[\s\S]*?!victoryModalVisible[\s\S]*?openStoreDetail\(nearest\.store\.id, \{ preserveModal:true, showStoreManagerCard:false \}\)/);
+  assert.match(game, /id="shareVictoryBtn"[^>]*>공유하기<\/button>/);
+  assert.match(game, /classList\.contains\("victory-modal"\)/);
+  assert.match(game, /activeStoreDetailId[\s\S]*?!victoryModalVisible[\s\S]*?\(0, bridge\.openStoreDetail\)\(nearest\.store\.id, \{ preserveModal:true, showStoreManagerCard:false \}\)/);
 });
 
 test('owned stores never expose reclaim timers during the player-wide capture cooldown', () => {
@@ -343,7 +350,7 @@ test('82.24 tracks privacy-minimized total traffic and member access analytics (
   assert.match(app, /biteboss_access_ping_v8224/);
   assert.match(app, /function accessTelemetryVisitorKey\(\)/);
   assert.match(app, /function accessTelemetryDevice\(\)/);
-  assert.match(app, /function accessTelemetryGeo\(\)/);
+  assert.match(runtime, /function accessTelemetryGeo\(\)/);
   assert.match(app, /tier:"plus"/);
   assert.match(app, /tier:"pro"/);
   assert.match(geoApi, /x-vercel-ip-country/);
@@ -420,17 +427,17 @@ test('store info renders every supported social account as an information row wi
 });
 
 test('release source contains no stale historical version-tag comments', () => {
-  const releaseText = `${app}\n${css}\n${read('admin.css')}\n${read('store-admin.css')}\n${read('app-config.js')}`;
+  const releaseText = `${applicationSources}\n${css}\n${read('admin.css')}\n${read('store-admin.css')}\n${read('app-config.js')}`;
   assert.doesNotMatch(releaseText, /(?:release\s+66\.3|\/\*\s*81\.|\/\*\s*82\.18)/i);
 });
 
 
 test('82.26 current territory ranking opens the occupied store list and avoids duplicate map loads', () => {
-  assert.match(app, /data-territory-rank/);
-  assert.match(app, /function openTerritoryRankStores\(trigger\)/);
-  assert.match(app, /fetchTerritoryRows\(\)/);
-  assert.match(app, /data-territory-store=/);
-  assert.match(app, /await openStoreDetail\(storeId\)/);
+  assert.match(ranking, /data-territory-rank/);
+  assert.match(maps, /function openTerritoryRankStores\(trigger\)/);
+  assert.match(maps, /fetchTerritoryRows\(\)/);
+  assert.match(maps, /data-territory-store=/);
+  assert.match(maps, /await \(0, bridge\.openStoreDetail\)\(storeId\)/);
   assert.match(css, /\.territory-rank-card\[data-territory-rank\]\{[^}]*cursor:pointer/);
   const rankTabBlock = blockBetween(app, 'const openTerritoryStoresFromRank', '$$("[data-rank-period]")');
   assert.match(rankTabBlock, /openTerritoryRankStores\(trigger\)/);
@@ -511,12 +518,12 @@ test('82.35 store-list-only ads save without requiring a home banner image', () 
 });
 
 test('82.35 current territory store modal paginates 10 stores per page', () => {
-  assert.match(app, /const TERRITORY_STORE_PAGE_SIZE = 10/);
-  assert.match(app, /rank-territory-pagination hidden/);
-  assert.match(app, /pageSlice\(rows, territoryStorePage, TERRITORY_STORE_PAGE_SIZE\)/);
-  assert.match(app, /renderPagination\(nav, territoryStorePage, rows\.length, TERRITORY_STORE_PAGE_SIZE/);
-  assert.match(app, /territoryStorePage = nextPage/);
-  assert.match(app, /renderTerritoryStorePage\(\)/);
+  assert.match(maps, /const TERRITORY_STORE_PAGE_SIZE = 10/);
+  assert.match(maps, /rank-territory-pagination hidden/);
+  assert.match(maps, /\(0, bridge\.pageSlice\)\(rows, territoryStorePage, TERRITORY_STORE_PAGE_SIZE\)/);
+  assert.match(maps, /\(0, bridge\.renderPagination\)\(nav, territoryStorePage, rows\.length, TERRITORY_STORE_PAGE_SIZE/);
+  assert.match(maps, /territoryStorePage = nextPage/);
+  assert.match(maps, /renderTerritoryStorePage\(\)/);
 });
 
 test('82.41 ad campaign CRUD uses one canonical config contract', () => {
@@ -579,7 +586,7 @@ test('82.47 app notice supports an optional tappable external link', () => {
 });
 
 test('public app config schema includes app notice link so saved URL is hydrated', () => {
-  assert.match(app, /first_capture_guide_link_url:\s*""/);
+  assert.match(runtime, /first_capture_guide_link_url:\s*""/);
   assert.match(app, /Object\.keys\(config\)\.forEach\(key\s*=>\s*\{/);
   assert.match(app, /config\.first_capture_guide_link_url/);
 });
@@ -594,24 +601,24 @@ test('store detail photo gallery shows centered dots only for multiple photos', 
 });
 
 test('nearby takeover chooser respects explicit dismissal and post-capture suppression', () => {
-  assert.match(app, /function isTakeoverStoreDismissed\(storeId\)/);
-  assert.match(app, /function dismissVisibleTakeoverChoices\(\)/);
+  assert.match(game, /function isTakeoverStoreDismissed\(storeId\)/);
+  assert.match(game, /function dismissVisibleTakeoverChoices\(\)/);
   assert.match(app, /if\(takeoverChoiceOpen\) dismissVisibleTakeoverChoices\(\)/);
-  assert.match(app, /function dismissNearbyTakeoverCandidates\(pos, exceptStoreId=""\)/);
-  assert.match(app, /dismissNearbyTakeoverCandidates\(pos, nearest\.store\.id\)/);
-  assert.match(app, /const nearest = reclaimTarget \|\| normalTarget \|\| distanceRows\.find\(row =>\s*!isTakeoverStoreDismissed\(row\.store\.id\)\s*\)/);
-  assert.match(app, /!takeoverCancelledLocally && !isTakeoverStoreDismissed\(nearest\.store\.id\)/);
-  const closeChoice = blockBetween(app, 'function closeTakeoverChoice()', 'function takeoverChoiceCard');
-  assert.match(closeChoice, /takeoverChoiceOpen=false;[\s\S]*closeModal\(\)/);
+  assert.match(game, /function dismissNearbyTakeoverCandidates\(pos, exceptStoreId=""\)/);
+  assert.match(game, /dismissNearbyTakeoverCandidates\(pos, nearest\.store\.id\)/);
+  assert.match(game, /const nearest = reclaimTarget \|\| normalTarget \|\| distanceRows\.find\(row =>\s*!isTakeoverStoreDismissed\(row\.store\.id\)\s*\)/);
+  assert.match(game, /!bridge\.takeoverCancelledLocally && !isTakeoverStoreDismissed\(nearest\.store\.id\)/);
+  const closeChoice = blockBetween(game, 'function closeTakeoverChoice()', 'function takeoverChoiceCard');
+  assert.match(closeChoice, /bridge\.takeoverChoiceOpen=false;[\s\S]*\(0, bridge\.closeModal\)\(\)/);
 });
 
 
 test('82.50 preview builds preserve the existing store catalog and skip auto-import', () => {
-  const resolver = blockBetween(app, 'function resolveAutoImportApiBaseUrl()', 'function syncRuntimeShell');
+  const resolver = blockBetween(runtime, 'function resolveAutoImportApiBaseUrl()', 'function accessTelemetryGeo');
   assert.match(resolver, /location\.origin !== publicOrigin/);
   assert.match(resolver, /return null/);
-  const nearby = blockBetween(app, 'async function syncNearbyAutoStores', 'function clampPage');
-  assert.match(nearby, /const apiBase = resolveAutoImportApiBaseUrl\(\)/);
+  const nearby = blockBetween(discovery, 'async function syncNearbyAutoStores', 'async function searchStores');
+  assert.match(nearby, /const apiBase = \(0, bridge\.resolveAutoImportApiBaseUrl\)\(\)/);
   assert.match(nearby, /if\(!apiBase\) return null/);
   assert.match(nearby, /new URL\("\/api\/nearby-stores", apiBase\)/);
 });
