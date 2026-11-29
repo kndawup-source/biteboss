@@ -7,9 +7,9 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=85.0" rel="stylesheet"/>
-<link href="./admin.css?v=85.0" rel="stylesheet"/>
-<script src="./app-config.js?v=85.0"></script>
+<link href="./styles.css?v=86.0" rel="stylesheet"/>
+<link href="./admin.css?v=86.0" rel="stylesheet"/>
+<script src="./app-config.js?v=86.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body class="admin-app">
@@ -644,6 +644,18 @@
 <p aria-live="polite" class="asset-status wide" id="adminStorePlanStatus"></p>
 </form>
 </section>
+<section class="admin-edit-section hidden" id="adminContractSection">
+<div class="section-head"><div><h3>제휴 계약 관리</h3><p>계약 기록용 · 실제 플랜 및 결제 상태와 별개입니다.</p></div></div>
+<form class="form-grid admin-form compact-admin-form" id="adminContractForm">
+<label>계약 상품<select class="input" name="product"><option value="partner">PARTNER</option><option value="pro">PRO</option></select></label>
+<label>계약 상태<select class="input" name="state"><option value="draft">협의 중</option><option value="signed">계약 체결</option><option value="ended">종료</option></select></label>
+<label>시작일<input class="input" name="starts_on" type="date" required/></label>
+<label>종료일<input class="input" name="ends_on" type="date" required/></label>
+<label>월 계약금 (원, 선택)<input class="input" name="monthly_krw" type="number" min="0" max="1000000000" step="1"/></label>
+<p class="field-help wide" id="adminContractSummary">계약 기간은 서비스 권한을 자동 변경하지 않습니다.</p>
+<div class="admin-form-actions wide"><button class="secondary-btn" type="submit" disabled>계약 저장</button><button class="secondary-btn" id="adminContractRefresh" type="button">다시 불러오기</button></div>
+<p aria-live="polite" class="asset-status wide" id="adminContractStatus"></p>
+</form></section>
 <section class="admin-edit-section hidden" id="adminPartnerPromotionSection">
 <div class="section-head"><h3>매장 노출</h3><span>도전 페이지 배너</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminPartnerPromotionForm">
@@ -718,6 +730,6 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=85.0"></script>
+<script src="./admin.js?v=86.0"></script>
 </body>
 </html>

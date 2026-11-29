@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/85.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/86.0" } }
       })
     : null;
 
@@ -24,6 +24,8 @@
     "biteboss_admin_login",
     "biteboss_admin_logout",
     "biteboss_admin_session",
+    "biteboss_admin_contract_get_v860",
+    "biteboss_admin_contract_save_v860",
     "biteboss_admin_has_capability_v8217",
     "biteboss_admin_require_capability_v8217",
     "biteboss_admin_config_upsert_v8217",
@@ -60,6 +62,9 @@
   let newsAdminPosts = [];
   const activationCodes = new Map();
   let editingStoreId = null;
+  let contractRequest = 0;
+  let contractRevision = null;
+  let contractStoreId = null;
   let sharedStoreSettingsTimer = null;
   let sharedStoreSettingsBusy = false;
   let adminSeoSyncSignature = "";
@@ -346,6 +351,8 @@
     $("#adminMenuForm")?.addEventListener("submit", saveAdminMenu);
     $("#adminOfferForm")?.addEventListener("submit", saveAdminOffer);
     $("#adminStorePlanForm")?.addEventListener("submit", saveAdminStorePlan);
+    $("#adminContractForm")?.addEventListener("submit", saveAdminContract);
+    $("#adminContractRefresh")?.addEventListener("click", () => loadAdminContract(editingStoreBundle?.store));
     $("#adminPartnerPromotionForm")?.addEventListener("submit", saveAdminPartnerPromotion);
     $("#adminPartnerBannerEnabled")?.addEventListener("change", () => {
       if(!editingStoreBundle?.store) return;
@@ -2196,6 +2203,7 @@
   }
 
   function closeStoreEditor(){
+    ++contractRequest; contractRevision = null; contractStoreId = null;
     editingStoreId = null;
     editingStoreBundle = null;
     $("#adminStoreEditor")?.classList.add("hidden");
@@ -2287,6 +2295,7 @@
     renderAdminVideo(bundle.video || null);
     renderAdminStoreSeo(bundle.seo || null);
     renderAdminStorePlan(store,bundle.plan || null);
+    if(contractStoreId !== String(store.id || "")) void loadAdminContract(store);
     renderAdminMenu(bundle.menu || []);
     renderAdminOffers(bundle.offers || []);
     renderAdminPartnerPromotion(store);
@@ -2338,6 +2347,61 @@
     if(!data?.ok) throw new Error(data?.error || "STORE_LOAD_FAILED");
     editingStoreBundle = { ...data, store:{...(data.store || {}), ...(socialResult?.error ? {} : (socialResult?.data || {}))}, video:videoResult.error ? null : (videoResult.data || null), seo:seoResult?.error ? null : (seoResult?.data || null), plan:planResult?.error ? null : (planResult?.data || {plan:"partner"}) };
     renderAdminStoreEditor();
+  }
+
+  function renderContractRecord(form, record){
+    contractRevision = record ? Number(record.revision) : 0;
+    for(const key of ["product","state","starts_on","ends_on","monthly_krw"]){
+      form.elements[key].value = record?.[key] ?? ({product:"partner",state:"draft"}[key] || "");
+    }
+    const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
+    const label = !record ? "등록된 계약 없음" : record.state !== "signed" ? (record.state === "draft" ? "협의 중" : "종료") : record.ends_on < today ? "기간 만료" : record.starts_on > today ? "시작 예정" : "계약 기간 내";
+    setText("#adminContractSummary", `${label} · 실제 플랜 및 결제 상태와 별개`);
+  }
+
+  async function loadAdminContract(store){
+    const seq=++contractRequest;
+    const id=String(store?.id || "");
+    contractStoreId=id; contractRevision=null;
+    const section=$("#adminContractSection"), form=$("#adminContractForm");
+    if(!section || !form) return;
+    const allowed=Boolean(id && store.partnership_status === "partnered" && normalizedAdminRole() === "super_admin");
+    section.classList.toggle("hidden",!allowed);
+    const button=form.querySelector('[type="submit"]');
+    button.disabled=true;
+    form.reset();
+    setText("#adminContractSummary", "계약 정보 미확인");
+    if(!allowed) return;
+    setText("#adminContractStatus","불러오는 중…");
+    try {
+      const {data,error}=await adminRpc("biteboss_admin_contract_get_v860",{p_store_id:id});
+      if(seq!==contractRequest || String(editingStoreId)!==id) return;
+      if(error || !data?.ok) throw new Error("LOAD_FAILED");
+      renderContractRecord(form,data.contract);
+      setText("#adminContractStatus",""); button.disabled=false;
+    } catch { if(seq===contractRequest) setText("#adminContractStatus","계약 정보를 확인하지 못했습니다. 다시 불러오세요."); }
+  }
+
+  async function saveAdminContract(event){
+    event.preventDefault();
+    const form=event.currentTarget, button=form.querySelector('[type="submit"]');
+    const id=String(editingStoreId || ""), seq=contractRequest;
+    if(button.disabled || contractRevision===null || id!==contractStoreId) return;
+    const values=new FormData(form), fee=String(values.get("monthly_krw") || "");
+    if(String(values.get("ends_on"))<String(values.get("starts_on"))){setText("#adminContractStatus","종료일을 확인하세요.");return;}
+    button.disabled=true;
+    setText("#adminContractStatus","저장 중…");
+    try {
+      const {data,error}=await adminRpc("biteboss_admin_contract_save_v860",{p_store_id:id,p_product:values.get("product"),p_state:values.get("state"),p_starts_on:values.get("starts_on"),p_ends_on:values.get("ends_on"),p_monthly_krw:fee===""?null:Number(fee),p_revision:contractRevision});
+      if(seq!==contractRequest || String(editingStoreId)!==id) return;
+      if(error || !data?.ok){
+        contractRevision=null;
+        setText("#adminContractStatus",data?.error==="REVISION_CONFLICT"?"다른 변경이 있습니다. 다시 불러오세요.":"저장 결과 미확인. 다시 불러오세요.");return;
+      }
+      renderContractRecord(form,data.contract);
+      setText("#adminContractStatus","계약 기록 저장 완료");
+    } catch { if(seq===contractRequest){contractRevision=null;setText("#adminContractStatus","저장 결과 미확인. 다시 불러오세요.");} }
+    finally { if(seq===contractRequest && contractRevision!==null) button.disabled=false; }
   }
 
   function renderAdminStorePlan(store={},planData=null){
