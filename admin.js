@@ -878,7 +878,7 @@
             <time>${escapeHtml(formatDate(item.created_at))}</time>
           </div>
           <p class="admin-comment-body">${escapeHtml(item.body||"")}</p>
-          <div class="admin-comment-meta">
+          <div class="admin-comment-meta${!stateBits.length&&!reportCount?" hidden":""}">
             ${stateBits.length?`<span>${escapeHtml(stateBits.join(" · "))}</span>`:""}
             ${reportCount?`<button type="button" class="admin-report-count" data-report-detail-toggle>${reportCount}건 신고</button>`:""}
           </div>
@@ -1489,7 +1489,7 @@
     const box = $("#qrList");
     if(!box) return;
     const partnerStores = stores.filter(store => store.partnership_status === "partnered");
-    const nonPartnerStores = stores.filter(store => store.partnership_status !== "partnered");
+    const nonPartnerCount = stores.length - partnerStores.length;
     const ids = partnerStores.map(store => store.id);
 
     let map = new Map();
@@ -1501,27 +1501,38 @@
       map = new Map((data || []).map(row => [row.store_id, row]));
     }
 
-    box.innerHTML = [
-      ...partnerStores.map(store => {
+    const search = $("#qrSearch"), nav = $("#qrPagination");
+    let page = 1;
+    const draw = () => {
+      const query = String(search?.value || "").trim().toLowerCase();
+      const filtered = partnerStores.filter(store => [store.name,store.city,store.district].some(x=>String(x||"").toLowerCase().includes(query)));
+      page = Math.min(page,Math.max(1,Math.ceil(filtered.length/ADMIN_PAGE_SIZE)));
+      setText("#qrCount", `${filtered.length.toLocaleString("ko-KR")}곳`);
+      setText("#qrNote", `비제휴 매장 ${nonPartnerCount.toLocaleString("ko-KR")}곳은 GPS 점령 대상이며 QR 발급 대상이 아닙니다.`);
+      box.innerHTML = filtered.slice((page-1)*ADMIN_PAGE_SIZE,page*ADMIN_PAGE_SIZE).map(store => {
         const qr = map.get(store.id);
-        const link = qr ? `${location.origin}${location.pathname.replace(/admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(qr.token)}` : "";
+        const valid = qr && (!qr.expires_at || new Date(qr.expires_at).getTime()>Date.now());
+        const link = valid ? `${location.origin}${location.pathname.replace(/admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(qr.token)}` : "";
         return `<article class="admin-qr-row">
-          <div class="admin-qr-head"><div><strong>${escapeHtml(store.name)}</strong><p>정식 제휴 · QR 즉시 점령</p></div><span class="admin-qr-state ${qr ? "is-active" : ""}">${qr ? "활성" : "QR 없음"}</span></div>
-          ${qr ? `<div class="admin-qr-data"><div><span>Token</span><code>${escapeHtml(qr.token)}</code></div><div><span>Link</span><p>${escapeHtml(link)}</p></div></div>` : ""}
+          <div class="admin-qr-main"><div class="admin-qr-head"><div><strong>${escapeHtml(store.name)}</strong><p>${escapeHtml([store.city,store.district].filter(Boolean).join(" ")||"정식 제휴")}</p></div><span class="admin-qr-state ${qr ? "is-active" : ""}">${valid ? "사용 가능" : qr ? "만료" : "미발급"}</span></div>
+          ${link ? `<details class="admin-qr-data"><summary>QR 링크 상세</summary><div><span>토큰</span><code>${escapeHtml(qr.token)}</code></div><div><span>링크</span><p>${escapeHtml(link)}</p></div></details>` : ""}</div>
           <div class="admin-qr-actions">${link ? `<button class="secondary-btn" data-copy="${escapeAttr(link)}" type="button">링크 복사</button>` : ""}<button class="secondary-btn" data-rotate="${escapeAttr(store.id)}" type="button">${qr ? "재발급" : "QR 발급"}</button></div>
         </article>`;
-      }),
-      ...nonPartnerStores.map(store => `<article class="admin-qr-row"><div class="admin-qr-head"><div><strong>${escapeHtml(store.name)}</strong><p>비제휴 · QR 없음 · GPS 체류 자동점령</p></div><span class="admin-qr-state">GPS</span></div></article>`)
-    ].join("") || `<div class="admin-empty">등록된 매장이 없습니다.</div>`;
-
-    $$('[data-copy]').forEach(btn => btn.onclick = async () => { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "복사됨"; });
-    $$('[data-rotate]').forEach(btn => btn.onclick = async () => {
-      const hasQr = btn.closest('.admin-qr-row')?.querySelector('.admin-qr-state.is-active');
-      if(hasQr && !confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
-      const { error } = await adminRpc("biteboss_rotate_qr", { p_store_id:btn.dataset.rotate });
-      if(error) return alert(error.message.includes('PARTNER_ONLY_QR') ? '정식 제휴 매장만 QR을 사용할 수 있습니다.' : error.message);
-      await renderQr();
-    });
+      }).join("") || `<div class="admin-empty">${query?"검색 결과가 없습니다.":"QR 발급 대상 제휴 매장이 없습니다."}</div>`;
+      box.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = async () => { try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "복사됨"; } catch { alert("링크를 복사하지 못했습니다. QR 링크 상세에서 확인해주세요."); } });
+      box.querySelectorAll('[data-rotate]').forEach(btn => btn.onclick = async () => {
+        const hasQr = btn.closest('.admin-qr-row')?.querySelector('.admin-qr-state.is-active');
+        if(hasQr && !confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
+        btn.disabled=true;
+        try { const { error } = await adminRpc("biteboss_rotate_qr", { p_store_id:btn.dataset.rotate });
+          if(error) return alert(error.message.includes('PARTNER_ONLY_QR') ? '정식 제휴 매장만 QR을 사용할 수 있습니다.' : error.message);
+          await renderQr();
+        } finally { btn.disabled=false; }
+      });
+      renderPagination(nav,page,filtered.length,ADMIN_PAGE_SIZE,next=>{page=next;draw();});
+    };
+    if(search) search.oninput=()=>{page=1;draw();};
+    draw();
   }
 
   async function loadConfig(){
@@ -1754,9 +1765,9 @@
         storesNav?.classList.add("hidden");
         setText("#gameOpsStoreCount", "0");
       }else{
-        const rows = Array.isArray(controlsResult.data) ? controlsResult.data : [];
+        const rows = (Array.isArray(controlsResult.data) ? controlsResult.data : []).filter(row=>row.boss_user_id);
         const total = rows.length;
-        setText("#gameOpsStoreCount", total);
+        setText("#gameOpsStoreCount", total.toLocaleString("ko-KR"));
 
         const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
         gameOpsStorePage = Math.min(Math.max(1, gameOpsStorePage), totalPages);
@@ -1785,7 +1796,7 @@
               </div>
             </article>
           `;
-        }).join("") || `<div class="admin-empty">등록된 매장이 없습니다.</div>`;
+        }).join("") || `<div class="admin-empty">현재 점령 중인 매장이 없습니다.</div>`;
 
         $$('[data-release-boss]').forEach(btn => btn.onclick = () => releaseStoreBoss(btn));
 

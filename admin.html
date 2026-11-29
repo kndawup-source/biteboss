@@ -8,7 +8,7 @@
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
 <link href="./styles.css?v=1.0.3" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.7" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.8" rel="stylesheet"/>
 <script src="./app-config.js?v=1.0.3"></script>
 <script src="/vendor/supabase.js?v=1.0.3" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
@@ -267,21 +267,21 @@
 <section class="admin-page" id="admin-comments">
 <div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>한마디 관리</h2><p>전체 매장의 신고·고정·숨김 상태를 관리합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-comments-card">
-<div class="admin-compact-toolbar"><span class="admin-count-chip" id="adminCommentCount">0개</span><button class="secondary-btn admin-small-btn" id="refreshAdminComments" type="button">새로고침</button></div>
+<div class="bb-comment-toolbar"><div class="admin-compact-toolbar"><span class="admin-count-chip" id="adminCommentCount">0개</span><button class="secondary-btn admin-small-btn" id="refreshAdminComments" type="button">새로고침</button></div>
 <div aria-label="한마디 상태 필터" class="admin-comment-filters" id="adminCommentFilters">
 <button class="active" data-comment-filter="all" type="button">전체</button>
 <button data-comment-filter="reported" type="button">신고 있음</button>
 <button data-comment-filter="hidden" type="button">숨김</button>
 <button data-comment-filter="pinned" type="button">고정</button>
 </div>
-<div class="admin-comment-list" id="adminCommentList"></div>
+</div><div class="admin-comment-list" id="adminCommentList"></div>
 <nav aria-label="한마디 페이지" class="list-pagination hidden" id="adminCommentPagination"></nav>
 </section>
 </div></section>
 <section class="admin-page" id="admin-qr">
 <div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>QR 관리</h2><p>제휴 매장의 방문 점령 QR을 관리합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-page-section"><div class="admin-section-title"><div><h3>제휴 매장</h3><p>방문 점령 QR을 확인하고 관리합니다.</p></div></div>
-<div class="store-list" id="qrList"></div>
+<div class="bb-qr-toolbar"><input class="input" id="qrSearch" type="search" placeholder="제휴 매장 검색" aria-label="제휴 매장 검색"><span id="qrCount" class="admin-count-chip"></span></div><div class="store-list" id="qrList"></div><nav id="qrPagination" class="list-pagination hidden" aria-label="QR 목록 페이지"></nav><p class="bb-qr-note" id="qrNote"></p>
 </section>
 </div></section>
 <section class="admin-page" id="admin-rules">
@@ -777,6 +777,6 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=1.0.7"></script>
+<script src="./admin.js?v=1.0.8"></script>
 </body>
 </html>
