@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/84.1" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/85.0" } }
       })
     : null;
 
@@ -432,13 +432,15 @@
     for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
     renderImpactTrend(null,days); setText("#storeImpactStatus","통계를 불러오는 중입니다.");
     const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
-    const [growth,detail]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841")]);
+    const [growth,detail,benefits]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841"),isPro?safeRpc("biteboss_store_benefit_performance_v850"):Promise.resolve(null)]);
     if(!stillCurrent()) return;
     const g=!growth?.error && growth?.data?.ok!==false ? growth?.data : null;
     showImpactMetric("impactVisits",g?.visits,null,g ? "게임 서버 집계 · 비교 데이터 없음" : "집계 불러오기 실패");
     if(isPro){
       showImpactMetric("impactUnique",g?.unique_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
       showImpactMetric("impactRepeat",g?.repeat_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
+      const b=!benefits?.error && benefits?.data?.ok===true ? benefits.data : null;
+      showImpactMetric("impactBenefits",b?.recorded_redemptions,null,b ? "신규 사용 확인 경로 기록 · 이전 기록 제외" : "혜택 집계 불러오기 실패");
     }
     const d=!detail?.error && detail?.data?.ok===true ? detail.data : null;
     const comparable=d?.comparison_available===true;
@@ -1148,45 +1150,52 @@
 
   async function redeemBenefitPassOnce(){
     if(!currentStore) return;
-
+    const storeId=String(currentStore.id);
     const tokenInput = $("#benefitPassToken");
     const resultBox = $("#benefitPassResult");
     const token = String(tokenInput?.value || "").trim().toUpperCase();
-
+    const showResult=(title,message)=>{
+      if(resultBox) resultBox.innerHTML=`<strong>${escapeHtml(title)}</strong><p>${escapeHtml(message)}</p>`;
+    };
     if(!/^[A-F0-9]{8}$/.test(token)){
-      if(resultBox) resultBox.innerHTML = `<strong>코드 확인</strong><p>8자리 코드를 입력하세요.</p>`;
+      showResult("코드 확인","8자리 코드를 입력하세요.");
       return;
     }
-
-    const { data, error } = await storeSb.rpc("biteboss_store_redeem_offer_pass", {
-      p_store_id:currentStore.id,
-      p_token:token
-    });
-
-    if(error || !data?.ok){
-      const message = ({
-        PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
-        PASS_EXPIRED:"만료된 코드입니다.",
-        ALREADY_REDEEMED:"이미 사용된 코드입니다.",
-        OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
-        ROLE_CHANGED:"플레이어의 현재 Boss/Crew 상태가 변경되었습니다.",
-        INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
-        NOT_AUTHORIZED:"매장 관리자 권한이 필요합니다."
-      })[data?.error] || error?.message || "코드 확인에 실패했습니다.";
-
-      if(resultBox) resultBox.innerHTML = `<strong>사용 불가</strong><p>${escapeHtml(message)}</p>`;
-      return;
+    showResult("확인 중","서버에서 혜택 사용 가능 여부를 확인합니다.");
+    try{
+      const {data,error}=await storeSb.rpc("biteboss_store_redeem_offer_pass_v850",{
+        p_store_id:storeId,p_token:token
+      });
+      if(String(currentStore?.id || "")!==storeId) return;
+      if(error){
+        showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드를 다시 확인해 사용 여부를 확인하세요.");
+        return;
+      }
+      if(!data?.ok || data.recorded!==true){
+        const message=({
+          PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
+          PASS_EXPIRED:"만료된 코드입니다.",
+          ALREADY_REDEEMED:"이미 사용 처리된 코드입니다. 다시 혜택을 제공하지 마세요.",
+          OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
+          ROLE_CHANGED:"플레이어의 현재 Boss/Crew 상태가 변경되었습니다.",
+          INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
+          NOT_AUTHORIZED:"해당 매장의 관리자 권한이 필요합니다.",
+          RATE_LIMITED:"확인 요청이 많습니다. 잠시 후 다시 시도하세요.",
+          RETRY_REQUIRED:"요청을 다시 확인해 주세요."
+        })[data?.error] || "코드를 사용 처리하지 못했습니다.";
+        showResult("사용 불가",message);
+        return;
+      }
+      if(resultBox){
+        const at=new Date(data.recorded_at || "");
+        const when=Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}) : "서버 사용 확인";
+        resultBox.innerHTML=`<strong>사용 완료</strong><p>${escapeHtml(data.offer_title || "혜택")}</p><p>${escapeHtml(data.player_name || "")} · ${escapeHtml(String(data.player_role || "").toUpperCase())}</p><p>${escapeHtml(when)} · 사용 기록 반영</p>`;
+      }
+      if(tokenInput) tokenInput.value="";
+      void loadStorePerformance();
+    }catch{
+      if(String(currentStore?.id || "")===storeId) showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드를 다시 확인해 사용 여부를 확인하세요.");
     }
-
-    if(resultBox){
-      resultBox.innerHTML = `
-        <strong>사용 완료</strong>
-        <p>${escapeHtml(data.offer_title || "Benefit")}</p>
-        <p>${escapeHtml(data.player_name || "Player")} · ${escapeHtml(String(data.player_role || "").toUpperCase())}</p>
-      `;
-    }
-
-    if(tokenInput) tokenInput.value = "";
   }
 
   async function loadStoreCommentAdmin(page=1){

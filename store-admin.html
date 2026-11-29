@@ -5,12 +5,12 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>BiteBoss Store Admin</title>
-  <link rel="stylesheet" href="./styles.css?v=84.1" />
-  <script src="./app-config.js?v=84.1"></script>
+  <link rel="stylesheet" href="./styles.css?v=85.0" />
+  <script src="./app-config.js?v=85.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="./supabase.js?v=84.1"></script>
+  <script src="./supabase.js?v=85.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=84.1" />
+  <link rel="stylesheet" href="./store-admin.css?v=85.0" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -89,7 +89,7 @@
           <div class="store-impact-metric pro-feature" data-pro-feature="unique"><div class="pro-feature-head"><span>고유 게임 방문자</span><b>PRO</b></div><strong id="impactUnique">—</strong><small id="impactUniqueDelta">PRO에서 사용</small></div>
           <div class="store-impact-metric pro-feature" data-pro-feature="new"><div class="pro-feature-head"><span>신규 방문자</span><b>PRO</b></div><strong id="impactNew">—</strong><small id="impactNewDelta">PRO에서 사용</small></div>
           <div class="store-impact-metric pro-feature" data-pro-feature="repeat"><div class="pro-feature-head"><span>게임 재방문자</span><b>PRO</b></div><strong id="impactRepeat">—</strong><small id="impactRepeatDelta">PRO에서 사용</small></div>
-          <div class="store-impact-metric pro-feature" data-pro-feature="benefits"><div class="pro-feature-head"><span>혜택 사용</span><b>PRO</b></div><strong id="impactBenefits">—</strong><small id="impactBenefitsDelta">PRO에서 사용</small></div>
+          <div class="store-impact-metric pro-feature" data-pro-feature="benefits"><div class="pro-feature-head"><span>혜택 사용 확인</span><b>PRO</b></div><strong id="impactBenefits">—</strong><small id="impactBenefitsDelta">PRO에서 사용</small></div>
         </div>
         <div class="store-section-head impact-detail-head"><div><h3>매장 상세 조회</h3><p>제휴 매장 상세를 연 인증 계정(게스트 포함) 기준 · 한국 시간 · 같은 계정의 하루 반복 조회는 1회로 집계</p></div><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button></div>
         <div class="store-impact-grid impact-detail-grid">
@@ -332,18 +332,19 @@
       </form>
 
       <section class="benefit-verify">
-        <div class="store-section-head"><h3>사용 코드 확인</h3><span>선택 사항</span></div>
+        <div class="store-section-head"><h3>혜택 사용 처리</h3><span>직원 확인</span></div>
+        <p class="impact-status">고객이 제시한 코드를 입력하고 혜택 제공 시 한 번만 사용 처리하세요. 점령 인증 화면은 사용 코드가 없는 별도 기능입니다.</p>
         <form id="benefitPassForm" class="benefit-pass-form">
-          <input id="benefitPassToken" class="input" type="text" maxlength="8" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8자리 코드" />
+          <input id="benefitPassToken" class="input" type="text" maxlength="8" pattern="[A-Fa-f0-9]{8}" required aria-label="8자리 혜택 사용 코드" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8자리 코드" />
           <button class="secondary-btn" type="submit">확인 및 사용 처리</button>
         </form>
-        <div id="benefitPassResult" class="benefit-pass-result"></div>
+        <div id="benefitPassResult" class="benefit-pass-result" role="status" aria-live="polite"></div>
       </section>
 
       <div id="offerList" class="store-list"></div>
     </section>
   </main>
 </div>
-<script src="./store-admin.js?v=84.1"></script>
+<script src="./store-admin.js?v=85.0"></script>
 </body>
 </html>

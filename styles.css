@@ -633,3 +633,6 @@ body.biteboss-info-page{min-height:100dvh;background:var(--bg);color:#111}.info-
 .news-comments-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
 .news-comments-head h3{margin:0;color:#111;font-size:12px;font-weight:860;letter-spacing:-.02em}
 .news-comments + .news-related{margin-top:20px}
+
+/* Server-issued offer code; default visual boss pass remains code-free. */
+.benefit-pass-screen{overflow-y:auto}.benefit-pass-stage{flex:1 0 auto}.benefit-pass-code-panel{display:grid;gap:8px;margin-top:22px;padding:14px 16px;border:1px solid #343438;border-radius:14px;background:#171719}.benefit-pass-code-panel.hidden{display:none}.benefit-pass-code-panel span{font-size:11px;color:#b8b8bd}.benefit-pass-code-panel strong{font-size:clamp(24px,7vw,44px);font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}.benefit-pass-live b{font-weight:900}

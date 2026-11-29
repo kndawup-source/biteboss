@@ -462,14 +462,20 @@ test('82.26 keeps PRO store-manager features visible but disabled for PARTNER st
 });
 
 
-test('82.31 benefit passes keep eligibility secure while removing duplicate pass copy and visual noise', () => {
+test('benefit passes keep role checks and expose a server-issued code only for redeemable offers', () => {
   const storeAdminHtml = read('store-admin.html');
   assert.match(html, /id="benefitPassScreen" class="benefit-pass-screen hidden"/);
   assert.match(html, /id="benefitPassClock"/);
   assert.match(html, /id="benefitPassCountdown"/);
   assert.doesNotMatch(html, /benefit-pass-signal/);
   assert.doesNotMatch(html, /id="benefitPassRole"/);
-  assert.doesNotMatch(html, /id="benefitPassCode"/);
+  assert.match(html, /id="benefitPassCode"/);
+  assert.match(app, /function benefitPassToken\(data\)/);
+  assert.match(app, /isDefaultBossPass \? "" : benefitPassToken\(data\)/);
+  assert.match(app, /!token \|\| !Number\.isFinite\(expiresAt\)/);
+  assert.match(app, /setText\("#benefitPassCode", ""\)/);
+  assert.match(read('store-admin.js'), /rpc\("biteboss_store_redeem_offer_pass_v850"/);
+  assert.match(read('store-admin.js'), /data\.recorded!==true/);
   assert.match(app, /sb\.rpc\("biteboss_create_offer_pass"/);
   assert.match(app, /openBenefitPassScreen\(data, offerId\)/);
   assert.match(app, /ROLE_REQUIRED/);

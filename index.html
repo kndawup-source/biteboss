@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="84.1" />
+  <meta name="biteboss-build" content="85.0" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -24,8 +24,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet" />
-  <link rel="manifest" href="/manifest.webmanifest?v=84.1" />
-  <link rel="stylesheet" href="/styles.css?v=84.1" />
+  <link rel="manifest" href="/manifest.webmanifest?v=85.0" />
+  <link rel="stylesheet" href="/styles.css?v=85.0" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -286,12 +286,15 @@
 
 <section id="benefitPassScreen" class="benefit-pass-screen hidden" role="dialog" aria-modal="true" aria-labelledby="benefitPassTitle" aria-describedby="benefitPassInstruction">
   <button id="benefitPassClose" class="benefit-pass-close" type="button" aria-label="혜택 화면 닫기">&times;</button>
-  <div class="benefit-pass-live" aria-hidden="true"><span></span>LIVE / VERIFIED</div>
+  <div class="benefit-pass-live"><span aria-hidden="true"></span><b id="benefitPassLiveLabel">매장 사용 확인 전</b></div>
   <div class="benefit-pass-stage">
     <div id="benefitPassStore" class="benefit-pass-store">매장</div>
     <h2 id="benefitPassTitle" class="benefit-pass-title">BOSS</h2>
     <p id="benefitPassDescription" class="benefit-pass-description hidden"></p>
     <div id="benefitPassIdentity" class="benefit-pass-identity"></div>
+    <div id="benefitPassCodePanel" class="benefit-pass-code-panel hidden">
+      <span>매장 직원 확인용 코드</span><strong id="benefitPassCode" translate="no"></strong>
+    </div>
     <div class="benefit-pass-proof" aria-label="실시간 인증 정보">
       <div><span>NOW</span><strong id="benefitPassClock">--:--:--</strong></div>
       <div><span>VALID</span><strong id="benefitPassCountdown">--:--</strong></div>
@@ -311,6 +314,6 @@
   </div>
 </div>
 
-<script src="/bootstrap.js?v=84.1"></script>
+<script src="/bootstrap.js?v=85.0"></script>
 </body>
 </html>

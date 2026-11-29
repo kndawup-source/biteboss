@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "84.1";
+  const BITEBOSS_BUILD = "85.0";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -205,6 +205,7 @@
   let modalScrollY = 0;
   let modalReturnFocus = null;
   let benefitPassTimer = null;
+  let benefitPassRequestInFlight = false;
   let benefitPassReturnFocus = null;
   let activeBenefitOfferId = "";
   let activeDefaultBenefitStoreName = "";
@@ -3292,6 +3293,8 @@ await handleClaimParam();
     const screen=$("#benefitPassScreen");
     screen?.classList.add("hidden");
     screen?.classList.remove("is-expired");
+    setText("#benefitPassCode", "");
+    $("#benefitPassCodePanel")?.classList.add("hidden");
     const retry=$("#benefitPassRetry");
     retry?.classList.add("hidden");
     if(options.restoreFocus === false) return;
@@ -3300,14 +3303,30 @@ await handleClaimParam();
     window.requestAnimationFrame(() => returnFocus?.focus?.({preventScroll:true}));
   }
 
+  function benefitPassToken(data){
+    // Only display a valid server-issued code; never generate a replacement locally.
+    const fields=[data?.token,data?.pass_token,data?.code].filter(value=>value!==undefined && value!==null && value!=="");
+    const tokens=fields.map(value=>typeof value==="string" ? value.trim().toUpperCase() : "");
+    if(!tokens.length || tokens.some(token=>!/^[A-F0-9]{8}$/.test(token) || token!==tokens[0])) return "";
+    return tokens[0];
+  }
+
   function openBenefitPassScreen(data, offerId){
     const screen=$("#benefitPassScreen");
     if(!screen) return;
+    const isDefaultBossPass=String(offerId || "").startsWith("boss-pass:");
+    const token=isDefaultBossPass ? "" : benefitPassToken(data);
+    const expiresAt=new Date(data?.expires_at || "").getTime();
+    if(!isDefaultBossPass && (!token || !Number.isFinite(expiresAt) || expiresAt<=Date.now())){
+      toast("서버 사용 코드 또는 유효시간을 확인할 수 없습니다.");
+      return;
+    }
     benefitPassTimer = clearIntervalRef(benefitPassTimer);
     benefitPassReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     activeBenefitOfferId=String(offerId || "");
-
-    const isDefaultBossPass=String(data?.pass_kind || "") === "boss_pass";
+    setText("#benefitPassLiveLabel",isDefaultBossPass ? "현재 점령 인증" : "매장 사용 확인 전");
+    setText("#benefitPassCode",token);
+    $("#benefitPassCodePanel")?.classList.toggle("hidden",!token);
     const role=String(data?.player_role || "").toLowerCase();
     setText("#benefitPassStore", data?.store_name || "매장");
     setText("#benefitPassTitle", isDefaultBossPass
@@ -3325,8 +3344,7 @@ await handleClaimParam();
 
     const liveInstruction=isDefaultBossPass
       ? "직원에게 이 화면을 보여주세요. 혜택 제공 여부는 매장 정책에 따릅니다."
-      : "직원에게 이 화면을 보여주세요.";
-    const expiresAt=new Date(data?.expires_at || "").getTime();
+      : "직원에게 사용 코드를 보여주세요. 직원의 서버 확인 후 사용이 완료됩니다.";
     const retry=$("#benefitPassRetry");
     const tick=()=>{
       const now=new Date();
@@ -3343,6 +3361,9 @@ await handleClaimParam();
       retry?.classList.toggle("hidden", !expired);
       if(expired){
         setText("#benefitPassInstruction", "혜택 화면이 만료되었습니다.");
+        setText("#benefitPassCode", "");
+        $("#benefitPassCodePanel")?.classList.add("hidden");
+        setText("#benefitPassLiveLabel", "유효시간 만료");
         benefitPassTimer = clearIntervalRef(benefitPassTimer);
       }else{
         setText("#benefitPassInstruction", liveInstruction);
@@ -3352,7 +3373,7 @@ await handleClaimParam();
     screen.classList.remove("hidden","is-expired");
     retry?.classList.add("hidden");
     tick();
-    benefitPassTimer=window.setInterval(tick,1000);
+    if(expiresAt>Date.now()) benefitPassTimer=window.setInterval(tick,1000);
     $("#benefitPassClose")?.focus?.({preventScroll:true});
   }
 
@@ -3383,8 +3404,8 @@ await handleClaimParam();
   }
 
   async function createBenefitPass(offerId){
-    if(!offerId) return;
-
+    if(!offerId || benefitPassRequestInFlight) return;
+    benefitPassRequestInFlight=true;
     try{
       const { data, error } = await sb.rpc("biteboss_create_offer_pass", {
         p_offer_id:offerId
@@ -3395,6 +3416,8 @@ await handleClaimParam();
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인 후 혜택을 사용할 수 있습니다.",
           OFFER_NOT_FOUND:"현재 사용할 수 없는 혜택입니다.",
+          RATE_LIMITED:"요청이 많습니다. 잠시 후 다시 시도하세요.",
+          ALREADY_REDEEMED:"이미 사용한 혜택입니다.",
           STORE_NOT_PARTNERED:"제휴 매장에서만 사용할 수 있습니다.",
           ROLE_REQUIRED:data?.minimum_role === "boss"
             ? "현재 보스만 사용할 수 있는 혜택입니다."
@@ -3407,8 +3430,10 @@ await handleClaimParam();
 
       openBenefitPassScreen(data, offerId);
     }catch(error){
-      console.warn("BiteBoss benefit pass:", error);
+      console.warn("BiteBoss benefit pass request failed");
       toast("혜택 화면을 열지 못했습니다.");
+    }finally{
+      benefitPassRequestInFlight=false;
     }
   }
 
