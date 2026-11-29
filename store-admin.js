@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/83.7" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/84.0" } }
       })
     : null;
 
@@ -32,6 +32,7 @@
   let lastSeoSyncSignature = "";
   let lastVideoSyncSignature = "";
   let sharedSettingsSyncBusy = false;
+  let performanceRequest = 0;
 
   init().catch(showFatal);
 
@@ -273,6 +274,8 @@
     $("#storeUrlCopy")?.addEventListener("click", copyStoreUrl);
     $("#copyQrBtn")?.addEventListener("click", copyQr);
     $("#rotateQrBtn")?.addEventListener("click", rotateQr);
+    $("#storeImpactDays")?.addEventListener("change", () => void loadStorePerformance());
+    $("#storeImpactRefresh")?.addEventListener("click", () => void loadStorePerformance());
 
     const cameraInput = $("#cameraPhotoInput");
     const libraryInput = $("#libraryPhotoInput");
@@ -320,6 +323,7 @@
       ? {plan:"partner",label:"PARTNER",features:{}}
       : (planResult.data?.plan || {plan:"partner",label:"PARTNER",features:{}});
     renderOverview();
+    void loadStorePerformance();
     renderStoreForm();
     renderBoss();
     setText("#storeSyncStatus", "server");
@@ -368,6 +372,46 @@
         <div><strong>${escapeHtml(snapshot.current_boss_nickname || "No Boss")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 보호 종료` : "현재 활성 Boss가 없습니다."}</p></div>
       `;
     }
+  }
+
+  function impactNumber(value){
+    if(value === null || value === undefined || value === "") return null;
+    const n=Number(value);
+    return Number.isSafeInteger(n) && n>=0 ? n : null;
+  }
+  function showImpactMetric(id, value, previous, note){
+    const n=impactNumber(value), p=impactNumber(previous);
+    setText(`#${id}`, n===null ? "—" : n.toLocaleString("ko-KR"));
+    const delta=n===null || p===null ? note : `직전 기간 대비 ${n-p>0?"+":""}${(n-p).toLocaleString("ko-KR")}`;
+    setText(`#${id}Delta`,delta || "—");
+  }
+  async function loadStorePerformance(){
+    if(!currentStore?.id) return;
+    const request=++performanceRequest, id=String(currentStore.id);
+    const days=Number($("#storeImpactDays")?.value || 30);
+    if(![7,30,90].includes(days)) return;
+    const isPro=currentStorePlan?.plan === "pro";
+    const lockedNote=isPro ? "집계 데이터 미연결" : "PRO에서 사용";
+    const stillCurrent=()=>request===performanceRequest && String(currentStore?.id || "")===id;
+    showImpactMetric("impactVisits",null,null,"불러오는 중");
+    for(const key of ["impactUnique","impactNew","impactRepeat","impactBenefits"]){
+      showImpactMetric(key,null,null,lockedNote);
+    }
+    for(const key of ["impactDetailDays","impactDetailUsers"]) showImpactMetric(key,null,null,"불러오는 중");
+    setText("#storeImpactStatus","통계를 불러오는 중입니다.");
+    const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
+    const [growth,detail]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v840")]);
+    if(!stillCurrent()) return;
+    const g=!growth?.error && growth?.data?.ok!==false ? growth?.data : null;
+    showImpactMetric("impactVisits",g?.visits,null,g ? "게임 서버 집계 · 비교 데이터 없음" : "집계 불러오기 실패");
+    if(isPro){
+      showImpactMetric("impactUnique",g?.unique_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
+      showImpactMetric("impactRepeat",g?.repeat_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
+    }
+    const d=!detail?.error && detail?.data?.ok===true ? detail.data : null;
+    showImpactMetric("impactDetailDays",d?.account_days,null,d ? "수집 시작 이후 기록 · 비교 보류" : "집계 불러오기 실패");
+    showImpactMetric("impactDetailUsers",d?.unique_accounts,null,d ? "계정 기준 · 비교 보류" : "집계 불러오기 실패");
+    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 신규 조회 집계는 도입 이후만 포함합니다. 게임 집계의 기간 의미는 서버 기준이며, 신규 방문·혜택 사용은 미연결입니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
   }
 
   const STORE_DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];

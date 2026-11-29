@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "83.7";
+  const BITEBOSS_BUILD = "84.0";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -1851,6 +1851,19 @@ await handleClaimParam();
     });
   }
 
+  // Count at most one authenticated account per partnered store per Korean calendar day.
+  // Analytics must never block the store detail or game.
+  const detailAnalyticsInFlight = new Set();
+  async function trackStoreDetailDay(store){
+    if(!store?.id || store.partnership_status !== "partnered") return;
+    const key=String(store.id);
+    if(detailAnalyticsInFlight.has(key)) return;
+    detailAnalyticsInFlight.add(key);
+    try{
+      await sb.rpc("biteboss_track_store_detail_v840",{p_store_id:store.id});
+    }catch{} finally{ detailAnalyticsInFlight.delete(key); }
+  }
+
   async function openStoreDetail(storeId, options = {}){
     const cached=stores.find(store=>String(store.id)===String(storeId))
       || (options?.storeFallback && String(options.storeFallback.id)===String(storeId) ? options.storeFallback : null);
@@ -1859,6 +1872,7 @@ await handleClaimParam();
       activeStoreDetailId=String(storeId);
       if(options?.preserveModal!==true) openModal("","",{type:"store-detail"});
       renderStoreDetail(cachedDetail,options);
+      if(options?.preserveModal!==true) void trackStoreDetailDay(cachedDetail.store);
       preloadStoreDetailPhotos(cachedDetail);
       return;
     }
@@ -1916,6 +1930,7 @@ await handleClaimParam();
       cacheStoreDetail(storeId,data);
       activeStoreDetailId=String(storeId);
       renderStoreDetail(data,options);
+      if(options?.preserveModal!==true) void trackStoreDetailDay(data.store);
       if(!directCoords){
         void resolveStoreDetailCoordinates(data.store,cached).then(()=>{
           cacheStoreDetail(storeId,data);

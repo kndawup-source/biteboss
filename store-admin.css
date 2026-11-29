@@ -87,3 +87,5 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .pro-feature.is-locked small{visibility:visible;color:#a0a0a6}
 .store-admin-app .pro-feature.is-locked button,.store-admin-app .pro-feature.is-locked input,.store-admin-app .pro-feature.is-locked select,.store-admin-app .pro-feature.is-locked a{pointer-events:none}
 .store-admin-app.store-plan-pro .pro-feature-head>b{display:none}
+
+.store-impact .impact-detail-head{margin-top:20px}.store-impact .impact-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.impact-status{font-size:11px;line-height:1.5;color:#666;margin:10px 0 0}.store-impact .impact-detail-head p{font-size:11px}
