@@ -17,12 +17,19 @@ const entries = [
   ["ITSAppUsesNonExemptEncryption","false",""]
 ];
 
+const closeRoot = /<\/dict>\s*<\/plist>\s*$/;
+if(!closeRoot.test(xml)) throw new Error("Info.plist root dictionary not found; permission patch stopped.");
 for(const [key,type,value] of entries){
   if(xml.includes(`<key>${key}</key>`)) continue;
   const node = type === "false"
-    ? `\\n\\t<key>${key}</key>\\n\\t<false/>`
-    : `\\n\\t<key>${key}</key>\\n\\t<string>${value}</string>`;
-  xml = xml.replace("\\n</dict>\\n</plist>", `${node}\\n</dict>\\n</plist>`);
+    ? `\t<key>${key}</key>\n\t<false/>\n`
+    : `\t<key>${key}</key>\n\t<string>${value}</string>\n`;
+  xml = xml.replace(closeRoot, end => `${node}${end}`);
+}
+for(const [key,type] of entries){
+  const matches = xml.split(`<key>${key}</key>`).length - 1;
+  if(matches !== 1) throw new Error(`Info.plist ${key} must occur exactly once`);
+  if(type === "string" && !new RegExp(`<key>${key}</key>\\s*<string>[^<]*\\S[^<]*</string>`).test(xml)) throw new Error(`Info.plist ${key} is empty or invalid`);
 }
 
 writeFileSync(plistPath,xml,"utf8");

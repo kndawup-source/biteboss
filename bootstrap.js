@@ -5,7 +5,7 @@
   // the same information itself.
   try{ document.getElementById("storeSeoContent")?.remove(); }catch{}
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.2";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.3";
 
   const isNative = (() => {
     try{
@@ -30,6 +30,8 @@
     leaflet:{ url:"https://unpkg.com/leaflet@1.9.4/dist/leaflet.js", integrity:"sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" }
   });
 
+  const LOCAL_LEAFLET_SRI = "sha384-UV1dV9B4/e+1ZINPaI5wznTZFEghDs7qCG2V79gjvQvme8lhVEKs/iDYkwpe7xIR";
+
   const applyIntegrity = (element, dep) => {
     if(dep?.integrity){
       element.integrity = dep.integrity;
@@ -52,7 +54,7 @@
     }catch{}
   };
 
-  // Same-origin copies first; the pinned CDN file (same SRI hash) is the
+  // Same-origin copies first; the pinned CDN file (original upstream SRI hash) is the
   // fallback when a copy cannot be loaded.
   const loadScriptFrom = (src, dep) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
@@ -67,7 +69,7 @@
     document.head.appendChild(script);
   });
   const loadScript = dep => loadScriptFrom(dep.url, dep)
-    .catch(error => dep.fallback ? loadScriptFrom(dep.fallback, dep) : Promise.reject(error));
+    .catch(error => dep.fallback ? loadScriptFrom(dep.fallback, { integrity:dep.fallbackIntegrity || dep.integrity }) : Promise.reject(error));
 
   const loadCssFrom = (href, dep) => new Promise((resolve, reject) => {
     const link = document.createElement("link");
@@ -99,8 +101,9 @@
   // bundled ./vendor copies.
   const sameOrigin = (file, dep) => ({
     url:`/vendor/${file}?v=${encodeURIComponent(ASSET_VERSION)}`,
-    integrity:dep.integrity,
-    fallback:dep.url
+    integrity:file === "leaflet.js" ? LOCAL_LEAFLET_SRI : dep.integrity,
+    fallback:dep.url,
+    fallbackIntegrity:dep.integrity
   });
   const deps = isNative ? {
     leafletCss:{ url:"./vendor/leaflet.css" },

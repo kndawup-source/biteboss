@@ -1,2 +1,1 @@
-Exact copies of the pinned npm distributions (package-lock.json), served by the web build from /vendor and bundled into the native app (www/vendor).
-Regenerate with `npm ci && npm run vendor`; the script refuses files whose SHA-384 differs from the SRI hashes in bootstrap.js.
+Pinned npm distributions, served from /vendor and bundled in www/vendor. Leaflet production JS differs from the upstream distribution only by removal of its final source-map directive. Upstream SRI and the derived local SRI are both verified by scripts/vendor.mjs. Regenerate with npm ci && npm run vendor.

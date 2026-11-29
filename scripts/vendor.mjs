@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, copyFileSync, cpSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, resolve } from "node:path";
 
@@ -14,8 +14,8 @@ const files = [
   ["node_modules/leaflet/dist/leaflet.css", "www/vendor/leaflet.css"]
 ];
 
-// The native bundle must contain exactly the bytes the web build loads from
-// the CDN. bootstrap.js holds the SRI hashes; any mismatch stops the build.
+// Validate upstream package bytes against the CDN pins, then validate the
+// deterministic Leaflet production variant separately.
 const bootstrap = readFileSync(resolve(root, "bootstrap.js"), "utf8");
 const expectedIntegrity = Object.fromEntries(
   [...bootstrap.matchAll(/url:"https:\/\/[^"]+\/([^"/]+)", integrity:"(sha384-[^"]+)"/g)].map(m => [m[1], m[2]])
@@ -36,11 +36,21 @@ for(const [srcRel,dstRel] of files){
     throw new Error(`Integrity mismatch for ${srcRel}: ${actual} != ${expected}. Run npm ci with package-lock.json.`);
   }
   mkdirSync(dirname(dst), { recursive:true });
-  copyFileSync(src,dst);
-  // Same bytes for the web build: /vendor is committed and served by Vercel.
+  // Verify the original npm bytes above. Strip only the trailing debug-map
+  // directive from Leaflet for production web/native, then verify its own pin.
+  let bytes = readFileSync(src);
+  if(name === "leaflet.js"){
+    const suffix = Buffer.from("\n//# sourceMappingURL=leaflet.js.map");
+    if(!bytes.subarray(-suffix.length).equals(suffix)) throw new Error("Unexpected Leaflet source map directive");
+    bytes = bytes.subarray(0, -suffix.length);
+    const localPin = bootstrap.match(/const LOCAL_LEAFLET_SRI = "(sha384-[^"]+)"/)?.[1];
+    if(`sha384-${createHash("sha384").update(bytes).digest("base64")}` !== localPin) throw new Error("Local Leaflet integrity mismatch");
+  }
+  writeFileSync(dst,bytes);
+  // Same production bytes for web and native.
   const web = resolve(root, dstRel.replace(/^www\//, ""));
   mkdirSync(dirname(web), { recursive:true });
-  copyFileSync(src,web);
+  writeFileSync(web,bytes);
 }
 
 const leafletImages = resolve(root, "node_modules/leaflet/dist/images");

@@ -313,13 +313,14 @@ test('bootstrap: copy and CDN both failing stops before app.js', async () => {
   assert.equal(boot.errors.length, 1);
 });
 
-test('vendor: committed copies are byte-identical to the pinned hashes; admin pages use them', () => {
+test('vendor: committed production copies match their pinned hashes; admin pages use them', () => {
   const bootstrap = read('bootstrap.js');
   const pins = Object.fromEntries([...bootstrap.matchAll(/url:"https:\/\/[^"]+\/([^"/]+)", integrity:"(sha384-[^"]+)"/g)].map(m => [m[1], m[2]]));
   assert.deepEqual(Object.keys(pins).sort(), ['html5-qrcode.min.js', 'leaflet.css', 'leaflet.js', 'qrcode.min.js', 'supabase.js']);
   for(const [file, sri] of Object.entries(pins)){
     const bytes = readFileSync(new URL(`../vendor/${file}`, import.meta.url));
-    assert.equal(`sha384-${createHash('sha384').update(bytes).digest('base64')}`, sri, file);
+    const expected = file === 'leaflet.js' ? bootstrap.match(/const LOCAL_LEAFLET_SRI = "(sha384-[^"]+)"/)[1] : sri;
+    assert.equal(`sha384-${createHash('sha384').update(bytes).digest('base64')}`, expected, file);
   }
   for(const img of ['marker-icon.png', 'marker-icon-2x.png', 'marker-shadow.png', 'layers.png', 'layers-2x.png']) assert.ok(existsSync(new URL(`../vendor/images/${img}`, import.meta.url)), img);
   for(const page of ['admin.html', 'store-admin.html']) assert.doesNotMatch(read(page), /cdn\.jsdelivr\.net|unpkg\.com/, page);
@@ -408,4 +409,22 @@ test('SQL files: preflight/verification/baseline are read only; rollback drops e
   const baseline = read('sql/biteboss-1.0.2-schema-baseline.sql');
   assert.match(baseline, /biteboss_store_login/);
   assert.match(baseline, /--schema-only/);
+});
+
+// 1.0.3: production Leaflet has no missing debug-map reference. A CDN
+// fallback must use the upstream pin, not the derived local pin.
+test('Leaflet production build and fallback use different correct integrity pins', async () => {
+  const bytes = readFileSync(new URL('../vendor/leaflet.js', import.meta.url));
+  assert.doesNotMatch(bytes.toString(), /sourceMappingURL=leaflet\.js\.map/);
+  const upstream = Buffer.concat([bytes, Buffer.from('\n//# sourceMappingURL=leaflet.js.map')]);
+  const boot = runBootstrap({fail:['/vendor/leaflet.js']});
+  await boot.settle();
+  const scripts = boot.appended.filter(e => e.tagName==='SCRIPT' && /leaflet\.js/.test(e.src));
+  assert.equal(scripts.length,2);
+  const sri = b => `sha384-${createHash('sha384').update(b).digest('base64')}`;
+  assert.equal(scripts[0].integrity,sri(bytes));
+  assert.equal(scripts[1].integrity,sri(upstream));
+  assert.notEqual(scripts[0].integrity,scripts[1].integrity);
+  assert.equal(boot.errors.length,0);
+  assert.match(boot.appended.filter(e=>e.tagName==='SCRIPT').at(-1).src,/\/app\.js\?v=/);
 });

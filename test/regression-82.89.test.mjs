@@ -606,7 +606,11 @@ test('SRI hashes match the npm packages pinned in package-lock.json', { skip:!ex
     assert.match(read(page), new RegExp(`<script src="/vendor/supabase\\.js\\?v=[0-9.]+" integrity="${supabaseSri.replace(/[+/]/g, c => '\\' + c)}" crossorigin="anonymous"></script>`), page);
   }
   for(const [name, src] of Object.entries(files)){
-    assert.deepEqual(readFileSync(new URL(`../vendor/${name}`, import.meta.url)), readFileSync(new URL(`../${src}`, import.meta.url)), `vendor/${name}`);
+    const upstream = readFileSync(new URL(`../${src}`, import.meta.url));
+    const suffix = Buffer.from('\n//# sourceMappingURL=leaflet.js.map');
+    if(name === 'leaflet.js') assert.ok(upstream.subarray(-suffix.length).equals(suffix));
+    const expected = name === 'leaflet.js' ? upstream.subarray(0,-suffix.length) : upstream;
+    assert.deepEqual(readFileSync(new URL(`../vendor/${name}`, import.meta.url)), expected, `vendor/${name}`);
   }
 });
 

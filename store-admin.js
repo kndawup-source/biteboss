@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.2" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.3" } }
       })
     : null;
 
