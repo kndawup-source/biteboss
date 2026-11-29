@@ -996,8 +996,20 @@
 
   function formatBusinessNumber(value){ const digits=String(value||"").replace(/\D/g,""); return digits.length===10 ? `${digits.slice(0,3)}-${digits.slice(3,5)}-${digits.slice(5)}` : (value||"-"); }
 
+  function updateBusinessRatios(data){
+    const b=data?.billing, stores=data?.stores;
+    const billed=Number(b?.billed), received=Number(b?.received), total=Number(stores?.total), partnered=Number(stores?.partnered);
+    const hasBill=Number(b?.stores)>0;
+    const rate=hasBill&&billed>0&&Number.isFinite(received)?Math.max(0,received/billed*100):null;
+    const partnerRate=total>0&&Number.isFinite(partnered)?Math.max(0,partnered/total*100):null;
+    const render=(id,caption,value,label)=>{const el=$(id);if(el){el.style.width=`${value===null?0:Math.min(value,100)}%`;el.parentElement.setAttribute("aria-label",label);}setText(caption,label);};
+    render("#bizCollectionBar","#bizCollectionCaption",rate,rate===null?(b?(hasBill?"청구액 0원 · 수납률 산정 제외":"청구 미등록"):"수납률 미확인"):`수납률 ${rate.toLocaleString("ko-KR",{maximumFractionDigits:1})}%`);
+    setText("#bizBillCount",b?`청구 매장 ${Number(b.stores||0).toLocaleString("ko-KR")}곳`:"");
+    render("#bizPartnerBar","#bizPartnerCaption",partnerRate,partnerRate===null?"제휴 비율 미확인":`전체 매장 중 제휴 ${partnerRate.toLocaleString("ko-KR",{maximumFractionDigits:2})}%`);
+  }
   function clearBusinessDashboard(){
     ++businessSeq;
+    updateBusinessRatios(null);
     $$("#businessDashboard .business-metrics strong").forEach(el=>el.textContent="—");
     for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity","#businessIssues"]) $(id)?.replaceChildren();
     setText("#bizIssueCount",""); $("#biz-outstanding")?.removeAttribute("data-due"); setText("#businessNote",""); setText("#businessRetention",""); setText("#businessStatus","조회 전");
@@ -1038,6 +1050,7 @@
       values.stores=data.stores.total;
       const money=new Set(["monthly_contract_krw","billed","received","outstanding","overpaid","received_by_deposit_date"]);
       $$("#businessDashboard .business-metrics strong").forEach(el=>{const k=el.id.slice(4),v=values[k];el.textContent=v==null||!Number.isFinite(Number(v))?"—":money.has(k)?billingWon(v):Number(v).toLocaleString("ko-KR");});
+      updateBusinessRatios(data);
       setText("#businessNote",`계약 현황은 ${data.today} 기준 · 월 계약금 미정 ${data.contracts.unknown_fee}건 제외 · 청구 등록 ${data.billing.stores}개 · 청구월 기준 수납액은 이 청구월에 귀속된 입금, 입금일 기준 수납액은 이 달에 실제 입금된 금액(청구월 무관) · 초과 입금은 해당 청구월에 귀속되고 이월하지 않음`);
       if($("#biz-outstanding")) $("#biz-outstanding").dataset.due=String(Number(data.billing.outstanding)>0);
       const issueLabel={pro_contract_without_pro_plan:"PRO 계약 · 플랜 미활성",pro_without_contract:"PRO 플랜 · 유효 계약 없음",pro_after_contract_end:"계약 종료 후 PRO 유지",pro_without_expiry:"만료일 없는 PRO",contract_without_bill:"계약 있음 · 청구 없음",signed_contract_expired:"기간 지난 체결 계약"};
@@ -1047,16 +1060,17 @@
         setText("#bizIssueCount",issues?`${issues.length}${issues.length>=200?"+":""}건`:"미확인");
         if(!issues){issuesBox.textContent="점검 정보를 불러올 수 없습니다.";}
         else if(!issues.length){issuesBox.textContent="확인이 필요한 항목이 없습니다.";}
-        else issues.forEach(item=>{
-          const row=document.createElement("div"), text=document.createElement("span"), open=document.createElement("button");
-          const heading=document.createElement("strong"), detail=document.createElement("small");
-          heading.textContent=`${item.name || "매장"} · ${issueLabel[item.kind]||item.kind}`;
-          detail.textContent=String(item.detail||"").replace(/\s*\(1\.0\.2 이전 설정\)/g,"");
-          text.append(heading,detail);
-          open.type="button"; open.className="text-btn"; open.textContent="확인";
-          open.addEventListener("click",()=>void openStoreEditor(String(item.store_id)));
-          row.append(text,open); issuesBox.append(row);
-        });
+        else {
+          const grouped=new Map();
+          for(const item of issues){const key=item.store_id||item.name||"unknown"; if(!grouped.has(key))grouped.set(key,[]);grouped.get(key).push(item);}
+          grouped.forEach(items=>{
+            const item=items[0], row=document.createElement("div"), name=document.createElement("span"), list=document.createElement("ul"), open=document.createElement("button");
+            name.className="bb-issue-store";name.textContent=item.name||"매장";
+            items.forEach(issue=>{const li=document.createElement("li");li.textContent=issueLabel[issue.kind]||String(issue.detail||issue.kind||"확인 필요");if(issue.kind==="contract_without_bill"&&issue.detail)li.title=issue.detail;list.append(li);});
+            open.type="button";open.className="text-btn";open.textContent="매장 관리 ›";open.disabled=!item.store_id;open.addEventListener("click",()=>void openStoreEditor(String(item.store_id)));
+            row.append(name,list,open);issuesBox.append(row);
+          });
+        }
       }
       businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
       businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"30일 이내 만료 예정 계약이 없습니다.",true);
