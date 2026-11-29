@@ -35,6 +35,7 @@
     "biteboss_admin_store_plan_get_v102",
     "biteboss_admin_store_plan_save_v102",
     "biteboss_admin_contract_save_v102",
+    "biteboss_admin_contract_save_v104",
     "biteboss_admin_contract_history_v102",
     "biteboss_admin_billing_get_v102",
     "biteboss_admin_billing_save_v102",
@@ -2480,7 +2481,7 @@
     }
     const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
     const label = !record ? "등록된 계약 없음" : record.state !== "signed" ? (record.state === "draft" ? "협의 중" : "종료") : record.ends_on < today ? "기간 만료" : record.starts_on > today ? "시작 예정" : "계약 기간 내";
-    setText("#adminContractSummary", `${label} · 실제 플랜 및 결제 상태와 별개`);
+    setText("#adminContractSummary", `${label} · 계약 저장 시 자동 연동 · 수동 PRO는 별도`);
   }
 
   async function loadAdminContract(store){
@@ -2547,7 +2548,7 @@
     button.disabled=true;
     setText("#adminContractStatus","저장 중…");
     try {
-      const {data,error}=await adminRpc("biteboss_admin_contract_save_v102",{p_store_id:id,p_product:values.get("product"),p_state:values.get("state"),p_starts_on:values.get("starts_on"),p_ends_on:values.get("ends_on"),p_monthly_krw:fee===""?null:Number(fee),p_revision:contractRevision,p_reason:reason});
+      const {data,error}=await adminRpc("biteboss_admin_contract_save_v104",{p_store_id:id,p_product:values.get("product"),p_state:values.get("state"),p_starts_on:values.get("starts_on"),p_ends_on:values.get("ends_on"),p_monthly_krw:fee===""?null:Number(fee),p_revision:contractRevision,p_reason:reason});
       if(seq!==contractRequest || String(editingStoreId)!==id) return;
       if(error || !data?.ok){
         contractRevision=null;
@@ -2555,8 +2556,11 @@
       }
       renderContractRecord(form,data.contract);
       form.elements.reason.value="";
-      setText("#adminContractStatus","계약 기록 저장 완료 · 이전 내용은 이력에 보존됨");
+      setText("#adminContractStatus",data.bill_created?"계약 저장 · 이번 달 청구 생성 완료":"계약 저장 · 계약 기반 권한 연동 완료");
       void loadContractHistory(id,seq);
+      void loadBilling();
+      void loadStorePlans();
+      void adminRpc("biteboss_admin_store_plan_get_v102", {p_store_id:id}).then(({data:plan,error:planError})=>{if(!planError && plan?.ok && seq===contractRequest && String(editingStoreId)===id && editingStoreBundle){editingStoreBundle.plan=plan;renderAdminStorePlan(editingStoreBundle.store,plan);}}).catch(()=>{});
       void loadBusinessDashboard();
     } catch { if(seq===contractRequest){contractRevision=null;setText("#adminContractStatus","저장 결과 미확인. 다시 불러오세요.");} }
     finally { if(seq===contractRequest && contractRevision!==null) button.disabled=false; }
@@ -2698,7 +2702,7 @@
       billingContext={id,month,revision:bill?Number(bill.revision):0,hasBill:Boolean(bill)};
       $("#adminBillingForm").elements.amount.value=bill?.billed_krw ?? "";
       $("#adminReceiptForm").elements.received_on.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
-      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 청구월 기준 수납액 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 입금 ${billingWon(Math.max(received-Number(bill.billed_krw),0))} (이 청구월에 귀속, 다음 달로 이월하지 않음)`:data.partnered===false?"청구액 미등록 · 제휴 종료 매장은 새 청구월을 만들 수 없습니다":"청구액 미등록 · 계약금과 별개");
+      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 청구월 기준 수납액 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 입금 ${billingWon(Math.max(received-Number(bill.billed_krw),0))} (이 청구월에 귀속, 다음 달로 이월하지 않음)`:data.partnered===false?"청구액 미등록 · 제휴 종료 매장은 새 청구월을 만들 수 없습니다":"청구액 미등록 · 부분월 또는 자동화 미설정 여부 확인");
       setText("#adminBillingOverall",`이 달 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 청구월 기준 수납액 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 입금 ${billingWon(overall.overpaid)}`);
       for(const row of data.receipts || []) $("#adminBillingReceipts").append(receiptItem(row));
       const history=$("#adminBillingHistory");
