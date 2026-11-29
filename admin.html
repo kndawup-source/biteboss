@@ -8,7 +8,7 @@
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
 <link href="./styles.css?v=1.0.3" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.5" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.6" rel="stylesheet"/>
 <script src="./app-config.js?v=1.0.3"></script>
 <script src="/vendor/supabase.js?v=1.0.3" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
@@ -77,10 +77,10 @@
 <div><span>차단/이상</span><strong id="statSuspicious">0</strong></div>
 </section></section>
 <section id="businessDashboard" class="admin-section-card admin-dashboard-section hidden" aria-labelledby="businessDashboardTitle">
-<div class="biz-heading"><div><h3 id="businessDashboardTitle">사업 현황</h3><p>계약과 매출, 미수금 및 처리할 업무를 확인합니다.</p></div><div class="business-toolbar"><label>청구 기준월 <input id="businessMonth" class="input" type="month" min="2000-01" max="2100-12"></label><button id="businessRefresh" class="secondary-btn" type="button">새로고침</button></div></div>
+<div class="biz-heading"><div><h3 id="businessDashboardTitle">사업 현황</h3><p>계약 및 청구·수납 관리</p></div><div class="business-toolbar"><label>청구 기준월 <input id="businessMonth" class="input" type="month" min="2000-01" max="2100-12"></label><button id="businessRefresh" class="secondary-btn" type="button">새로고침</button></div></div>
 <p id="businessStatus" aria-live="polite" class="field-help">조회 전</p>
-<div class="biz-group"><h4>선택월 청구·수납</h4><div class="business-metrics biz-primary"><div><span>선택월 청구액</span><strong id="biz-billed">—</strong></div><div><span>청구월 기준 수납액</span><strong id="biz-received">—</strong></div><div><span>미수금</span><strong id="biz-outstanding">—</strong></div><div><span>입금일 기준 수납액</span><strong id="biz-received_by_deposit_date">—</strong></div></div><div class="business-metrics biz-secondary"><div><span>초과 입금</span><strong id="biz-overpaid">—</strong></div></div></div>
-<div class="biz-panel biz-work"><div class="biz-panel-head"><h4>처리할 업무</h4><span id="bizIssueCount" class="field-help"></span></div><div id="businessIssues" class="business-rows business-issues"></div></div>
+<div class="biz-group"><h4>선택월 청구·수납</h4><div class="business-metrics biz-primary"><div><span>선택월 청구액</span><strong id="biz-billed">—</strong></div><div><span>청구월 기준 수납액</span><strong id="biz-received">—</strong></div><div><span>미수금</span><strong id="biz-outstanding">—</strong></div><div><span>입금일 기준 수납액</span><strong id="biz-received_by_deposit_date">—</strong></div></div><div class="business-metrics biz-overpaid"><div><span>초과 입금</span><strong id="biz-overpaid">—</strong></div></div></div>
+<div class="biz-panel biz-work"><div class="biz-panel-head"><h4>운영 점검</h4><span id="bizIssueCount" class="field-help"></span></div><div id="businessIssues" class="business-rows business-issues"></div></div>
 <div class="biz-columns"><div class="biz-group"><h4>매장 현황</h4><div class="business-metrics biz-secondary"><div><span>전체 매장</span><strong id="biz-stores">—</strong></div><div><span>활성 매장</span><strong id="biz-active">—</strong></div><div><span>제휴 매장</span><strong id="biz-partnered">—</strong></div></div></div><div class="biz-group"><h4>현재 계약 현황</h4><div class="business-metrics biz-secondary"><div><span>유효 PARTNER 계약</span><strong id="biz-current_partner">—</strong></div><div><span>유효 PRO 계약</span><strong id="biz-current_pro">—</strong></div><div><span>현재 유효 계약 월액 합계</span><strong id="biz-monthly_contract_krw">—</strong></div><div><span>협의 계약</span><strong id="biz-draft">—</strong></div><div><span>체결 기록</span><strong id="biz-signed">—</strong></div><div><span>종료 처리 계약</span><strong id="biz-ended">—</strong></div><div><span>기간 만료 계약</span><strong id="biz-expired">—</strong></div><div><span>7일 이내 만료</span><strong id="biz-due7">—</strong></div><div><span>30일 이내 만료</span><strong id="biz-due30">—</strong></div></div></div></div>
 <div class="biz-columns"><section class="biz-panel"><h4>30일 이내 계약 만료 예정</h4><p class="field-help">최대 30개 매장</p><div id="businessExpiry" class="business-rows "></div></section><section class="biz-panel"><h4>선택월 미수금 매장</h4><p class="field-help">미수금 상위 30개</p><div id="businessUnpaid" class="business-rows "></div></section></div><section class="biz-panel"><h4>최근 6개월 청구·수납 추이</h4><div id="businessTrend" class="business-rows "></div></section><section class="biz-panel"><h4>제휴 매장 성과</h4><p class="field-help">최근 30일 · 조회 계정·일 상위 30개 · 실제 방문이나 매출이 아닙니다.</p><div id="businessActivity" class="business-rows "></div></section><details class="biz-details"><summary>집계 기준 및 시스템 상태</summary><p class="field-help" id="businessNote"></p><p class="field-help" id="businessRetention"></p></details></section>
 <section class="admin-section-card admin-dashboard-section admin-performance-inline">
@@ -227,7 +227,7 @@
 </section>
 <section class="admin-section-card admin-registered-stores">
 <div class="admin-section-title admin-section-title-row">
-<div><h3>등록된 매장</h3><p>매장을 선택하면 기본 정보부터 사진·메뉴·혜택까지 수정할 수 있습니다.</p></div>
+<div><h3>등록된 매장</h3><p>매장 정보 및 제휴 상태 관리</p></div>
 <span class="admin-count-chip" id="adminStoreCount">0</span>
 </div>
 <div class="admin-store-toolbar">
@@ -773,6 +773,6 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=1.0.5"></script>
+<script src="./admin.js?v=1.0.6"></script>
 </body>
 </html>

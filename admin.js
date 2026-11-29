@@ -1045,12 +1045,15 @@
       if(issuesBox){
         const issues=Array.isArray(data.issues)?data.issues:null;
         setText("#bizIssueCount",issues?`${issues.length}${issues.length>=200?"+":""}건`:"미확인");
-        if(!issues){issuesBox.textContent="확인 필요 목록은 1.0.2 SQL 적용 후 표시됩니다.";}
+        if(!issues){issuesBox.textContent="점검 정보를 불러올 수 없습니다.";}
         else if(!issues.length){issuesBox.textContent="확인이 필요한 항목이 없습니다.";}
         else issues.forEach(item=>{
           const row=document.createElement("div"), text=document.createElement("span"), open=document.createElement("button");
-          text.textContent=`${issueLabel[item.kind]||item.kind} · ${item.name} · ${item.detail}`;
-          open.type="button"; open.className="text-btn"; open.textContent="매장 열기";
+          const heading=document.createElement("strong"), detail=document.createElement("small");
+          heading.textContent=`${item.name || "매장"} · ${issueLabel[item.kind]||item.kind}`;
+          detail.textContent=String(item.detail||"").replace(/\s*\(1\.0\.2 이전 설정\)/g,"");
+          text.append(heading,detail);
+          open.type="button"; open.className="text-btn"; open.textContent="확인";
           open.addEventListener("click",()=>void openStoreEditor(String(item.store_id)));
           row.append(text,open); issuesBox.append(row);
         });
@@ -1060,7 +1063,7 @@
       businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,Number(data.billing.stores)?"선택월에 미수금이 없습니다.":"선택월에 등록된 청구가 없습니다.",true);
       businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장을 등록하면 성과가 표시됩니다.",true);
       setText("#businessRetention",retentionStatusText(data.retention||null));
-      setText("#businessStatus","조회 완료");
+      setText("#businessStatus","");
     }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
   }
 
@@ -1321,7 +1324,7 @@
         .filter(Boolean)
         .some(value => String(value).toLowerCase().includes(query));
     });
-    setText("#adminStoreCount", stores.length);
+    setText("#adminStoreCount", query || adminStoreFilter !== "all" ? `${filtered.length.toLocaleString("ko-KR")} / ${stores.length.toLocaleString("ko-KR")}` : stores.length.toLocaleString("ko-KR"));
     const nav = $("#adminStorePagination");
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / ADMIN_PAGE_SIZE));
@@ -1345,15 +1348,15 @@
             </div>
           </div>
           <div class="admin-store-actions">
-            <button class="secondary-btn admin-store-edit-btn admin-action-btn" data-edit-store="${escapeAttr(store.id)}" type="button">매장 수정</button>
-            <button class="secondary-btn admin-banner-toggle admin-action-btn ${bannerEnabled ? "is-on" : ""}" data-banner-store="${escapeAttr(store.id)}" data-banner-enabled="${bannerEnabled ? "true" : "false"}" data-store-plan="${escapeAttr(plan)}" type="button">${isPartner && plan!=="pro" ? "PRO 전용 배너" : (bannerEnabled ? "배너 끄기" : "배너 켜기")}</button>
+            <button class="secondary-btn admin-store-edit-btn admin-action-btn" data-edit-store="${escapeAttr(store.id)}" type="button">수정</button>
+            <details class="store-more"><summary>더보기</summary><div class="store-more-actions"><button class="secondary-btn admin-banner-toggle admin-action-btn ${bannerEnabled ? "is-on" : ""}" data-banner-store="${escapeAttr(store.id)}" data-banner-enabled="${bannerEnabled ? "true" : "false"}" data-store-plan="${escapeAttr(plan)}" type="button">${isPartner && plan!=="pro" ? "PRO 전용 배너" : (bannerEnabled ? "배너 끄기" : "배너 켜기")}</button>
             ${isPartner
               ? `<a class="secondary-btn admin-action-btn" href="./store-admin.html">매장 어드민</a>`
               : `<button class="secondary-btn admin-action-btn" data-partner-store="${escapeAttr(store.id)}" type="button">제휴 전환</button>`}
             <button class="secondary-btn admin-action-btn ${store.status === "active" ? "danger-text" : ""}" data-toggle-store="${escapeAttr(store.id)}" type="button">${store.status === "active" ? "비활성화" : "활성화"}</button>
-            <button class="secondary-btn admin-action-btn danger-text" data-delete-store="${escapeAttr(store.id)}" type="button">삭제</button>
+            <button class="secondary-btn admin-action-btn danger-text" data-delete-store="${escapeAttr(store.id)}" type="button">삭제</button></div></details>
           </div>
-          ${activationCodes.has(String(store.id)) ? (() => { const item = activationCodes.get(String(store.id)); return `<div class="activation-result" data-activation-result="${escapeAttr(store.id)}"><strong>직원 활성화 코드</strong><code>${escapeHtml(item.code)}</code><button class="secondary-btn" data-copy-code="${escapeAttr(item.code)}" type="button">코드 복사</button><p>${escapeHtml(item.expires || "7일 안에 매장 어드민에서 ID/PIN을 등록합니다.")}</p></div>`; })() : `<div class="activation-result hidden" data-activation-result="${escapeAttr(store.id)}"></div>`}
+          ${activationCodes.has(String(store.id)) ? (() => { const item = activationCodes.get(String(store.id)); return `<details class="activation-result" data-activation-result="${escapeAttr(store.id)}"><summary>직원 활성화 코드 확인</summary><div class="activation-code-line"><code>${escapeHtml(item.code)}</code><button class="secondary-btn" data-copy-code="${escapeAttr(item.code)}" type="button">복사</button></div><p>${escapeHtml(item.expires || "7일 안에 매장 어드민에서 ID/PIN을 등록합니다.")}</p></details>`; })() : `<div class="activation-result hidden" data-activation-result="${escapeAttr(store.id)}"></div>`}
         </article>`;
     }).join("") || `<div class="admin-empty">${query ? "검색 결과가 없습니다." : "등록된 매장이 없습니다."}</div>`;
 
