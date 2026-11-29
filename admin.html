@@ -8,7 +8,7 @@
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
 <link href="./styles.css?v=1.0.3" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.8" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.11" rel="stylesheet"/>
 <script src="./app-config.js?v=1.0.3"></script>
 <script src="/vendor/supabase.js?v=1.0.3" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
@@ -85,8 +85,8 @@
 </div>
 <section class="bb-operations"><div class="bb-section-heading"><h4>운영 점검</h4><span id="bizIssueCount" class="bb-count"></span></div><div class="bb-issue-head" aria-hidden="true"><span>매장</span><span>확인 사항</span><span></span></div><div id="businessIssues" class="business-rows business-issues"></div></section>
 <div class="bb-biz-top bb-lower"><section class="bb-store-summary"><h4>매장 현황 <small>오늘 기준</small></h4><div class="business-metrics bb-store-main"><div><span>제휴 매장</span><strong id="biz-partnered">—</strong></div><div><span>전체 매장</span><strong id="biz-stores">—</strong></div><div><span>활성 매장</span><strong id="biz-active">—</strong></div></div><div class="bb-progress bb-store-progress" role="img" aria-label="제휴 비율 미확인"><div id="bizPartnerBar"></div></div><p id="bizPartnerCaption" class="bb-progress-caption"></p></section><section class="bb-expiry-summary"><h4>계약 만료 예정 <small>오늘 기준</small></h4><div class="business-metrics bb-contract-pair"><div><span>7일 이내</span><strong id="biz-due7">—</strong></div><div><span>30일 이내</span><strong id="biz-due30">—</strong></div></div><div id="businessExpiry" class="business-rows"></div></section></div>
-<div class="bb-biz-top bb-lower"><section class="bb-detail-section"><h4>최근 6개월 청구·수납</h4><div id="businessTrend" class="business-rows"></div></section><section class="bb-detail-section"><h4>선택월 미수금 매장</h4><div id="businessUnpaid" class="business-rows"></div></section></div>
-<section class="bb-detail-section"><h4>제휴 매장 성과 <small>최근 30일 · 조회 계정·일 상위 30개</small></h4><div id="businessActivity" class="business-rows"></div><p class="field-help">조회 및 혜택 확인 지표이며 실제 방문이나 매출이 아닙니다.</p></section><details class="biz-details"><summary>집계 기준 및 시스템 상태</summary><p class="field-help" id="businessNote"></p><p class="field-help" id="businessRetention"></p></details></section>
+<section class="bb-detail-section bb-report-section"><h4>최근 6개월 청구·수납 <small>선택월 포함</small></h4><div id="businessTrend" class="bb-report-content"></div></section><section class="bb-detail-section bb-report-section"><h4>선택월 미수금 매장</h4><div id="businessUnpaid" class="bb-report-content"></div></section>
+<section class="bb-detail-section bb-report-section"><h4>제휴 매장 성과 <small>최근 30일 · 회원 조회 계정·일 상위 30곳</small></h4><div id="businessActivity" class="bb-report-content"></div><p class="field-help">조회 및 혜택 확인 지표이며 실제 방문이나 매출이 아닙니다.</p></section><details class="biz-details"><summary>집계 기준 및 시스템 상태</summary><p class="field-help" id="businessNote"></p><p class="field-help" id="businessRetention"></p></details></section>
 <section class="admin-section-card admin-dashboard-section admin-performance-inline">
 <div class="section-head"><h3>성과</h3><span>기간별 사용자 행동 · 제휴 효과</span></div>
 <section aria-label="성과 기간 설정" class="analytics-toolbar admin-section-card">
@@ -777,6 +777,6 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=1.0.8"></script>
+<script src="./admin.js?v=1.0.11"></script>
 </body>
 </html>

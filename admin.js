@@ -369,6 +369,13 @@
     $("#refreshAccessAnalytics")?.addEventListener("click", () => loadAccessAnalytics(resolveAnalyticsPeriod()));
 
     $$('[data-close-store-editor]').forEach(node => node.addEventListener('click', closeStoreEditor));
+    document.addEventListener("keydown", event=>{
+      if(event.key!=="Escape" || event.defaultPrevented) return;
+      const editor=$("#adminStoreEditor");
+      if(!editor || editor.classList.contains("hidden")) return;
+      if(!$("#adminReceiptAdjustForm")?.classList.contains("hidden") && $("#adminReceiptAdjustForm")?.offsetParent){ closeReceiptAdjust(); return; }
+      event.preventDefault(); closeStoreEditor();
+    });
     $("#adminStoreEditForm")?.addEventListener("submit", saveAdminStoreInfo);
     $("#adminPhotoForm")?.addEventListener("submit", addAdminStorePhoto);
     $("#adminVideoForm")?.addEventListener("submit", saveAdminStoreVideo);
@@ -1019,6 +1026,59 @@
     for(const row of (Array.isArray(rows)?rows:[])){const el=document.createElement("div"), copy=document.createElement("span");copy.textContent=format(row);el.append(copy);if(linkStores && row.store_id){const open=document.createElement("button");open.type="button";open.className="text-btn";open.textContent="매장 열기";open.addEventListener("click",()=>void openStoreEditor(String(row.store_id)));el.append(open);}box.append(el);}
     if(!Array.isArray(rows)||!rows.length)box.textContent=empty;
   }
+  // Business detail views use returned aggregates only; missing values are not zero.
+  const bizNum=value=>value==null || value==="" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const bizMoney=value=>bizNum(value)===null?"—":billingWon(value);
+  const bizCount=value=>bizNum(value)===null?"—":Number(value).toLocaleString("ko-KR");
+  function bizEmpty(box, title, detail=""){
+    const el=document.createElement("section"); el.className="bb-data-empty";
+    const heading=document.createElement("strong"); heading.textContent=title; el.append(heading);
+    if(detail){const p=document.createElement("p");p.textContent=detail;el.append(p);}
+    box.replaceChildren(el);
+  }
+  function renderBusinessTrend(rows){
+    const box=$("#businessTrend"); if(!box)return;
+    const items=Array.isArray(rows)?rows:[];
+    if(!items.length){bizEmpty(box,"청구 추이를 확인할 수 없습니다.");return;}
+    if(items.every(r=>bizNum(r.stores)===0)){bizEmpty(box,"최근 6개월 청구 기록이 없습니다.","청구가 등록되면 월별 청구액과 수납액을 비교할 수 있습니다.");return;}
+    const max=Math.max(1,...items.filter(r=>Number(r.stores)>0).flatMap(r=>[bizNum(r.billed)||0,bizNum(r.received)||0]));
+    const shortMoney=n=> n>=100000000?`${(n/100000000).toLocaleString("ko-KR",{maximumFractionDigits:1})}억`:n>=10000?`${(n/10000).toLocaleString("ko-KR",{maximumFractionDigits:1})}만`:n.toLocaleString("ko-KR");
+    const bars=items.map(r=>{
+      const m=String(r.month||"").slice(0,7), count=bizNum(r.stores), billed=bizNum(r.billed), received=bizNum(r.received);
+      const known=count>0 && billed!==null && received!==null && billed>=0 && received>=0;
+      const label=`${m} · ${known?`청구 ${bizMoney(billed)}, 수납 ${bizMoney(received)}`:count===0?"청구 미등록":"자료 미확인"}`;
+      return `<div class="bb-chart-month" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><div class="bb-chart-pair">${known?`<i class="bb-bar-billed" style="height:${billed/max*100}%"></i><i class="bb-bar-received" style="height:${received/max*100}%"></i>${billed===0&&received===0?'<span class="bb-chart-zero">0</span>':''}`:`<span class="bb-chart-missing">${count===0?"미등록":"—"}</span>`}</div><span class="bb-chart-month-label">${escapeHtml(m.slice(5))}월</span></div>`;
+    }).join("");
+    box.innerHTML=`<div class="bb-chart-legend"><span><i class="bb-bar-billed"></i>청구액</span><span><i class="bb-bar-received"></i>수납액</span><span>단위: 원</span></div><div class="bb-chart-layout"><div class="bb-chart-scale" aria-hidden="true"><span>${shortMoney(max)}</span><span>${shortMoney(max/2)}</span><span>0</span></div><div class="bb-chart-plot" role="group" aria-label="최근 6개월 월별 청구액과 수납액">${bars}</div></div><details class="bb-trend-details"><summary>월별 금액 보기</summary></details>`;
+    renderBusinessTable(box.querySelector("details"),items,[{label:"청구월",get:r=>String(r.month||"").slice(0,7)},{label:"청구액",num:true,get:r=>Number(r.stores)>0?bizMoney(r.billed):"—"},{label:"수납액",num:true,get:r=>Number(r.stores)>0?bizMoney(r.received):"—"},{label:"상태",get:r=>bizNum(r.stores)===0?"미등록":bizNum(r.stores)===null?"미확인":`${bizCount(r.stores)}곳`}],false);
+  }
+  function renderBusinessTable(box,rows,cols,links=true){
+    const wrap=document.createElement("div");wrap.className="bb-table-wrap";wrap.tabIndex=0;wrap.setAttribute("role","region");wrap.setAttribute("aria-label","상세 내역 표");
+    const table=document.createElement("table");table.className="bb-data-table";
+    const head=table.createTHead().insertRow();
+    for(const col of cols){const th=document.createElement("th");th.scope="col";th.textContent=col.label;if(col.num)th.className="bb-num";head.append(th);}
+    if(links){const th=document.createElement("th");th.scope="col";th.textContent="관리";head.append(th);}
+    const body=table.createTBody();
+    for(const item of rows){const tr=body.insertRow();for(const col of cols){const td=tr.insertCell();td.textContent=col.get(item);if(col.num)td.classList.add("bb-num");if(col.due)td.classList.add("bb-due");}if(links){const td=tr.insertCell();const open=document.createElement("button");open.type="button";open.className="text-btn bb-table-open";open.textContent="매장 관리";open.disabled=!item.store_id;open.addEventListener("click",()=>void openStoreEditor(String(item.store_id)));td.append(open);}}
+    wrap.append(table);box.append(wrap);
+  }
+  function renderBusinessUnpaid(data){
+    const box=$("#businessUnpaid");if(!box)return;
+    const rows=Array.isArray(data.unpaid)?data.unpaid:null, billing=data.billing||{};
+    if(!rows){bizEmpty(box,"미수금 내역을 확인할 수 없습니다.");return;}
+    if(!rows.length){bizNum(billing.stores)===0?bizEmpty(box,"선택월 청구 미등록","청구 등록 후 미수금이 표시됩니다."):bizEmpty(box,"표시할 미수금 매장이 없습니다.");return;}
+    box.replaceChildren();const summary=document.createElement("div");summary.className="bb-data-summary";
+    summary.innerHTML=`<span>선택월 미수금 합계</span><strong>${escapeHtml(bizMoney(billing.outstanding))}</strong><span>미수 매장 ${escapeHtml(bizCount(billing.unpaid_count))}곳</span>`;box.append(summary);
+    renderBusinessTable(box,rows,[{label:"매장",get:r=>r.name||"매장"},{label:"청구액",num:true,get:r=>bizMoney(r.billed_krw)},{label:"수납액",num:true,get:r=>bizMoney(r.received)},{label:"미수금",num:true,due:true,get:r=>bizMoney(r.outstanding)}]);
+    if(bizNum(billing.unpaid_count)>rows.length){const p=document.createElement("p");p.className="bb-table-note";p.textContent=`미수금 상위 ${rows.length}곳 표시`;box.append(p);}
+  }
+  function renderBusinessActivity(rows){
+    const box=$("#businessActivity");if(!box)return;
+    if(!Array.isArray(rows)){bizEmpty(box,"제휴 성과를 확인할 수 없습니다.");return;}
+    if(!rows.length){bizEmpty(box,"표시할 제휴 매장 성과가 없습니다.");return;}
+    box.replaceChildren();
+    renderBusinessTable(box,rows,[{label:"매장",get:r=>r.name||"매장"},{label:"회원 조회 계정·일",num:true,get:r=>bizCount(r.account_days)},{label:"게스트 조회 계정·일",num:true,get:r=>bizCount(r.anonymous_account_days)},{label:"혜택 확인",num:true,get:r=>bizCount(r.redemptions)}]);
+  }
   function retentionStatusText(retention){
     if(!retention) return "자동 정리 상태 미확인";
     const fmt=value=>{const at=value?new Date(value):null;return at&&Number.isFinite(at.getTime())?at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"";};
@@ -1072,10 +1132,10 @@
           });
         }
       }
-      businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
+      renderBusinessTrend(data.trend);
       businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"30일 이내 만료 예정 계약이 없습니다.",true);
-      businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,Number(data.billing.stores)?"선택월에 미수금이 없습니다.":"선택월에 등록된 청구가 없습니다.",true);
-      businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장을 등록하면 성과가 표시됩니다.",true);
+      renderBusinessUnpaid(data);
+      renderBusinessActivity(data.activity);
       setText("#businessRetention",retentionStatusText(data.retention||null));
       setText("#businessStatus","");
     }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
@@ -1514,9 +1574,9 @@
         const valid = qr && (!qr.expires_at || new Date(qr.expires_at).getTime()>Date.now());
         const link = valid ? `${location.origin}${location.pathname.replace(/admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(qr.token)}` : "";
         return `<article class="admin-qr-row">
-          <div class="admin-qr-main"><div class="admin-qr-head"><div><strong>${escapeHtml(store.name)}</strong><p>${escapeHtml([store.city,store.district].filter(Boolean).join(" ")||"정식 제휴")}</p></div><span class="admin-qr-state ${qr ? "is-active" : ""}">${valid ? "사용 가능" : qr ? "만료" : "미발급"}</span></div>
-          ${link ? `<details class="admin-qr-data"><summary>QR 링크 상세</summary><div><span>토큰</span><code>${escapeHtml(qr.token)}</code></div><div><span>링크</span><p>${escapeHtml(link)}</p></div></details>` : ""}</div>
+          <div class="admin-qr-main"><div class="admin-qr-head"><div class="admin-qr-identity"><strong>${escapeHtml(store.name)}</strong><span class="admin-qr-state ${qr ? "is-active" : ""} ${valid ? "is-valid" : ""}">${valid ? "사용 가능" : qr ? "만료" : "미발급"}</span></div><p>${escapeHtml([store.city,store.district].filter(Boolean).join(" ")||"정식 제휴")}</p></div></div>
           <div class="admin-qr-actions">${link ? `<button class="secondary-btn" data-copy="${escapeAttr(link)}" type="button">링크 복사</button>` : ""}<button class="secondary-btn" data-rotate="${escapeAttr(store.id)}" type="button">${qr ? "재발급" : "QR 발급"}</button></div>
+          ${link ? `<details class="admin-qr-data"><summary>QR 링크 상세</summary><dl class="qr-detail-fields"><dt>토큰</dt><dd><code>${escapeHtml(qr.token)}</code></dd><dt>링크</dt><dd>${escapeHtml(link)}</dd></dl></details>` : ""}
         </article>`;
       }).join("") || `<div class="admin-empty">${query?"검색 결과가 없습니다.":"QR 발급 대상 제휴 매장이 없습니다."}</div>`;
       box.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = async () => { try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "복사됨"; } catch { alert("링크를 복사하지 못했습니다. QR 링크 상세에서 확인해주세요."); } });
@@ -2347,19 +2407,20 @@
   function closeStoreEditor(){
     ++storeEditorEpoch; ++storeEditorRequest;
     ++contractRequest; contractRevision = null; contractStoreId = null;
+    // Hide first and invalidate requests: no stale response may reopen the editor.
+    editingStoreId = null;
+    editingStoreBundle = null;
+    const editor = $("#adminStoreEditor");
+    if(editor?.contains(document.activeElement)) document.activeElement.blur();
+    editor?.classList.add("hidden");
+    editor?.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("admin-editor-open");
     $("#adminContractForm")?.reset();
     $("#adminContractSection")?.classList.add("hidden");
     setText("#adminContractSummary", "계약 정보 미확인");
-    for(const key of ["State","Fee","Period"]) setText("#contract"+key,"—");
-    setText("#contractPartnerState",store?.partnership_status==="partnered"?"제휴 중":partnershipLabel(store?.partnership_status));
-    syncContractPlan(store,editingStoreBundle?.plan);
+    for(const key of ["State","Fee","Period","PartnerState","Plan"]) setText("#contract"+key,"—");
     setText("#adminContractStatus", "");
     resetBilling();
-    editingStoreId = null;
-    editingStoreBundle = null;
-    $("#adminStoreEditor")?.classList.add("hidden");
-    $("#adminStoreEditor")?.setAttribute("aria-hidden", "true");
-    document.body.classList.remove("admin-editor-open");
   }
 
   const STORE_DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];
