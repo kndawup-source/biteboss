@@ -2,6 +2,9 @@
   "functions": {
     "api/store-seo.js": {
       "includeFiles": "index.html"
+    },
+    "api/discover.js": {
+      "includeFiles": "index.html"
     }
   },
   "headers": [

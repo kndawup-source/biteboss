@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.0";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.1";
 
   const isNative = (() => {
     try{
@@ -15,7 +15,7 @@
   const localAsset = path => {
     const clean=String(path || "").replace(/^\.\//,"");
     const base=isNative ? "./" : "/";
-    return `${base}${clean}?v=${encodeURIComponent(ASSET_VERSION)}`;
+    return { url:`${base}${clean}?v=${encodeURIComponent(ASSET_VERSION)}` };
   };
 
   const CDN = Object.freeze({
@@ -34,12 +34,26 @@
     }
   };
 
+  // Download starts for every script at once; execution order is kept below.
+  // A preload with the same URL, integrity and CORS mode is reused by the
+  // matching <script>, so nothing is fetched twice.
+  const preloadScript = dep => {
+    try{
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "script";
+      link.href = dep.url;
+      applyIntegrity(link, dep);
+      document.head.appendChild(link);
+    }catch{}
+  };
+
   const loadScript = dep => new Promise((resolve, reject) => {
-    const src = typeof dep === "string" ? dep : dep.url;
+    const src = dep.url;
     const script = document.createElement("script");
     script.src = src;
     script.async = false;
-    applyIntegrity(script, typeof dep === "string" ? null : dep);
+    applyIntegrity(script, dep);
     script.onload = () => resolve(src);
     script.onerror = () => {
       script.remove();
@@ -71,34 +85,53 @@
     }
   };
 
+  // Web builds load exact, integrity-checked CDN versions. The hashes match the
+  // npm tarballs pinned in package.json / package-lock.json (see
+  // scripts/vendor.mjs for the native copies).
+  const deps = isNative ? {
+    leafletCss:{ url:"./vendor/leaflet.css" },
+    supabase:{ url:"./vendor/supabase.js" },
+    scanner:{ url:"./vendor/html5-qrcode.min.js" },
+    qrcode:{ url:"./vendor/qrcode.min.js" },
+    leaflet:{ url:"./vendor/leaflet.js" }
+  } : CDN;
+
+  // Execution order (dependencies):
+  //   app-config.js            -> read by supabase.js
+  //   supabase-js, html5-qrcode, qrcodejs, leaflet (independent libraries)
+  //   supabase.js              -> needs app-config + supabase-js
+  //   core-utils.js            -> shared helpers for every module below
+  //   runtime-api.js           -> needs supabase.js + core-utils
+  //   auth-session.js          -> needs runtime-api
+  //   store-discovery.js, store-maps.js (leaflet), game-capture.js (html5-qrcode),
+  //   ranking.js, ads.js       -> register on the shared bridge
+  //   app.js                   -> wires everything; must run last
+  const ORDER = Object.freeze([
+    localAsset("./app-config.js"),
+    deps.supabase,
+    deps.scanner,
+    deps.qrcode,
+    deps.leaflet,
+    localAsset("./supabase.js"),
+    localAsset("./core-utils.js"),
+    localAsset("./runtime-api.js"),
+    localAsset("./auth-session.js"),
+    localAsset("./store-discovery.js"),
+    localAsset("./store-maps.js"),
+    localAsset("./game-capture.js"),
+    localAsset("./ranking.js"),
+    localAsset("./ads.js"),
+    localAsset("./app.js")
+  ]);
+
   (async () => {
-    // Web builds load exact, integrity-checked CDN versions. The hashes match the
-    // npm tarballs pinned in package.json / package-lock.json (see
-    // scripts/vendor.mjs for the native copies).
-    const deps = isNative ? {
-      leafletCss:{ url:"./vendor/leaflet.css" },
-      supabase:{ url:"./vendor/supabase.js" },
-      scanner:{ url:"./vendor/html5-qrcode.min.js" },
-      qrcode:{ url:"./vendor/qrcode.min.js" },
-      leaflet:{ url:"./vendor/leaflet.js" }
-    } : CDN;
-
-    await loadCss(deps.leafletCss);
-
-    await loadScript(localAsset("./app-config.js"));
-    await loadScript(deps.supabase);
-    await loadScript(deps.scanner);
-    await loadScript(deps.qrcode);
-    await loadScript(deps.leaflet);
-    await loadScript(localAsset("./supabase.js"));
-    await loadScript(localAsset("./core-utils.js"));
-    await loadScript(localAsset("./runtime-api.js"));
-    await loadScript(localAsset("./auth-session.js"));
-    await loadScript(localAsset("./store-discovery.js"));
-    await loadScript(localAsset("./store-maps.js"));
-    await loadScript(localAsset("./game-capture.js"));
-    await loadScript(localAsset("./ranking.js"));
-    await loadScript(localAsset("./ads.js"));
-    await loadScript(localAsset("./app.js"));
+    const css = loadCss(deps.leafletCss);
+    css.catch(() => {});
+    ORDER.forEach(preloadScript);
+    // Scripts run one after another in ORDER. A failed script stops the chain,
+    // so app.js never starts with a missing dependency.
+    for(let i = 0; i < ORDER.length - 1; i += 1) await loadScript(ORDER[i]);
+    await css;
+    await loadScript(ORDER[ORDER.length - 1]);
   })().catch(fatal);
 })();

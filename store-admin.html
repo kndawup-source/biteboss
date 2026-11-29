@@ -5,12 +5,12 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>BiteBoss Store Admin</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.0" />
-  <script src="./app-config.js?v=1.0.0"></script>
+  <link rel="stylesheet" href="./styles.css?v=1.0.1" />
+  <script src="./app-config.js?v=1.0.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="./supabase.js?v=1.0.0"></script>
+  <script src="./supabase.js?v=1.0.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.0" />
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.1" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -91,7 +91,7 @@
           <div class="store-impact-metric pro-feature" data-pro-feature="repeat"><div class="pro-feature-head"><span>게임 재방문자</span><b>PRO</b></div><strong id="impactRepeat">—</strong><small id="impactRepeatDelta">PRO에서 사용</small></div>
           <div class="store-impact-metric pro-feature" data-pro-feature="benefits"><div class="pro-feature-head"><span>혜택 사용 확인</span><b>PRO</b></div><strong id="impactBenefits">—</strong><small id="impactBenefitsDelta">PRO에서 사용</small></div>
         </div>
-        <div class="store-section-head impact-detail-head"><div><h3>매장 상세 조회</h3><p>제휴 매장 상세를 연 인증 계정(게스트 포함) 기준 · 한국 시간 · 같은 계정의 하루 반복 조회는 1회로 집계</p></div><button id="storeReportOpen" class="text-btn" type="button">월별 보고서</button><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button></div>
+        <div class="store-section-head impact-detail-head"><div><h3>매장 상세 조회</h3><p>제휴 매장 상세를 연 회원 계정 기준(게스트 계정은 제외·별도 표기) · 한국 시간 · 같은 계정의 하루 반복 조회는 1회로 집계</p></div><button id="storeReportOpen" class="text-btn" type="button">월별 보고서</button><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button></div>
         <div class="store-impact-grid impact-detail-grid">
           <div class="store-impact-metric"><span>조회 계정·일</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta">—</small></div>
           <div class="store-impact-metric"><span>고유 조회 계정</span><strong id="impactDetailUsers">—</strong><small id="impactDetailUsersDelta">—</small></div>
@@ -350,6 +350,6 @@
   <p id="storeReportStatus" role="status" aria-live="polite"></p>
   <article id="storeReportContent" hidden><header><p class="report-brand">DASAFT · BITEBOSS</p><h2 id="storeReportTitle">월별 마케팅 성과 보고서</h2><h3 id="storeReportName"></h3><p id="storeReportPeriod"></p></header><div id="storeReportMetrics" class="report-metrics"></div><h3>일별 매장 상세 조회</h3><div id="storeReportChart" class="report-chart"></div><table class="report-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="storeReportRows"></tbody></table><h3>집계 기준 및 한계</h3><p id="storeReportNotes"></p><p>게임 방문의 달력 월별 원자료, 실제 방문객, 매출 및 혜택 사용률은 이 보고서에서 제공하지 않습니다. 저장 기록은 수집 연속성을 보장하지 않습니다.</p></article>
 </dialog>
-<script src="./store-admin.js?v=1.0.0"></script>
+<script src="./store-admin.js?v=1.0.1"></script>
 </body>
 </html>

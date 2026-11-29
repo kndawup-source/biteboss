@@ -474,8 +474,9 @@ test('benefit passes keep role checks and expose a server-issued code only for r
   assert.match(app, /isDefaultBossPass \? "" : benefitPassToken\(data\)/);
   assert.match(app, /!token \|\| !Number\.isFinite\(expiresAt\)/);
   assert.match(app, /setText\("#benefitPassCode", ""\)/);
-  assert.match(read('store-admin.js'), /rpc\("biteboss_store_redeem_offer_pass_v850"/);
-  assert.match(read('store-admin.js'), /data\.recorded!==true/);
+  assert.match(read('store-admin.js'), /rpc\("biteboss_store_redeem_offer_pass_v101",\{\s*p_store_id:storeId,p_token:token,p_request_id:requestId/);
+  assert.match(read('store-admin.js'), /rpc\("biteboss_store_redeem_offer_pass_v850",\{p_store_id:storeId,p_token:token\}\)/, 'fallback for databases without 1.0.1 SQL');
+  assert.match(read('store-admin.js'), /data\.ok===true && data\.recorded===true/);
   assert.match(app, /sb\.rpc\("biteboss_create_offer_pass"/);
   assert.match(app, /openBenefitPassScreen\(data, offerId\)/);
   assert.match(app, /ROLE_REQUIRED/);

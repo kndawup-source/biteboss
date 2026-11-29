@@ -15,7 +15,7 @@ begin
     ) v(sig, definer, lock_prefix)
   loop
     if to_regprocedure(r.sig) is null then raise exception 'FAIL 82.90-1a: % missing', r.sig; end if;
-    if (select prosecdef from pg_proc where oid = to_regprocedure(r.sig)) <> r.definer then
+    if (select prosecdef from pg_proc where oid = to_regprocedure(r.sig)) is distinct from r.definer then
       raise exception 'FAIL 82.90-1b: % security mode changed', r.sig;
     end if;
     if position('pg_advisory_xact_lock' in (select prosrc from pg_proc where oid = to_regprocedure(r.sig))) = 0

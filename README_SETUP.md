@@ -1,3 +1,22 @@
+# BiteBoss 1.0.1 안정화 업데이트 적용 순서
+
+운영 DB에 82.91, 84.0~90.0 SQL이 적용된 상태를 전제로 합니다. 기존 데이터는 변경·삭제하지 않는 추가 마이그레이션입니다.
+
+1. `sql/biteboss-1.0.1-preflight.sql` 실행 (읽기 전용).
+   - P1: 구버전 혜택 RPC(`biteboss_store_redeem_offer_pass`)를 직접 호출하는 SECURITY INVOKER 함수가 있으면 권한 회수를 보류하고 WARNING을 냅니다.
+   - P2: `biteboss_event_logs`의 사용자 컬럼과 최근 이벤트 종류를 확인합니다. 방문·점령 광고 전환은 이 로그로만 인정됩니다.
+2. `sql/biteboss-1.0.1-stabilization.sql` 실행. 같은 파일을 다시 실행해도 결과가 같습니다.
+   - pg_cron이 없으면 보관 기간 자동 정리가 예약되지 않는다는 WARNING이 나옵니다. 이 경우 `select public.biteboss_store_detail_retention_v101();`를 매일 실행하도록 별도 예약해야 합니다.
+3. `sql/biteboss-1.0.1-verification.sql` 실행 (읽기 전용, V1~V9 기대값 주석 참고).
+4. 웹 배포. SQL 적용 전에 배포해도 매장 관리자 혜택 확인은 v850으로, `/discover` 매장 링크는 `/store/<uuid>`(정식 주소로 308 이동)로 동작합니다.
+5. 문제가 있으면 `sql/biteboss-1.0.1-rollback.sql`로 1.0.0 함수 정의를 복구합니다. 새 테이블과 취소·정정 이력은 보존됩니다.
+
+삭제 파일: `api/store-page.js`, `ui-helpers.js`, `capacitor.config.ts` (`capacitor.config.json`이 같은 설정을 유지).
+
+DB 테스트: `npm run test:db` (PostgreSQL 16, 모의 Supabase 스키마). 테스트 강도 확인: `bash test/db/mutation-checks-1.0.1.sh`.
+
+---
+
 # BiteBoss 0.82.89 안정화 업데이트 적용 순서
 
 1. Supabase SQL Editor에서 `sql/biteboss-82.89-stabilization.sql` 실행 (기존 데이터 변경 없음, 추가만 함).

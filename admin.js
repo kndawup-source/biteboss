@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.1" } }
       })
     : null;
 
@@ -30,6 +30,7 @@
     "biteboss_admin_billing_get_v880",
     "biteboss_admin_billing_save_v880",
     "biteboss_admin_billing_receipt_v880",
+    "biteboss_admin_billing_receipt_adjust_v101",
     "biteboss_admin_has_capability_v8217",
     "biteboss_admin_require_capability_v8217",
     "biteboss_admin_config_upsert_v8217",
@@ -73,7 +74,7 @@
   let contractRevision = null;
   let contractStoreId = null;
   let businessSeq=0;
-  let billingSeq=0, billingContext=null, billingBusy=false;
+  let billingSeq=0, billingContext=null, billingBusy=false, receiptAdjustTarget=null;
   let sharedStoreSettingsTimer = null;
   let sharedStoreSettingsBusy = false;
   let adminSeoSyncSignature = "";
@@ -371,6 +372,13 @@
     $("#adminBillingMonth")?.addEventListener("change", loadBilling);
     $("#adminBillingForm")?.addEventListener("submit", e=>saveBilling(e,false));
     $("#adminReceiptForm")?.addEventListener("submit", e=>saveBilling(e,true));
+    $("#adminReceiptAdjustForm")?.addEventListener("submit", adjustReceipt);
+    $("#adminReceiptAdjustCancel")?.addEventListener("click", closeReceiptAdjust);
+    $("#adminReceiptAdjustForm")?.elements?.action?.addEventListener("change", syncReceiptAdjustAction);
+    $("#adminBillingReceipts")?.addEventListener("click", event=>{
+      const button=event.target?.closest?.("[data-receipt-adjust]");
+      if(button) openReceiptAdjust(button.dataset.receiptAdjust, button.dataset.reference);
+    });
     $("#adminContractForm")?.addEventListener("submit", saveAdminContract);
     $("#adminContractRefresh")?.addEventListener("click", () => loadAdminContract(editingStoreBundle?.store));
     $("#adminPartnerPromotionForm")?.addEventListener("submit", saveAdminPartnerPromotion);
@@ -979,7 +987,7 @@
     ++businessSeq;
     $$("#businessDashboard .business-metrics strong").forEach(el=>el.textContent="—");
     for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity"]) $(id)?.replaceChildren();
-    setText("#businessNote",""); setText("#businessStatus","조회 전");
+    setText("#businessNote",""); setText("#businessRetention",""); setText("#businessStatus","조회 전");
   }
   function businessRows(selector, rows, format, empty){
     const box=$(selector); if(!box)return;
@@ -1007,7 +1015,9 @@
       businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
       businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"만료 예정 없음");
       businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,"미수금 기록 없음");
-      businessRows("#businessActivity",data.activity,r=>`${r.name} · 조회 계정·일 ${r.account_days} · 혜택 확인 ${r.redemptions}`,"제휴 매장 없음");
+      businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장 없음");
+      const retention=data.retention||null, lastRun=retention?.last_run_at?new Date(retention.last_run_at):null;
+      setText("#businessRetention",retention?`상세 조회 원본 보관 ${Number(retention.retention_days)||"—"}일 · 자동 정리 마지막 실행 ${lastRun&&Number.isFinite(lastRun.getTime())?lastRun.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"기록 없음(작업 등록 확인 필요)"}`:"자동 정리 상태 미확인");
       setText("#businessStatus","조회 완료");
     }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
   }
@@ -2487,12 +2497,122 @@
   }
 
   function billingButtons(){
-    const bill=$("#adminBillingForm"), receipt=$("#adminReceiptForm");
+    const bill=$("#adminBillingForm"), receipt=$("#adminReceiptForm"), adjust=$("#adminReceiptAdjustForm");
     if(bill) bill.querySelector('[type="submit"]').disabled=billingBusy || !billingContext;
     if(receipt) receipt.querySelector('[type="submit"]').disabled=billingBusy || !billingContext?.hasBill;
+    if(adjust) adjust.querySelector('[type="submit"]').disabled=billingBusy || !billingContext || !receiptAdjustTarget;
+    $$("#adminBillingReceipts [data-receipt-adjust]").forEach(button=>{button.disabled=billingBusy || !billingContext;});
+  }
+  const RECEIPT_STATUS_LABEL={active:"정상",corrected:"정정됨",voided:"취소됨"};
+  function receiptItem(row){
+    const li=document.createElement("li"), main=document.createElement("span");
+    const status=String(row?.status || "active"), effective=Number(row?.effective_amount_krw ?? row?.amount_krw);
+    const amount=Number(row?.amount_krw);
+    li.dataset.status=status;
+    main.textContent=status==="active"
+      ? `${row.received_on} · ${billingWon(amount)} · ${row.reference}`
+      : `${row.received_on} · ${status==="voided"?`취소 (원 기록 ${billingWon(amount)})`:`${billingWon(effective)} (원 기록 ${billingWon(amount)})`} · ${row.reference} · ${RECEIPT_STATUS_LABEL[status] || status}`;
+    li.append(main);
+    if(row?.last_reason){
+      const note=document.createElement("small");
+      const at=row.last_processed_at?new Date(row.last_processed_at):null;
+      const when=at && Number.isFinite(at.getTime())?at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"";
+      note.textContent=` · 사유: ${row.last_reason}${when?` · ${when}`:""}`;
+      li.append(note);
+    }
+    if(status!=="voided" && Number.isSafeInteger(Number(row?.adjustment_count ?? 0))){
+      for(const [action,label] of [["correct","정정"],["void","취소"]]){
+        const button=document.createElement("button");
+        button.type="button"; button.className="text-btn"; button.textContent=label;
+        button.dataset.receiptAdjust=action; button.dataset.reference=String(row.reference);
+        button.dataset.expected=String(Number(row.adjustment_count ?? 0));
+        button.dataset.effective=String(effective);
+        li.append(button);
+      }
+    }
+    return li;
+  }
+  function syncReceiptAdjustAction(){
+    const form=$("#adminReceiptAdjustForm"); if(!form) return;
+    const correct=form.elements.action.value==="correct";
+    form.elements.amount.disabled=!correct; form.elements.amount.required=correct;
+    if(!correct) form.elements.amount.value="";
+  }
+  function closeReceiptAdjust(){
+    receiptAdjustTarget=null;
+    const form=$("#adminReceiptAdjustForm");
+    if(form){form.reset();form.hidden=true;}
+    setText("#adminReceiptAdjustTarget","");
+    billingButtons();
+  }
+  function openReceiptAdjust(action,reference){
+    const ctx=billingContext;
+    if(billingBusy || !ctx || normalizedAdminRole()!=="super_admin") return;
+    const button=[...$$("#adminBillingReceipts [data-receipt-adjust]")].find(b=>b.dataset.reference===reference && b.dataset.receiptAdjust===action);
+    if(!button) return;
+    const form=$("#adminReceiptAdjustForm"); if(!form) return;
+    form.reset();
+    receiptAdjustTarget={id:ctx.id,month:ctx.month,seq:billingSeq,reference,expected:Number(button.dataset.expected)};
+    form.elements.action.value=action==="void"?"void":"correct";
+    syncReceiptAdjustAction();
+    setText("#adminReceiptAdjustTarget",`대상: ${reference} · 현재 반영액 ${billingWon(Number(button.dataset.effective))} · 원 기록은 삭제되지 않고 처리 이력이 남습니다.`);
+    form.hidden=false; billingButtons();
+    form.elements.reason?.focus?.();
+  }
+  async function adjustReceipt(event){
+    event.preventDefault();
+    const form=event.currentTarget, ctx=billingContext, target=receiptAdjustTarget, seq=billingSeq;
+    if(billingBusy || !admin || normalizedAdminRole()!=="super_admin" || !ctx || !target || target.seq!==seq || target.id!==ctx.id || target.month!==ctx.month || ctx.id!==String(editingStoreId) || ctx.month!==$("#adminBillingMonth")?.value) return;
+    const values=new FormData(form), action=String(values.get("action")||""), reason=String(values.get("reason")||"").trim();
+    if(!["void","correct"].includes(action) || reason.length<2 || reason.length>200){setText("#adminBillingStatus","처리 사유를 2~200자로 입력하세요.");return;}
+    let amount=null;
+    if(action==="correct"){
+      const raw=String(values.get("amount")??""); amount=Number(raw);
+      if(!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount<1||amount>1000000000){setText("#adminBillingStatus","정정 금액을 확인하세요.");return;}
+    }
+    if(action==="void" && typeof confirm==="function" && !confirm(`${target.reference} 수납 기록을 취소할까요? 원 기록은 보존되고 수납액에서 제외됩니다.`)) return;
+    billingBusy=true; billingButtons(); setText("#adminBillingStatus","처리 중…");
+    try{
+      const {data,error}=await adminRpc("biteboss_admin_billing_receipt_adjust_v101",{
+        p_store_id:ctx.id,p_month:ctx.month+"-01",p_reference:target.reference,p_action:action,
+        p_amount:amount,p_reason:reason,p_expected_count:target.expected
+      });
+      if(seq!==billingSeq || ctx.id!==String(editingStoreId)) return;
+      if(error || !data || typeof data!=="object"){
+        // The target and its expected state are kept: the same request can be
+        // resent and the server reports the stored result instead of a second change.
+        setText("#adminBillingStatus","처리 결과 미확인. 같은 내용으로 다시 처리하면 중복 반영되지 않습니다.");
+        return;
+      }
+      if(!data.ok){
+        const message=({
+          ADJUSTMENT_CONFLICT:"다른 관리자가 먼저 처리했습니다. 목록을 다시 불러왔습니다.",
+          ALREADY_VOIDED:"이미 취소된 수납 기록입니다.",
+          NO_CHANGE:"현재 반영액과 같은 금액입니다.",
+          RECEIPT_NOT_FOUND:"수납 기록을 찾지 못했습니다.",
+          INVALID_INPUT:"입력값을 확인하세요.",
+          NOT_AUTHORIZED:"최고 관리자 권한이 필요합니다.",
+          RETRY_REQUIRED:"잠시 후 다시 시도하세요."
+        })[data.error] || "처리하지 못했습니다.";
+        if(["ADJUSTMENT_CONFLICT","ALREADY_VOIDED","RECEIPT_NOT_FOUND"].includes(data.error)){
+          closeReceiptAdjust(); billingBusy=false;
+          const refreshed=await loadBilling();
+          if(refreshed!==undefined) setText("#adminBillingStatus",message);
+          return;
+        }
+        setText("#adminBillingStatus",message);
+        return;
+      }
+      closeReceiptAdjust();
+      void loadBusinessDashboard();
+      billingBusy=false;
+      const refreshed=await loadBilling();
+      setText("#adminBillingStatus",!refreshed?"처리 완료 · 최신 집계 조회 실패":data.duplicate?"이미 반영된 처리입니다.":data.status==="voided"?"수납 취소 완료 · 집계 재계산됨":"수납 정정 완료 · 집계 재계산됨");
+    }catch{if(seq===billingSeq)setText("#adminBillingStatus","처리 결과 미확인. 같은 내용으로 다시 처리하면 중복 반영되지 않습니다.");}
+    finally{if(seq===billingSeq){billingBusy=false;billingButtons();}}
   }
   function resetBilling(){
-    ++billingSeq; billingContext=null; billingBusy=false;
+    ++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust();
     $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset();
     $("#adminBillingReceipts")?.replaceChildren();
     setText("#adminBillingSummary","조회 전"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus",""); billingButtons();
@@ -2500,7 +2620,7 @@
   function billingWon(n){ return Number(n).toLocaleString("ko-KR")+"원"; }
   async function loadBilling(){
     const id=String(editingStoreId || ""), month=String($("#adminBillingMonth")?.value || "");
-    const seq=++billingSeq; billingContext=null; billingBusy=false; billingButtons();
+    const seq=++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust();
     $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset(); $("#adminBillingReceipts")?.replaceChildren();
     setText("#adminBillingSummary","조회 중…"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus","");
     if(!id || !/^\d{4}-\d{2}$/.test(month) || normalizedAdminRole()!=="super_admin" || editingStoreBundle?.store?.partnership_status!=="partnered"){setText("#adminBillingSummary","조회할 매장과 월을 확인하세요.");return;}
@@ -2514,7 +2634,7 @@
       $("#adminReceiptForm").elements.received_on.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
       setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 수납 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 ${billingWon(Math.max(received-Number(bill.billed_krw),0))}`:"청구액 미등록 · 계약금과 별개");
       setText("#adminBillingOverall",`전체 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 수납 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 ${billingWon(overall.overpaid)}`);
-      for(const row of data.receipts || []){const li=document.createElement("li");li.textContent=`${row.received_on} · ${billingWon(row.amount_krw)} · ${row.reference}`;$("#adminBillingReceipts").append(li);}
+      for(const row of data.receipts || []) $("#adminBillingReceipts").append(receiptItem(row));
       billingButtons(); return true;
     }catch{if(seq===billingSeq){billingContext=null;setText("#adminBillingSummary","조회 실패 · 다시 조회하세요.");billingButtons();} return false;}
   }

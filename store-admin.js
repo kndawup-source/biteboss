@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.1" } }
       })
     : null;
 
@@ -460,7 +460,9 @@
     showImpactMetric("impactDetailUsers",d?.unique_accounts,comparable?d.previous_unique_accounts:null,detailNote);
     showImpactMetric("impactDetailRepeat",d?.repeat_accounts,comparable?d.previous_repeat_accounts:null,detailNote);
     renderImpactTrend(d,days,d?"일별 기록 없음":"일별 집계를 사용할 수 없습니다.");
-    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 오늘 포함(미완료). 재조회는 기간 내 서로 다른 날에 2회 이상 조회한 계정입니다. 비교는 직전 동일 일수의 저장 기록 기준이며 수집 연속성을 보장하지 않습니다. 게임 방문은 서버 기간 합계이며 실제 방문·결제와 다릅니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
+    const guestDays=impactNumber(d?.anonymous_account_days);
+    const guestText=d?.metric_scope==="members" ? (guestDays===null?" 게스트 조회는 별도 집계되며 이 기간 기록이 없습니다.":` 게스트(익명) 계정 조회 ${guestDays.toLocaleString("ko-KR")}건은 위 수치에서 제외했으며 방문객·고유 인원이 아닙니다.`) : "";
+    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 오늘 포함(미완료). 회원 계정 기준입니다.${guestText} 재조회는 기간 내 서로 다른 날에 2회 이상 조회한 계정입니다. 비교는 직전 동일 일수의 저장 기록 기준이며 수집 연속성을 보장하지 않습니다. 게임 방문은 서버 기간 합계이며 실제 방문·결제와 다릅니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
   }
 
   function clearStoreReport(){
@@ -518,7 +520,8 @@
       const tr=document.createElement("tr"), day=document.createElement("td"), count=document.createElement("td");day.textContent=String(r.day||"");count.textContent=fmt(r.account_days);tr.append(day,count);rows.append(tr);
     }
     chart.append(svg);
-    setText("#storeReportNotes",`상세 조회는 같은 계정·매장의 하루 중복 조회를 1회로 집계합니다. 재조회 계정은 서로 다른 날짜에 2회 이상 조회한 계정입니다. 최초 저장 조회일: ${d.first_recorded_day||"미확인"}. 혜택은 v0.85.0 신규 사용 확인 경로만 포함합니다. 최초 저장 사용일: ${d.benefit_first_day||"미확인"}. 직전 달력 월 비교는 종료된 월과 최초 저장일 기준이 충족되는 경우에만 제공합니다. 월별 일수 차이가 있을 수 있습니다. 미확인은 0건과 다릅니다.`);
+    const reportGuest=impactNumber(d.anonymous_account_days);
+    setText("#storeReportNotes",`상세 조회는 회원 계정 기준이며 같은 계정·매장의 하루 중복 조회를 1회로 집계합니다. 게스트(익명) 계정 조회${reportGuest===null?"":` ${reportGuest.toLocaleString("ko-KR")}건`}는 제외했으며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 재조회 계정은 서로 다른 날짜에 2회 이상 조회한 계정입니다. 최초 저장 조회일: ${d.first_recorded_day||"미확인"}. 혜택은 v0.85.0 신규 사용 확인 경로만 포함합니다. 최초 저장 사용일: ${d.benefit_first_day||"미확인"}. 직전 달력 월 비교는 종료된 월과 최초 저장일 기준이 충족되는 경우에만 제공합니다. 월별 일수 차이가 있을 수 있습니다. 미확인은 0건과 다릅니다.`);
     reportStoreId=storeId;$("#storeReportContent").hidden=false;$("#storeReportPrint").disabled=false;setText("#storeReportStatus","");
   }
 
@@ -1218,53 +1221,112 @@
     return withFormLock(formEl, redeemBenefitPassOnce);
   }
 
+  // A redemption request keeps one id until the server gives a definite
+  // answer, so a retry after a lost response returns the original result
+  // instead of a second redemption (biteboss_store_redeem_offer_pass_v101).
+  const REDEEM_REQUEST_PREFIX="biteboss:redeem-request:v101:";
+  const REDEEM_UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  function newRedeemRequestId(){
+    try{ if(typeof crypto?.randomUUID==="function") return crypto.randomUUID(); }catch{}
+    const bytes=new Uint8Array(16);
+    try{ crypto.getRandomValues(bytes); }catch{ for(let i=0;i<16;i+=1) bytes[i]=Math.floor(Math.random()*256); }
+    bytes[6]=(bytes[6]&0x0f)|0x40; bytes[8]=(bytes[8]&0x3f)|0x80;
+    const hex=[...bytes].map(b=>b.toString(16).padStart(2,"0")).join("");
+    return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+  }
+  const redeemRequestMemory=new Map();
+  function redeemRequestId(storeId,token){
+    const key=REDEEM_REQUEST_PREFIX+storeId+":"+token;
+    let id=redeemRequestMemory.get(key);
+    if(!id){ try{ id=sessionStorage.getItem(key) || ""; }catch{ id=""; } }
+    if(!REDEEM_UUID_RE.test(id || "")){
+      id=newRedeemRequestId();
+      try{ sessionStorage.setItem(key,id); }catch{}
+    }
+    redeemRequestMemory.set(key,id);
+    return id;
+  }
+  function clearRedeemRequestId(storeId,token){
+    const key=REDEEM_REQUEST_PREFIX+storeId+":"+token;
+    redeemRequestMemory.delete(key);
+    try{ sessionStorage.removeItem(key); }catch{}
+  }
+  function redeemTimeText(value){
+    const at=new Date(value || "");
+    return Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}) : "";
+  }
+
   async function redeemBenefitPassOnce(){
     if(!currentStore) return;
     const storeId=String(currentStore.id);
     const tokenInput = $("#benefitPassToken");
     const resultBox = $("#benefitPassResult");
     const token = String(tokenInput?.value || "").trim().toUpperCase();
-    const showResult=(title,message)=>{
-      if(resultBox) resultBox.innerHTML=`<strong>${escapeHtml(title)}</strong><p>${escapeHtml(message)}</p>`;
+    const showResult=(title,...lines)=>{
+      if(resultBox) resultBox.innerHTML=`<strong>${escapeHtml(title)}</strong>${lines.filter(Boolean).map(line=>`<p>${escapeHtml(line)}</p>`).join("")}`;
     };
+    const unknown=()=>showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드로 다시 확인하면 이전 처리 결과를 그대로 알려드립니다. 혜택은 결과를 확인한 뒤 제공하세요.");
     if(!/^[A-F0-9]{8}$/.test(token)){
       showResult("코드 확인","8자리 코드를 입력하세요.");
       return;
     }
     showResult("확인 중","서버에서 혜택 사용 가능 여부를 확인합니다.");
+    const requestId=redeemRequestId(storeId,token);
     try{
-      const {data,error}=await storeSb.rpc("biteboss_store_redeem_offer_pass_v850",{
-        p_store_id:storeId,p_token:token
+      let response=await storeSb.rpc("biteboss_store_redeem_offer_pass_v101",{
+        p_store_id:storeId,p_token:token,p_request_id:requestId
       });
+      if(response?.error && isMissingRpcError(response.error)){
+        // Database without 1.0.1 SQL yet: same guarantees as 1.0.0.
+        response=await storeSb.rpc("biteboss_store_redeem_offer_pass_v850",{p_store_id:storeId,p_token:token});
+      }
+      const {data,error}=response || {};
       if(String(currentStore?.id || "")!==storeId) return;
-      if(error){
-        showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드를 다시 확인해 사용 여부를 확인하세요.");
+      if(error || !data || typeof data!=="object"){
+        unknown();
         return;
       }
-      if(!data?.ok || data.recorded!==true){
-        const message=({
-          PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
-          PASS_EXPIRED:"만료된 코드입니다.",
-          ALREADY_REDEEMED:"이미 사용 처리된 코드입니다. 다시 혜택을 제공하지 마세요.",
-          OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
-          ROLE_CHANGED:"플레이어의 현재 Boss/Crew 상태가 변경되었습니다.",
-          INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
-          NOT_AUTHORIZED:"해당 매장의 관리자 권한이 필요합니다.",
-          RATE_LIMITED:"확인 요청이 많습니다. 잠시 후 다시 시도하세요.",
-          RETRY_REQUIRED:"요청을 다시 확인해 주세요."
-        })[data?.error] || "코드를 사용 처리하지 못했습니다.";
-        showResult("사용 불가",message);
+      if(data.ok===true && data.recorded===true){
+        clearRedeemRequestId(storeId,token);
+        const when=redeemTimeText(data.recorded_at) || "서버 사용 확인";
+        const who=[data.player_name || "", String(data.player_role || "").toUpperCase()].filter(Boolean).join(" · ");
+        if(data.replayed===true){
+          showResult("사용 완료 (이전 요청 확인)",data.offer_title || "혜택",`${when}에 이 요청으로 이미 사용 처리되었습니다. 응답이 끊겼던 요청이며 새로 집계하지 않았습니다.`,"이미 혜택을 제공했다면 다시 제공하지 마세요.");
+        }else{
+          showResult("사용 완료",data.offer_title || "혜택",who,`${when} · 사용 기록 반영`);
+        }
+        if(tokenInput) tokenInput.value="";
+        void loadStorePerformance();
         return;
       }
-      if(resultBox){
-        const at=new Date(data.recorded_at || "");
-        const when=Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}) : "서버 사용 확인";
-        resultBox.innerHTML=`<strong>사용 완료</strong><p>${escapeHtml(data.offer_title || "혜택")}</p><p>${escapeHtml(data.player_name || "")} · ${escapeHtml(String(data.player_role || "").toUpperCase())}</p><p>${escapeHtml(when)} · 사용 기록 반영</p>`;
+      if(data.error==="ALREADY_REDEEMED"){
+        clearRedeemRequestId(storeId,token);
+        const when=redeemTimeText(data.redeemed_at);
+        if(data.redeemed_here===true && data.recent===true){
+          showResult("방금 사용 처리된 코드",`${when || "최근"}에 이 매장에서 다른 요청으로 사용 처리되었습니다.`,"다른 기기나 직원이 처리했을 수 있습니다. 혜택이 이미 제공됐는지 확인하고 중복 제공하지 마세요.");
+        }else if(data.redeemed_here===true){
+          showResult("이전에 사용된 코드",`${when || "이전"}에 이 매장에서 사용된 코드입니다.`,"다시 혜택을 제공하지 마세요.");
+        }else{
+          showResult("사용 불가","이미 사용 처리된 코드입니다. 다시 혜택을 제공하지 마세요.");
+        }
+        return;
       }
-      if(tokenInput) tokenInput.value="";
-      void loadStorePerformance();
+      const message=({
+        PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
+        PASS_EXPIRED:"만료된 코드입니다.",
+        OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
+        ROLE_CHANGED:"플레이어의 현재 Boss/Crew 상태가 변경되었습니다.",
+        INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
+        NOT_AUTHORIZED:"해당 매장의 관리자 권한이 필요합니다.",
+        RATE_LIMITED:"확인 요청이 많습니다. 잠시 후 다시 시도하세요.",
+        RETRY_REQUIRED:"요청을 다시 확인해 주세요.",
+        REDEEM_FAILED:"서버에서 처리하지 못했습니다. 사용 처리되지 않았으니 잠시 후 다시 시도하세요."
+      })[data.error] || "코드를 사용 처리하지 못했습니다.";
+      // These answers are final for this request; the next try starts a new one.
+      if(data.error!=="RATE_LIMITED" && data.error!=="RETRY_REQUIRED") clearRedeemRequestId(storeId,token);
+      showResult("사용 불가",message);
     }catch{
-      if(String(currentStore?.id || "")===storeId) showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드를 다시 확인해 사용 여부를 확인하세요.");
+      if(String(currentStore?.id || "")===storeId) unknown();
     }
   }
 
