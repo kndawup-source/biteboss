@@ -1000,12 +1000,12 @@
     ++businessSeq;
     $$("#businessDashboard .business-metrics strong").forEach(el=>el.textContent="—");
     for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity","#businessIssues"]) $(id)?.replaceChildren();
-    setText("#businessNote",""); setText("#businessRetention",""); setText("#businessStatus","조회 전");
+    setText("#bizIssueCount",""); $("#biz-outstanding")?.removeAttribute("data-due"); setText("#businessNote",""); setText("#businessRetention",""); setText("#businessStatus","조회 전");
   }
-  function businessRows(selector, rows, format, empty){
+  function businessRows(selector, rows, format, empty, linkStores=false){
     const box=$(selector); if(!box)return;
-    for(const row of rows){const el=document.createElement("div");el.textContent=format(row);box.append(el);}
-    if(!rows.length)box.textContent=empty;
+    for(const row of (Array.isArray(rows)?rows:[])){const el=document.createElement("div"), copy=document.createElement("span");copy.textContent=format(row);el.append(copy);if(linkStores && row.store_id){const open=document.createElement("button");open.type="button";open.className="text-btn";open.textContent="매장 열기";open.addEventListener("click",()=>void openStoreEditor(String(row.store_id)));el.append(open);}box.append(el);}
+    if(!Array.isArray(rows)||!rows.length)box.textContent=empty;
   }
   function retentionStatusText(retention){
     if(!retention) return "자동 정리 상태 미확인";
@@ -1039,10 +1039,12 @@
       const money=new Set(["monthly_contract_krw","billed","received","outstanding","overpaid","received_by_deposit_date"]);
       $$("#businessDashboard .business-metrics strong").forEach(el=>{const k=el.id.slice(4),v=values[k];el.textContent=v==null||!Number.isFinite(Number(v))?"—":money.has(k)?billingWon(v):Number(v).toLocaleString("ko-KR");});
       setText("#businessNote",`계약 현황은 ${data.today} 기준 · 월 계약금 미정 ${data.contracts.unknown_fee}건 제외 · 청구 등록 ${data.billing.stores}개 · 청구월 기준 수납액은 이 청구월에 귀속된 입금, 입금일 기준 수납액은 이 달에 실제 입금된 금액(청구월 무관) · 초과 입금은 해당 청구월에 귀속되고 이월하지 않음`);
+      if($("#biz-outstanding")) $("#biz-outstanding").dataset.due=String(Number(data.billing.outstanding)>0);
       const issueLabel={pro_contract_without_pro_plan:"PRO 계약 · 플랜 미활성",pro_without_contract:"PRO 플랜 · 유효 계약 없음",pro_after_contract_end:"계약 종료 후 PRO 유지",pro_without_expiry:"만료일 없는 PRO",contract_without_bill:"계약 있음 · 청구 없음",signed_contract_expired:"기간 지난 체결 계약"};
       const issuesBox=$("#businessIssues");
       if(issuesBox){
         const issues=Array.isArray(data.issues)?data.issues:null;
+        setText("#bizIssueCount",issues?`${issues.length}${issues.length>=200?"+":""}건`:"미확인");
         if(!issues){issuesBox.textContent="확인 필요 목록은 1.0.2 SQL 적용 후 표시됩니다.";}
         else if(!issues.length){issuesBox.textContent="확인이 필요한 항목이 없습니다.";}
         else issues.forEach(item=>{
@@ -1054,9 +1056,9 @@
         });
       }
       businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
-      businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"만료 예정 없음");
-      businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,"미수금 기록 없음");
-      businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장 없음");
+      businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"30일 이내 만료 예정 계약이 없습니다.",true);
+      businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,Number(data.billing.stores)?"선택월에 미수금이 없습니다.":"선택월에 등록된 청구가 없습니다.",true);
+      businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장을 등록하면 성과가 표시됩니다.",true);
       setText("#businessRetention",retentionStatusText(data.retention||null));
       setText("#businessStatus","조회 완료");
     }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
@@ -2320,6 +2322,9 @@
     $("#adminContractForm")?.reset();
     $("#adminContractSection")?.classList.add("hidden");
     setText("#adminContractSummary", "계약 정보 미확인");
+    for(const key of ["State","Fee","Period"]) setText("#contract"+key,"—");
+    setText("#contractPartnerState",store?.partnership_status==="partnered"?"제휴 중":partnershipLabel(store?.partnership_status));
+    syncContractPlan(store,editingStoreBundle?.plan);
     setText("#adminContractStatus", "");
     resetBilling();
     editingStoreId = null;
@@ -2414,7 +2419,7 @@
     renderAdminStoreSeo(bundle.seo || null);
     renderAdminStorePlan(store,bundle.plan || null);
     const contractVisible = !$("#adminContractSection")?.classList.contains("hidden");
-    const contractAllowed = Boolean(store.id && store.partnership_status === "partnered" && normalizedAdminRole() === "super_admin");
+    const contractAllowed = Boolean(store.id && normalizedAdminRole() === "super_admin");
     if(contractStoreId !== String(store.id || "") || contractVisible !== contractAllowed) void loadAdminContract(store);
     renderAdminMenu(bundle.menu || []);
     renderAdminOffers(bundle.offers || []);
@@ -2481,7 +2486,10 @@
     }
     const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
     const label = !record ? "등록된 계약 없음" : record.state !== "signed" ? (record.state === "draft" ? "협의 중" : "종료") : record.ends_on < today ? "기간 만료" : record.starts_on > today ? "시작 예정" : "계약 기간 내";
-    setText("#adminContractSummary", `${label} · 계약 저장 시 자동 연동 · 수동 PRO는 별도`);
+    setText("#contractState",label);
+    setText("#contractFee",record?.monthly_krw==null?"미정":billingWon(record.monthly_krw));
+    setText("#contractPeriod",record?`${record.starts_on} ~ ${record.ends_on}`:"미등록");
+    setText("#adminContractSummary",record?"계약 기반 PRO와 전체 계약월 청구가 연동됩니다. 부분월은 직접 확인하세요.":"계약을 등록하면 계약 기반 권한과 전체 계약월 청구를 관리할 수 있습니다.");
   }
 
   async function loadAdminContract(store){
@@ -2499,6 +2507,9 @@
     button.disabled=true;
     form.reset();
     setText("#adminContractSummary", "계약 정보 미확인");
+    for(const key of ["State","Fee","Period"]) setText("#contract"+key,"—");
+    setText("#contractPartnerState",store?.partnership_status==="partnered"?"제휴 중":partnershipLabel(store?.partnership_status));
+    syncContractPlan(store,editingStoreBundle?.plan);
     resetBilling();
     if(!allowed) return;
     $("#adminBillingMonth").value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit"}).format(new Date()).slice(0,7);
@@ -2510,7 +2521,7 @@
       if(error || !data?.ok) throw new Error("LOAD_FAILED");
       renderContractRecord(form,data.contract);
       const partnered=store.partnership_status === "partnered";
-      setText("#adminContractStatus",partnered?"":"제휴가 종료된 매장입니다. 계약 이력과 청구·수납은 계속 확인할 수 있습니다."); button.disabled=!partnered;
+      setText("#adminContractStatus",partnered?"":"현재 제휴 상태가 아닙니다. 기존 계약과 청구·수납 내역은 확인할 수 있습니다."); button.disabled=!partnered;
       void loadContractHistory(id,seq);
     } catch { if(seq===contractRequest) setText("#adminContractStatus","계약 정보를 확인하지 못했습니다. 다시 불러오세요."); }
   }
@@ -2568,7 +2579,7 @@
 
   function billingButtons(){
     const bill=$("#adminBillingForm"), receipt=$("#adminReceiptForm"), adjust=$("#adminReceiptAdjustForm");
-    if(bill) bill.querySelector('[type="submit"]').disabled=billingBusy || !billingContext;
+    if(bill) bill.querySelector('[type="submit"]').disabled=billingBusy || !billingContext || (!billingContext.hasBill && billingContext.partnered===false);
     if(receipt) receipt.querySelector('[type="submit"]').disabled=billingBusy || !billingContext?.hasBill;
     if(adjust) adjust.querySelector('[type="submit"]').disabled=billingBusy || !billingContext || !receiptAdjustTarget;
     $$("#adminBillingReceipts [data-receipt-adjust]").forEach(button=>{button.disabled=billingBusy || !billingContext;});
@@ -2681,7 +2692,13 @@
     }catch{if(seq===billingSeq)setText("#adminBillingStatus","처리 결과 미확인. 같은 내용으로 다시 처리하면 중복 반영되지 않습니다.");}
     finally{if(seq===billingSeq){billingBusy=false;billingButtons();}}
   }
+  function clearBillingOverview(){
+    for(const key of ["Due","Paid","Outstanding","Overpaid"]) setText("#billing"+key,"—");
+    $("#billingOutstanding")?.removeAttribute("data-due");
+    $("#adminBillingHistory")?.replaceChildren();
+  }
   function resetBilling(){
+    clearBillingOverview();
     ++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust();
     $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset();
     $("#adminBillingReceipts")?.replaceChildren();
@@ -2690,7 +2707,7 @@
   function billingWon(n){ return Number(n).toLocaleString("ko-KR")+"원"; }
   async function loadBilling(){
     const id=String(editingStoreId || ""), month=String($("#adminBillingMonth")?.value || "");
-    const seq=++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust();
+    const seq=++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust(); clearBillingOverview();
     $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset(); $("#adminBillingReceipts")?.replaceChildren();
     setText("#adminBillingSummary","조회 중…"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus","");
     if(!id || !/^\d{4}-\d{2}$/.test(month) || normalizedAdminRole()!=="super_admin"){setText("#adminBillingSummary","조회할 매장과 월을 확인하세요.");return;}
@@ -2699,12 +2716,18 @@
       if(seq!==billingSeq || id!==String(editingStoreId)) return;
       if(error || !data?.ok) throw new Error("LOAD_FAILED");
       const bill=data.bill, received=Number(data.received), overall=data.overall;
-      billingContext={id,month,revision:bill?Number(bill.revision):0,hasBill:Boolean(bill)};
+      billingContext={id,month,revision:bill?Number(bill.revision):0,hasBill:Boolean(bill),partnered:data.partnered};
       $("#adminBillingForm").elements.amount.value=bill?.billed_krw ?? "";
       $("#adminReceiptForm").elements.received_on.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
-      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 청구월 기준 수납액 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 입금 ${billingWon(Math.max(received-Number(bill.billed_krw),0))} (이 청구월에 귀속, 다음 달로 이월하지 않음)`:data.partnered===false?"청구액 미등록 · 제휴 종료 매장은 새 청구월을 만들 수 없습니다":"청구액 미등록 · 부분월 또는 자동화 미설정 여부 확인");
+      if(bill){
+        const due=Number(bill.billed_krw), outstanding=Math.max(due-received,0);
+        setText("#billingDue",billingWon(due)); setText("#billingPaid",billingWon(received)); setText("#billingOutstanding",billingWon(outstanding)); setText("#billingOverpaid",billingWon(Math.max(received-due,0)));
+        if($("#billingOutstanding")) $("#billingOutstanding").dataset.due=String(outstanding>0);
+      }else setText("#billingDue","미등록");
+      setText("#adminBillingSummary",bill?(received<Number(bill.billed_krw)?"미수금이 남아 있습니다.":"청구액 수납 완료 · 초과 입금은 다음 달로 이월되지 않습니다."):data.partnered===false?"현재 제휴 상태가 아니므로 새 청구를 등록할 수 없습니다.":"청구액 미등록 · 부분월 또는 자동화 설정을 확인하세요.");
       setText("#adminBillingOverall",`이 달 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 청구월 기준 수납액 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 입금 ${billingWon(overall.overpaid)}`);
       for(const row of data.receipts || []) $("#adminBillingReceipts").append(receiptItem(row));
+      if(!data.receipts?.length){const li=document.createElement("li");li.textContent="등록된 수납 기록이 없습니다."; $("#adminBillingReceipts")?.append(li);}
       const history=$("#adminBillingHistory");
       if(history){
         history.replaceChildren();
@@ -2763,7 +2786,11 @@
     const from=row?.old_plan ? `${String(row.old_plan).toUpperCase()} → ` : "";
     return `${when} · ${from}${String(row?.new_plan || "").toUpperCase()}${until} · ${row?.reason || ""}`;
   }
+  function syncContractPlan(store,planData){
+    setText("#contractPlan",store?.partnership_status!=="partnered"?"—":planData?.ok===true?(planData.effective==="pro"?"PRO":"PARTNER"):"미확인");
+  }
   function renderAdminStorePlan(store={},planData=null){
+    syncContractPlan(store,planData);
     const section=$("#adminStorePlanSection");
     if(!section) return;
     const partnered=String(store.partnership_status || "")==="partnered";
