@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
 const required = [
-  "index.html", "app.js", "styles.css", "bootstrap.js", "app-config.js", "supabase.js",
+  "index.html", "core-utils.js", "app.js", "styles.css", "bootstrap.js", "app-config.js", "supabase.js",
   "privacy-policy.html", "support.html", "manifest.webmanifest", "service-worker.js",
   "admin.html", "admin.js", "store-admin.html", "store-admin.js", "api/nearby-stores.js", "vercel.json"
 ];

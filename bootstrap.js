@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "82.90";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "83.0";
 
   const isNative = (() => {
     try{
@@ -91,6 +91,7 @@
     await loadScript(deps.qrcode);
     await loadScript(deps.leaflet);
     await loadScript(localAsset("./supabase.js"));
+    await loadScript(localAsset("./core-utils.js"));
     await loadScript(localAsset("./app.js"));
   })().catch(fatal);
 })();
