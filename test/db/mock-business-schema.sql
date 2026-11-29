@@ -108,3 +108,51 @@ values
   ('66666666-6666-6666-6666-666666666666','Business Six','restaurant','서울','마포구','active','partnered',null),
   ('77777777-7777-7777-7777-777777777777','Auto Seven','restaurant','서울','마포구','active','unclaimed',null)
 on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------
+-- 1.0.2 mocks
+-- ---------------------------------------------------------------------
+-- Production public growth RPC (body not in the repository). The mock keeps
+-- the fields the clients read.
+create or replace function public.biteboss_store_public_growth_v63(p_store_id uuid, p_days integer)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('ok', true, 'days', p_days, 'visits', 12, 'unique_visitors', 7,
+                            'repeat_visitors', 3, 'challengers', 2, 'shares', 1)
+$$;
+grant execute on function public.biteboss_store_public_growth_v63(uuid, integer) to anon, authenticated;
+
+-- Production config writer (admin only).
+create or replace function public.biteboss_admin_config_upsert_v8217(p_rows jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if coalesce((public.biteboss_admin_session()->>'authenticated')::boolean, false) is not true then
+    return jsonb_build_object('ok', false, 'error', 'NOT_AUTHORIZED');
+  end if;
+  for r in select x from jsonb_array_elements(p_rows) x loop
+    insert into public.biteboss_app_config (key, value) values (r->>'key', r->'value')
+    on conflict (key) do update set value = excluded.value;
+  end loop;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+grant execute on function public.biteboss_admin_config_upsert_v8217(jsonb) to authenticated;
+
+-- Minimal pg_cron surface (cron.job / job_run_details / schedule / unschedule).
+create schema if not exists cron;
+create table if not exists cron.job (
+  jobid bigint generated always as identity primary key,
+  jobname text unique, schedule text not null, command text not null, active boolean not null default true
+);
+create table if not exists cron.job_run_details (
+  runid bigint generated always as identity primary key, jobid bigint, status text,
+  start_time timestamptz, end_time timestamptz, return_message text
+);
+create or replace function cron.schedule(p_name text, p_schedule text, p_command text) returns bigint
+language sql as $$
+  insert into cron.job (jobname, schedule, command) values (p_name, p_schedule, p_command)
+  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+  returning jobid
+$$;
+create or replace function cron.unschedule(p_jobid bigint) returns boolean
+language sql as $$ with d as (delete from cron.job where jobid = p_jobid returning 1) select exists (select 1 from d) $$;

@@ -13,8 +13,8 @@
 begin;
 
 do $$ begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    execute $q$ select cron.unschedule(jobid) from cron.job where jobname = 'biteboss-store-detail-retention-v101' $q$;
+  if to_regclass('cron.job') is not null then
+    execute $q$ select cron.unschedule(jobid) from cron.job where command ilike '%biteboss_store_detail_retention_v101%' $q$;
   end if;
 end $$;
 

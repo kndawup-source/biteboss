@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "1.0.1";
+  const BITEBOSS_BUILD = "1.0.2";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -555,13 +555,10 @@
     });
     if(!ownerStoreIds.length) return {isStoreOwner:false,tier:playerSession?.authenticated?"member":"guest"};
 
-    const rawPlans=Array.isArray(config.store_plans) ? config.store_plans : [];
-    const planByStore=new Map(rawPlans.map(item=>[String(item?.store_id||""),String(item?.plan||"").toLowerCase()]));
     const ownerStores=ownerStoreIds.map(id=>stores.find(store=>String(store?.id||"")===id)).filter(Boolean);
-    const plans=ownerStoreIds.map(id=>planByStore.get(id)).filter(Boolean);
-    if(plans.includes("pro")) return {isStoreOwner:true,tier:"pro"};
-    if(plans.includes("plus")) return {isStoreOwner:true,tier:"plus"};
-    if(plans.includes("partner") || ownerStores.some(store=>String(store?.partnership_status||"")==="partnered")) return {isStoreOwner:true,tier:"partner"};
+    void refreshProStores(ownerStoreIds);
+    if(ownerStoreIds.some(isProStoreId)) return {isStoreOwner:true,tier:"pro"};
+    if(ownerStores.some(store=>String(store?.partnership_status||"")==="partnered")) return {isStoreOwner:true,tier:"partner"};
     return {isStoreOwner:true,tier:"store_owner"};
   }
 
@@ -1308,6 +1305,12 @@ await handleClaimParam();
     }
     gamePulseLoadedAt = 0;
     if($("#page-stores")?.classList.contains("active")) paintImmediatePartnerBanner();
+    resetProStores();
+    if(Array.isArray(config.partner_banners) && config.partner_banners.length){
+      void refreshProStores(config.partner_banners.map(bannerStoreId)).then(changed=>{
+        if(changed && $("#page-stores")?.classList.contains("active")) paintImmediatePartnerBanner();
+      });
+    }
   }
 
   function renderHomeSplashImage(options = {}){
@@ -1887,7 +1890,7 @@ await handleClaimParam();
       const offerPromise=sb.rpc("biteboss_store_offer_access",{p_store_id:storeId});
       const videoPromise=sb.rpc("biteboss_store_video",{p_store_id:storeId});
       const seoPromise=sb.rpc("biteboss_store_seo_settings",{p_store_id:storeId});
-      const planPromise=Promise.resolve({data:{ok:true,plan:publicStorePlan(storeId)},error:null});
+      const planPromise=refreshProStores([storeId]).then(()=>({data:{ok:true,plan:publicStorePlan(storeId)},error:null}),()=>({data:{ok:true,plan:publicStorePlan(storeId)},error:null}));
       const socialPromise=sb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single();
       const secondaryPromise=Promise.all([
         playerSession?.authenticated && options?.showStoreManagerCard!==false
@@ -4042,23 +4045,43 @@ await handleClaimParam();
       }));
   }
 
-  function normalizedPublicStorePlans(){
-    return Array.isArray(config.store_plans)
-      ? config.store_plans.map(item=>({
-          store_id:String(item?.store_id || ""),
-          plan:String(item?.plan || "partner")==="pro" ? "pro" : "partner",
-          started_at:item?.started_at || null,
-          expires_at:item?.expires_at || null
-        })).filter(item=>item.store_id)
-      : [];
+  // PRO status comes from the server (biteboss_public_pro_stores_v102): only
+  // "is this store PRO now" is public; plan dates and history are not.
+  const PRO_STORE_ID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const proStoreState={ ids:new Set(), checked:new Set(), available:true };
+  function bannerStoreId(banner){
+    return String(banner?.store_id || banner?.target_store_id || banner?.id || "").trim();
+  }
+  function isProStoreId(storeId){
+    return proStoreState.ids.has(String(storeId || "").toLowerCase());
+  }
+  async function refreshProStores(storeIds){
+    if(!proStoreState.available || !window.sb) return false;
+    const wanted=[...new Set((storeIds || []).map(id=>String(id || "").toLowerCase()).filter(id=>PRO_STORE_ID_RE.test(id)))]
+      .filter(id=>!proStoreState.checked.has(id)).slice(0,300);
+    if(!wanted.length) return false;
+    try{
+      const { data, error } = await sb.rpc("biteboss_public_pro_stores_v102", { p_store_ids:wanted });
+      if(error){
+        if(isMissingRpcError(error)) proStoreState.available=false;
+        return false;
+      }
+      wanted.forEach(id=>{ proStoreState.checked.add(id); proStoreState.ids.delete(id); });
+      (Array.isArray(data) ? data : []).forEach(row=>{
+        const id=String(row?.store_id || row || "").toLowerCase();
+        if(PRO_STORE_ID_RE.test(id)) proStoreState.ids.add(id);
+      });
+      return true;
+    }catch{
+      return false;
+    }
+  }
+  function resetProStores(){
+    proStoreState.checked.clear();
   }
 
   function publicStorePlan(storeId){
-    const id=String(storeId || "");
-    const item=normalizedPublicStorePlans().find(row=>row.store_id===id);
-    if(!item) return {plan:"partner",started_at:null,expires_at:null};
-    const expired=item.plan==="pro" && item.expires_at && new Date(item.expires_at).getTime()<=Date.now();
-    return {...item,plan:expired ? "partner" : item.plan};
+    return {plan:isProStoreId(storeId) ? "pro" : "partner",started_at:null,expires_at:null};
   }
 
   function currentPartnerBanner(){
@@ -4070,6 +4093,10 @@ await handleClaimParam();
     );
     const eligible = banners.filter(banner => {
       if(!banner?.id || String(banner.status || "active") !== "active") return false;
+      // Recommended banners are a PRO feature: once the server has answered,
+      // an expired, inactive or non-PRO store is not shown.
+      const bannerStore=bannerStoreId(banner).toLowerCase();
+      if(proStoreState.checked.has(bannerStore) && !isProStoreId(bannerStore)) return false;
       // The banner must paint immediately when the Stores tab opens.
       // Distance becomes enforceable only after GPS is available; before that, do not
       // incorrectly treat "location not ready" as "store is out of range".

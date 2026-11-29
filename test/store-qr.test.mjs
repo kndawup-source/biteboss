@@ -207,8 +207,11 @@ function createSandbox({ withLibrary = true, libraryOverride = null } = {}){
 
 // ---------------------------------------------------------------------------
 test('the QR library used by store admin is the SRI-pinned qrcodejs file', () => {
-  const tag = storeAdminHtml.match(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/qrcodejs@1\.0\.0\/qrcode\.min\.js)" integrity="(sha384-[^"]+)" crossorigin="anonymous"[^>]*><\/script>/);
-  assert.ok(tag, 'store-admin.html loads qrcodejs@1.0.0 with SRI');
+  // 1.0.2: served from the committed same-origin copy, same pinned hash.
+  const tag = storeAdminHtml.match(/<script src="(\/vendor\/qrcode\.min\.js\?v=[0-9.]+)" integrity="(sha384-[^"]+)" crossorigin="anonymous"[^>]*><\/script>/);
+  assert.ok(tag, 'store-admin.html loads the qrcodejs@1.0.0 copy with SRI');
+  const servedCopy = `sha384-${createHash('sha384').update(readFileSync(new URL('../vendor/qrcode.min.js', import.meta.url))).digest('base64')}`;
+  assert.equal(servedCopy, tag[2], 'served copy matches its SRI hash');
   const actual = `sha384-${createHash('sha384').update(readFileSync(new URL(`../${QR_LIB_PATH}`, import.meta.url))).digest('base64')}`;
   assert.equal(actual, tag[2], 'tested file is byte-identical to the served file');
   assert.match(read('bootstrap.js'), new RegExp(`qrcodejs@1\\.0\\.0/qrcode\\.min\\.js", integrity:"${tag[2].replace(/[+/]/g, m => `\\${m}`)}"`), 'same hash as the main app');

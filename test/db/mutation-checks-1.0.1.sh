@@ -5,6 +5,8 @@
 #   usage: PGHOST=... PGPORT=... PGUSER=... bash test/db/mutation-checks-1.0.1.sh
 set -u
 cd "$(dirname "$0")/../.."
+# A database that cannot be reached is a failure, not a pass.
+psql -qX -d postgres -c "select 1" > /dev/null 2>&1 || { echo "FAIL: cannot connect to PostgreSQL"; exit 2; }
 MUT_SQL="$(mktemp "${TMPDIR:-/tmp}/biteboss-mut101.XXXXXX.sql")"
 FAILED=0
 trap 'rm -f "$MUT_SQL"' EXIT
@@ -19,7 +21,7 @@ s=open('sql/biteboss-1.0.1-stabilization.sql',encoding='utf-8').read()
 assert s.count(a)>=1, a[:60]
 open(sys.argv[2],'w',encoding='utf-8').write(s.replace(a,b))
 PY
-  build mutdb "$MUT_SQL" || return
+  if ! build mutdb "$MUT_SQL"; then echo "$name -> BUILD FAILED"; FAILED=1; return; fi
   if [ "$mode" = serial ]; then r=$(psql -qX -v ON_ERROR_STOP=1 -d mutdb -f test/db/migration-checks-1.0.1.sql 2>&1 | grep -m1 -E "FAIL|ERROR" | cut -c1-150)
   else r=$(bash test/db/concurrency-checks-1.0.1.sh mutdb 1 2>&1 | grep -m1 -E "FAIL|ERROR" | cut -c1-150); fi
   echo "$name -> ${r:-NOT DETECTED}"; [ -n "$r" ] || FAILED=1

@@ -323,7 +323,8 @@
         const raw=sessionStorage.getItem("biteboss-ad-attribution");
         const attribution=raw?JSON.parse(raw):null;
         if(!attribution?.campaign_id || String(attribution.target_store_id)!==id) return;
-        if(Date.now()-Number(attribution.at||0)>7*86400000) return;
+        // The 7-day window, the contact-before-event order and the once-per-window
+        // rule are checked by the server with server time (1.0.2 SQL).
         await trackAdEvent(attribution.campaign_id,eventType,`${bridge.adSessionKey}:conversion:${id}`,{store_id:id,placement:"conversion",creative_id:attribution.creative_id || `primary:${attribution.campaign_id}`});
       }catch{}
     }

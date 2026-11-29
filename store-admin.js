@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.1" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.2" } }
       })
     : null;
 
@@ -202,6 +202,7 @@
     currentStore = result.data;
     if(currentStore.partnership_status !== "partnered"){
       try{ await storeSb.rpc("biteboss_store_logout"); }catch{}
+      clearAllRedeemRequestIds();
       storeAccount = null;
       currentStore = null;
       showAuthGate();
@@ -268,6 +269,7 @@
   function bindActions(){
     $("#storeLogoutBtn")?.addEventListener("click", async () => {
       closeStoreReport();
+      clearAllRedeemRequestIds();
       try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
       await storeSb.auth.signOut();
       session = null;
@@ -300,9 +302,21 @@
     libraryInput?.addEventListener("change", quickAddPhoto);
   }
 
+  // The plan comes from the server (biteboss_store_plan_v102, server time).
+  // The config fallback only serves databases without the 1.0.2 SQL; every
+  // PRO number is still checked again by the server RPC that returns it.
   async function loadCurrentStorePlan(){
     const storeId=String(currentStore?.id || "");
     if(!storeId) return {plan:"partner",started_at:null,expires_at:null};
+    try{
+      const response=await storeSb.rpc("biteboss_store_plan_v102",{p_store_id:storeId});
+      if(!response.error && response.data?.ok===true){
+        return {store_id:storeId,plan:response.data.plan==="pro" ? "pro" : "partner",started_at:response.data.started_at || null,expires_at:response.data.expires_at || null,server:true};
+      }
+      if(!isMissingRpcError(response.error)) return {plan:"partner",started_at:null,expires_at:null};
+    }catch{
+      return {plan:"partner",started_at:null,expires_at:null};
+    }
     const {data,error}=await storeSb.from("biteboss_app_config").select("value").eq("key","store_plans").maybeSingle();
     if(error) return {plan:"partner",started_at:null,expires_at:null};
     const rows=Array.isArray(data?.value) ? data.value : [];
@@ -325,7 +339,7 @@
     const [snapshotResult,planResult] = await Promise.all([
       storeSb.rpc("biteboss_store_snapshot", { p_store_id:currentStore.id }),
       Promise.resolve().then(async()=>({data:{ok:true,plan:await loadCurrentStorePlan()},error:null})),
-      loadPhotos(), loadStoreVideo(), loadStoreSeo(), loadMenu(), loadOffers(), loadQr(), loadActivity()
+      loadPhotos(), loadStoreVideo(), loadStoreSeo(), loadMenu(), loadOffers(), loadQr(), loadActivity(), loadRecentRedemptions()
     ]);
 
     if(snapshotResult.error) throw snapshotResult.error;
@@ -365,7 +379,6 @@
     });
     const proMetricState = [
       ["#impactUnique","#impactUniqueDelta"],
-      ["#impactNew","#impactNewDelta"],
       ["#impactRepeat","#impactRepeatDelta"],
       ["#impactBenefits","#impactBenefitsDelta"]
     ];
@@ -439,17 +452,20 @@
     const lockedNote=isPro ? "집계 데이터 미연결" : "PRO에서 사용";
     const stillCurrent=()=>request===performanceRequest && Boolean(storeAccount) && String(currentStore?.id || "")===id && Number($("#storeImpactDays")?.value || 30)===days;
     showImpactMetric("impactVisits",null,null,"불러오는 중");
-    for(const key of ["impactUnique","impactNew","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
+    for(const key of ["impactUnique","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
     for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
     renderImpactTrend(null,days); setText("#storeImpactStatus","통계를 불러오는 중입니다.");
     const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
-    const [growth,detail,benefits]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841"),isPro?safeRpc("biteboss_store_benefit_performance_v850"):Promise.resolve(null)]);
+    const [growth,detail,benefits,proMetrics]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841"),isPro?safeRpc("biteboss_store_benefit_performance_v850"):Promise.resolve(null),isPro?safeRpc("biteboss_store_pro_metrics_v102"):Promise.resolve(null)]);
     if(!stillCurrent()) return;
     const g=!growth?.error && growth?.data?.ok!==false ? growth?.data : null;
     showImpactMetric("impactVisits",g?.visits,null,g ? "게임 서버 집계 · 비교 데이터 없음" : "집계 불러오기 실패");
     if(isPro){
-      showImpactMetric("impactUnique",g?.unique_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
-      showImpactMetric("impactRepeat",g?.repeat_visitors,null,g ? "게임 서버 집계" : "집계 불러오기 실패");
+      // PRO numbers come only from the PRO RPC (server checks plan and session).
+      const p=!proMetrics?.error && proMetrics?.data?.ok===true ? proMetrics.data : null;
+      const proNote=p ? "게임 서버 집계 · 게임 계정 기준" : proMetrics?.data?.error==="PRO_REQUIRED" ? "PRO 이용 기간이 아닙니다" : "집계 불러오기 실패";
+      showImpactMetric("impactUnique",p?.game_visit_accounts,null,proNote);
+      showImpactMetric("impactRepeat",p?.repeat_game_visit_accounts,null,proNote);
       const b=!benefits?.error && benefits?.data?.ok===true ? benefits.data : null;
       showImpactMetric("impactBenefits",b?.recorded_redemptions,null,b ? "신규 사용 확인 경로 기록 · 이전 기록 제외" : "혜택 집계 불러오기 실패");
     }
@@ -1235,8 +1251,33 @@
     return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
   }
   const redeemRequestMemory=new Map();
+  // Storage keys never contain the code itself (53-bit hash of store + code).
+  function redeemKeyHash(text){
+    let h1=0xdeadbeef^0x101, h2=0x41c6ce57^0x101;
+    for(let i=0;i<text.length;i+=1){
+      const c=text.charCodeAt(i);
+      h1=Math.imul(h1^c,2654435761); h2=Math.imul(h2^c,1597334677);
+    }
+    h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+    h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+    return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);
+  }
+  function redeemStorageKey(storeId,token){
+    return REDEEM_REQUEST_PREFIX+redeemKeyHash(String(storeId)+":"+String(token));
+  }
+  function clearAllRedeemRequestIds(){
+    redeemRequestMemory.clear();
+    try{
+      const keys=[];
+      for(let i=0;i<sessionStorage.length;i+=1){
+        const key=sessionStorage.key(i);
+        if(String(key||"").startsWith(REDEEM_REQUEST_PREFIX)) keys.push(key);
+      }
+      keys.forEach(key=>sessionStorage.removeItem(key));
+    }catch{}
+  }
   function redeemRequestId(storeId,token){
-    const key=REDEEM_REQUEST_PREFIX+storeId+":"+token;
+    const key=redeemStorageKey(storeId,token);
     let id=redeemRequestMemory.get(key);
     if(!id){ try{ id=sessionStorage.getItem(key) || ""; }catch{ id=""; } }
     if(!REDEEM_UUID_RE.test(id || "")){
@@ -1247,9 +1288,33 @@
     return id;
   }
   function clearRedeemRequestId(storeId,token){
-    const key=REDEEM_REQUEST_PREFIX+storeId+":"+token;
+    const key=redeemStorageKey(storeId,token);
     redeemRequestMemory.delete(key);
     try{ sessionStorage.removeItem(key); }catch{}
+  }
+  function redeemMinutesAgo(value){
+    const at=new Date(value || "").getTime();
+    if(!Number.isFinite(at)) return "";
+    const minutes=Math.max(0,Math.floor((Date.now()-at)/60000));
+    return minutes<1 ? "(1분 이내)" : minutes<60*24 ? `(${minutes}분 전)` : "";
+  }
+  let recentRedemptionsRequest=0;
+  async function loadRecentRedemptions(){
+    const box=$("#benefitRecentList");
+    if(!box || !currentStore || !storeAccount) return;
+    const id=String(currentStore.id), request=++recentRedemptionsRequest;
+    let response;
+    try{ response=await storeSb.rpc("biteboss_store_recent_redemptions_v102",{p_store_id:id,p_limit:20}); }catch(error){ response={error}; }
+    if(request!==recentRedemptionsRequest || String(currentStore?.id || "")!==id || !storeAccount) return;
+    const data=response?.data;
+    if(response?.error || data?.ok!==true){
+      box.innerHTML=`<p class="impact-status">${isMissingRpcError(response?.error) ? "최근 사용 처리 목록은 서버 업데이트 후 표시됩니다." : "최근 사용 처리 목록을 불러오지 못했습니다."}</p>`;
+      return;
+    }
+    const items=Array.isArray(data.items) ? data.items : [];
+    box.innerHTML=items.length
+      ? `<ul class="benefit-recent-list">${items.map(item=>`<li><strong>${escapeHtml(redeemTimeText(item.used_at))}${escapeHtml(redeemMinutesAgo(item.used_at))}</strong><span>${escapeHtml(item.offer_title || "혜택")}${item.player_role ? ` · ${escapeHtml(String(item.player_role).toUpperCase())}` : ""}</span></li>`).join("")}</ul>`
+      : '<p class="impact-status">최근 7일간 사용 처리된 혜택이 없습니다.</p>';
   }
   function redeemTimeText(value){
     const at=new Date(value || "");
@@ -1297,18 +1362,24 @@
         }
         if(tokenInput) tokenInput.value="";
         void loadStorePerformance();
+        void loadRecentRedemptions();
         return;
       }
       if(data.error==="ALREADY_REDEEMED"){
         clearRedeemRequestId(storeId,token);
         const when=redeemTimeText(data.redeemed_at);
+        const ago=redeemMinutesAgo(data.redeemed_at);
         if(data.redeemed_here===true && data.recent===true){
-          showResult("방금 사용 처리된 코드",`${when || "최근"}에 이 매장에서 다른 요청으로 사용 처리되었습니다.`,"다른 기기나 직원이 처리했을 수 있습니다. 혜택이 이미 제공됐는지 확인하고 중복 제공하지 마세요.");
+          showResult("방금 사용 처리된 코드",
+            `${when || "최근"}${ago}에 이 매장에서 이미 사용 처리되었습니다. 이 코드는 다시 사용 처리되지 않습니다.`,
+            "다른 기기·다른 탭에서 처리했거나, 응답이 끊겼던 요청이 서버에서는 완료된 경우입니다. 아래 최근 사용 처리 목록에서 시각과 혜택을 확인하세요.",
+            "이미 혜택을 받은 고객에게 다시 제공하지 마세요. 처리 시각이 이 고객의 요청 시각과 맞는지 확인한 뒤 매장 기준에 따라 판단하세요.");
         }else if(data.redeemed_here===true){
-          showResult("이전에 사용된 코드",`${when || "이전"}에 이 매장에서 사용된 코드입니다.`,"다시 혜택을 제공하지 마세요.");
+          showResult("이전에 사용된 코드",`${when || "이전"}${ago}에 이 매장에서 사용된 코드입니다.`,"다시 혜택을 제공하지 마세요.");
         }else{
           showResult("사용 불가","이미 사용 처리된 코드입니다. 다시 혜택을 제공하지 마세요.");
         }
+        void loadRecentRedemptions();
         return;
       }
       const message=({
@@ -1492,6 +1563,17 @@
   function showFatal(error){
     console.error(error);
     showAuthGate();
-    setText("#storeLoginStatus", error?.message === "NO_STORE_ACCESS" ? "관리 가능한 BiteBoss 매장이 없습니다." : "초기화에 실패했습니다.");
+    const message=String(error?.message || "");
+    const text=message === "NO_STORE_ACCESS"
+      ? "관리 가능한 BiteBoss 매장이 없습니다."
+      : /supabase|fetch|network|load/i.test(message)
+        ? "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+        : "매장 관리자 화면을 준비하지 못했습니다. 잠시 후 다시 시도하세요.";
+    setText("#storeLoginStatus", text);
+    const retry=$("#storeInitRetry");
+    if(retry){
+      retry.hidden=false;
+      retry.onclick=()=>location.reload();
+    }
   }
 })();

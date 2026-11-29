@@ -6,7 +6,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .auth-panel h1{margin:0;font-size:28px;line-height:1;font-weight:860;letter-spacing:-.045em}
 .store-admin-app .auth-panel p{margin:0 0 6px;color:#8f8f96;font-size:11px;line-height:1.5}
 .store-admin-app .auth-panel small{min-height:18px;color:#8f8f96;font-size:10px}
-.store-admin-app .auth-switch{justify-self:start;margin-top:2px}
+.store-admin-app .auth-switch{justify-self:start;margin-top:2px;min-height:44px;padding:0 4px}
 
 .store-admin-shell{min-height:100dvh;display:block}
 .store-admin-side{position:sticky;top:0;z-index:60;width:100%;background:rgba(255,255,255,.96);border-bottom:1px solid #e7e7ea;backdrop-filter:blur(12px)}
@@ -43,7 +43,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-subsection,.store-panel,.benefit-verify{padding:16px;margin:0 0 12px}.store-form{display:grid;grid-template-columns:1fr;gap:12px}.store-form label{display:grid;gap:6px;color:#77777d;font-size:9px;font-weight:700}.store-form .wide{grid-column:1}.store-textarea{min-height:96px}.photo-action-row,.store-action-row{display:flex;flex-wrap:wrap;gap:8px}.visually-hidden-file{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%)}
 .store-photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}.store-photo-grid img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#ececef}
 .store-owner-card,.store-timeline,.store-list{display:grid;gap:7px}.store-timeline>*{background:#fff;border-radius:14px;padding:12px}
-.benefit-pass-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.benefit-pass-result{margin-top:10px;font-size:10px;color:#77777d}
+.benefit-pass-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.benefit-pass-result{margin-top:10px;font-size:12px;line-height:1.5;color:#55555b}
 .qr-display{display:grid;place-items:center;gap:16px}.qr-placeholder{width:min(100%,240px);height:auto;border-radius:14px;background:#fff}.qr-meta{width:100%;min-width:0}.qr-meta strong{font-size:12px}.qr-meta p{overflow-wrap:anywhere;color:#8f8f96;font-size:9px}
 .inline-status{margin-top:8px;color:#8f8f96;font-size:9px}
 
@@ -104,3 +104,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-report-tools{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin-bottom:20px}.store-report-tools label{display:grid;gap:4px;flex:1;min-width:140px}
 #storeReportContent[hidden]{display:none}.report-brand{font-weight:800;letter-spacing:.12em;color:#d72f38}.report-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}.report-metrics section{display:grid;gap:5px;border:1px solid #ddd;border-radius:8px;padding:12px}.report-metrics strong{font-size:22px}.report-metrics small{color:#555}.report-chart svg{width:100%;height:130px;display:block}.report-table{width:100%;border-collapse:collapse;font-size:12px}.report-table th,.report-table td{padding:5px 8px;border-bottom:1px solid #ddd;text-align:left}.report-table th:last-child,.report-table td:last-child{text-align:right}#storeReportContent p{line-height:1.55}
 @media print{body:has(#storeReportDialog[open])>*:not(#storeReportDialog){display:none!important}body.store-admin-app:has(#storeReportDialog[open]){background:white!important;min-height:0;overflow:visible!important}#storeReportDialog[open]{position:static!important;inset:auto!important;margin:0!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;border:0;padding:0;border-radius:0}#storeReportDialog::backdrop,.store-report-tools,#storeReportStatus{display:none!important}.report-metrics,.report-chart{break-inside:avoid}.report-table tr{break-inside:avoid}.report-table thead{display:table-header-group}#storeReportContent{font-size:11pt;color:#000;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+/* 1.0.2: recent redemptions, init retry */
+.benefit-recent{margin-top:6px}.benefit-recent-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}.benefit-recent-list li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 10px;border:1px solid #e6e6ea;border-radius:10px;font-size:12px}.benefit-recent-list strong{font-weight:700}.benefit-recent-list span{color:#55555b}
+#storeInitRetry{min-height:44px;margin-top:4px}#storeInitRetry[hidden]{display:none}

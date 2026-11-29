@@ -35,7 +35,6 @@
       first_capture_guide_post_id:"",
       first_capture_guide_link_url:"",
       partner_banners:[],
-      store_plans:[],
       ad_public_campaigns:[],
       crew_qr_invite_hours:72,
       crew_qr_max_uses:30,

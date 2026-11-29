@@ -1,3 +1,34 @@
+# BiteBoss 1.0.2 적용 순서
+
+전제: 운영 DB에 82.91, 84.0~90.0, 1.0.1 SQL이 적용되어 있음. 이전 SQL을 다시 실행할 필요는 없습니다.
+
+1. `sql/biteboss-1.0.2-preflight.sql` (읽기 전용)
+   - P2: 옮겨질 `store_plans` 내용. 만료일 없는 PRO는 그대로 PRO로 옮겨지고 사업 현황의 "확인 필요"에 표시됩니다.
+   - P3: `biteboss_store_public_growth_v63`의 반환형·인자·권한. jsonb/json이 아니면 경고만 내고 건드리지 않습니다.
+   - P4: 이미 여러 청구월에 쓰인 수납 확인번호(기존 기록은 그대로 둠).
+2. `sql/biteboss-1.0.2-stabilization.sql` (반복 실행 가능)
+   - `store_plans`를 `biteboss_store_plans_v102`로 옮기고 공개 설정에서 지웁니다. 원본 JSON은 `biteboss_store_plans_legacy_v102`에 보관됩니다.
+   - pg_cron 작업은 `biteboss-retention-v101`(0 18 * * * UTC = 한국 03:00) 하나만 남깁니다.
+3. `sql/biteboss-1.0.2-verification.sql` (읽기 전용, 주석의 기대값 확인)
+4. 웹 배포(아래 GitHub 반영). SQL 없이 웹만 먼저 배포되면 플랜·대시보드는 이전 방식으로 동작합니다.
+5. 문제가 있으면 `sql/biteboss-1.0.2-rollback.sql`. 1.0.2 이력 데이터는 지우지 않고 플랜은 현재 값으로 `store_plans`에 되돌립니다.
+
+운영 스키마 확보: `sql/biteboss-1.0.2-schema-baseline.sql`(읽기 전용) 결과와 `supabase db dump --schema-only` 덤프를 검토 후 저장소에 추가하세요. 함수 본문에 키·이메일이 있으면 지운 뒤 커밋합니다. 데이터 덤프는 넣지 않습니다.
+
+## GitHub 반영 (ZIP 덮어쓰기만으로는 파일이 삭제되지 않음)
+
+ZIP을 압축 해제해 덮어쓰면 바뀐 파일만 교체되고, 삭제 대상 파일은 그대로 남습니다. 아래 삭제를 함께 해야 합니다.
+
+```
+git rm api/store-page.js ui-helpers.js capacitor.config.ts
+npm ci && npm run verify          # 146개 이상 통과, release audit passed
+git add -A && git commit -m "BiteBoss 1.0.2"
+```
+
+`vendor/`의 라이브러리 사본은 커밋 대상입니다(웹이 같은 도메인에서 불러옴). `npm run vendor`로 다시 만들 수 있고, 해시가 다르면 스크립트가 중단됩니다.
+
+---
+
 # BiteBoss 1.0.1 안정화 업데이트 적용 순서
 
 운영 DB에 82.91, 84.0~90.0 SQL이 적용된 상태를 전제로 합니다. 기존 데이터는 변경·삭제하지 않는 추가 마이그레이션입니다.

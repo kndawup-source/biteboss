@@ -37,11 +37,16 @@ for(const [srcRel,dstRel] of files){
   }
   mkdirSync(dirname(dst), { recursive:true });
   copyFileSync(src,dst);
+  // Same bytes for the web build: /vendor is committed and served by Vercel.
+  const web = resolve(root, dstRel.replace(/^www\//, ""));
+  mkdirSync(dirname(web), { recursive:true });
+  copyFileSync(src,web);
 }
 
 const leafletImages = resolve(root, "node_modules/leaflet/dist/images");
 if(existsSync(leafletImages)){
   cpSync(leafletImages, resolve(vendor,"images"), { recursive:true });
+  cpSync(leafletImages, resolve(root,"vendor","images"), { recursive:true });
 }
 
 console.log("BiteBoss vendor files prepared.");

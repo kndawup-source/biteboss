@@ -636,3 +636,5 @@ body.biteboss-info-page{min-height:100dvh;background:var(--bg);color:#111}.info-
 
 /* Server-issued offer code; default visual boss pass remains code-free. */
 .benefit-pass-screen{overflow-y:auto}.benefit-pass-stage{flex:1 0 auto}.benefit-pass-code-panel{display:grid;gap:8px;margin-top:22px;padding:14px 16px;border:1px solid #343438;border-radius:14px;background:#171719}.benefit-pass-code-panel.hidden{display:none}.benefit-pass-code-panel span{font-size:11px;color:#b8b8bd}.benefit-pass-code-panel strong{font-size:clamp(24px,7vw,44px);font-weight:900;letter-spacing:.12em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;user-select:text}.benefit-pass-live b{font-weight:900}
+/* 1.0.2: server-rendered store text, visible only until the app starts */
+.store-seo-static{max-width:640px;margin:24px auto;padding:0 20px;font-size:14px;line-height:1.6;color:#222}.store-seo-static h1{font-size:22px;margin:0 0 6px}.store-seo-static h2{font-size:16px;margin:18px 0 6px}.store-seo-static dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0}.store-seo-static dt{font-weight:700}.store-seo-static dd{margin:0}

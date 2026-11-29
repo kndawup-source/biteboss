@@ -169,6 +169,44 @@ export function injectStoreMeta(shell, meta){
   return html;
 }
 
+// Plain HTML body for crawlers that do not run JavaScript (store name,
+// address, phone, hours, signature menu). Every value is escaped. The app
+// removes this block when it starts (bootstrap.js), so the SPA is unchanged.
+export function storeBodyHtml(detail, meta){
+  const store = detail?.store || null;
+  if(!store || !meta?.indexable) return "";
+  const name = clean(store.name, 120) || "매장";
+  const place = [store.city, store.district].map(v => clean(v, 40)).filter(Boolean).join(" ");
+  const category = clean(store.category, 40);
+  const rows = [
+    ["주소", clean(store.address, 200)],
+    ["연락처", clean(store.phone, 40)],
+    ["영업시간", clean(store.hours, 300)]
+  ].filter(([, value]) => value);
+  const menu = (Array.isArray(detail?.menu) ? detail.menu : [])
+    .filter(item => item && item.is_active !== false && clean(item.name, 80))
+    .sort((a, b) => Number(Boolean(b?.is_signature)) - Number(Boolean(a?.is_signature)) || Number(a?.sort_order || 0) - Number(b?.sort_order || 0))
+    .slice(0, 10);
+  const price = item => {
+    const value = Number(item?.price);
+    return item?.price !== null && item?.price !== "" && Number.isFinite(value) && value >= 0 ? ` · ${value.toLocaleString("ko-KR")}원` : "";
+  };
+  return `<section id="storeSeoContent" class="store-seo-static" aria-label="매장 정보">`
+    + `<h1>${esc(name)}</h1>`
+    + (place || category ? `<p>${esc([place, category].filter(Boolean).join(" · "))}</p>` : "")
+    + (rows.length ? `<dl>${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>` : "")
+    + (menu.length ? `<h2>대표 메뉴</h2><ul>${menu.map(item => `<li>${esc(clean(item.name, 80))}${esc(price(item))}${item.is_signature ? " (대표)" : ""}</li>`).join("")}</ul>` : "")
+    + `<p><a href="${esc(meta.canonical)}">BiteBoss에서 ${esc(name)} 보기</a></p>`
+    + `</section>`;
+}
+
+export function injectStoreBody(html, body){
+  if(!body) return html;
+  const marker = /<script\b[^>]*src="\/bootstrap\.js[^"]*"[^>]*><\/script>/i;
+  if(marker.test(html)) return html.replace(marker, match => `${body}\n${match}`);
+  return html.replace(/<\/body>/i, () => `${body}\n</body>`);
+}
+
 export function markNotFound(shell){
   return upsertHeadTag(String(shell || ""), /<meta name="robots" content="[^"]*"\s*\/?>/i, `<meta name="robots" content="noindex,follow" />`);
 }
@@ -245,9 +283,11 @@ export default async function handler(req,res){
   }
 
   let meta = null;
+  let body = "";
   try{
     const detail = await rpc("biteboss_store_detail",{p_store_id:storeId});
     meta = storeMetaFromDetail(detail, canonicalSlug);
+    body = storeBodyHtml(detail, meta);
   }catch(error){
     console.warn("BiteBoss store metadata:", String(error?.message || error));
   }
@@ -255,5 +295,5 @@ export default async function handler(req,res){
   if(!meta){
     return sendShell(res, 200, null, "public, s-maxage=15");
   }
-  return sendShell(res, 200, shell => injectStoreMeta(shell, meta), "public, s-maxage=60, stale-while-revalidate=300");
+  return sendShell(res, 200, shell => injectStoreBody(injectStoreMeta(shell, meta), body), "public, s-maxage=60, stale-while-revalidate=300");
 }

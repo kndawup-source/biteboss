@@ -289,7 +289,7 @@ test('admin: adjust RPC is called directly and the old "not supported" note is g
   assert.doesNotMatch(adminHtml, /환불·정정 기능은 아직 제공하지 않습니다/);
   assert.match(adminHtml, /id="adminReceiptAdjustForm"[^>]*hidden/);
   assert.match(adminHtml, /id="businessRetention"/);
-  assert.match(adminJs, /자동 정리 마지막 실행/);
+  assert.match(adminJs, /마지막 정상 실행/);
 });
 
 // =========================================================================
@@ -491,7 +491,7 @@ function runBootstrap({ native = false, failOn = null } = {}){
   };
   return { head, banner, errors, settle };
 }
-const EXPECTED_ORDER = ['app-config.js', 'supabase-js', 'html5-qrcode', 'qrcodejs', 'leaflet.js', '/supabase.js', 'core-utils.js', 'runtime-api.js', 'auth-session.js', 'store-discovery.js', 'store-maps.js', 'game-capture.js', 'ranking.js', 'ads.js', 'app.js'];
+const EXPECTED_ORDER = ['app-config.js', '/vendor/supabase.js', '/vendor/html5-qrcode.min.js', '/vendor/qrcode.min.js', '/vendor/leaflet.js', '/supabase.js', 'core-utils.js', 'runtime-api.js', 'auth-session.js', 'store-discovery.js', 'store-maps.js', 'game-capture.js', 'ranking.js', 'ads.js', 'app.js'];
 
 test('bootstrap: every script is preloaded at once, then executed one by one in dependency order', async () => {
   const boot = runBootstrap();
@@ -512,8 +512,11 @@ test('bootstrap: every script is preloaded at once, then executed one by one in 
     assert.equal(p.integrity, s.integrity, 'same SRI on preload and script');
     assert.equal(p.crossOrigin, s.crossOrigin, 'same CORS mode on preload and script');
   }
-  assert.ok(scripts.filter(s => s.src.startsWith('https://')).every(s => /^sha384-/.test(s.integrity)), 'CDN scripts keep SRI');
-  assert.ok(scripts.filter(s => !s.src.startsWith('https://')).every(s => s.src.endsWith(`?v=${encodeURIComponent(BUILD)}`)), 'local scripts carry the build');
+  const vendorScripts = scripts.filter(s => s.src.startsWith('/vendor/'));
+  assert.equal(vendorScripts.length, 4);
+  assert.ok(vendorScripts.every(s => /^sha384-/.test(s.integrity)), 'library copies keep SRI');
+  assert.ok(!scripts.some(s => s.src.startsWith('https://')), 'no CDN request while the copies load');
+  assert.ok(scripts.every(s => s.src.endsWith(`?v=${encodeURIComponent(BUILD)}`)), 'local scripts carry the build');
   assert.equal(boot.errors.length, 0);
 });
 

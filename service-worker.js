@@ -1,4 +1,4 @@
-const BUILD = "1.0.1";
+const BUILD = "1.0.2";
 const CACHE_PREFIX = "biteboss-";
 const CACHE_NAME = `${CACHE_PREFIX}v${BUILD}`;
 const versioned = path => `${path}?v=${BUILD}`;
@@ -23,13 +23,14 @@ const SHELL = [
   versioned("./privacy-policy.html"),
   versioned("./support.html"),
   versioned("./legal-page.js"),
-  versioned("./admin.html"),
-  versioned("./admin.css"),
-  versioned("./admin.js"),
-  versioned("./store-admin.html"),
-  versioned("./store-admin.css"),
-  versioned("./store-admin.js")
+  versioned("./vendor/supabase.js"),
+  versioned("./vendor/html5-qrcode.min.js"),
+  versioned("./vendor/qrcode.min.js"),
+  versioned("./vendor/leaflet.js"),
+  versioned("./vendor/leaflet.css")
 ];
+// Admin and store-admin pages are not pre-cached for players; they are
+// fetched from the network (network-first for documents) when opened.
 
 // Install is all-or-nothing. If any shell file fails to download, the new
 // cache is discarded and installation fails, so the previously installed

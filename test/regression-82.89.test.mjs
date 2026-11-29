@@ -599,7 +599,15 @@ test('SRI hashes match the npm packages pinned in package-lock.json', { skip:!ex
   const lock = JSON.parse(read('package-lock.json'));
   assert.equal(lock.packages['node_modules/@supabase/supabase-js'].version, '2.119.2');
   assert.match(bootstrap, /supabase-js@2\.119\.2/);
-  assert.match(read('admin.html'), /supabase-js@2\.119\.2/);
+  // Admin pages and the web app load the committed same-origin copies with the
+  // same pinned hashes (1.0.2); the copies must be byte-identical to npm.
+  const supabaseSri = bootstrap.match(/supabase-js@2\.119\.2[^"]*", integrity:"(sha384-[^"]+)"/)[1];
+  for(const page of ['admin.html','store-admin.html']){
+    assert.match(read(page), new RegExp(`<script src="/vendor/supabase\\.js\\?v=[0-9.]+" integrity="${supabaseSri.replace(/[+/]/g, c => '\\' + c)}" crossorigin="anonymous"></script>`), page);
+  }
+  for(const [name, src] of Object.entries(files)){
+    assert.deepEqual(readFileSync(new URL(`../vendor/${name}`, import.meta.url)), readFileSync(new URL(`../${src}`, import.meta.url)), `vendor/${name}`);
+  }
 });
 
 test('CSP restricts scripts without unsafe-inline and no inline scripts remain', () => {
@@ -697,7 +705,7 @@ async function dispatchFetch(sw, url, { mode = 'no-cors', destination = '' } = {
 }
 
 test('service worker: failed install keeps the previous cache and does not activate', async () => {
-  const sw = loadServiceWorker({ failUrls:['admin.js'] });
+  const sw = loadServiceWorker({ failUrls:['vendor/supabase.js'] });
   sw.stores.set('biteboss-vprevious', new Map([['https://biteboss.dasaft.com/index.html?v=previous', new Response('old')]]));
   let installPromise;
   sw.listeners.install({ waitUntil(p){ installPromise = p; } });

@@ -351,7 +351,7 @@ test('82.24 tracks privacy-minimized total traffic and member access analytics (
   assert.match(app, /function accessTelemetryVisitorKey\(\)/);
   assert.match(app, /function accessTelemetryDevice\(\)/);
   assert.match(runtime, /function accessTelemetryGeo\(\)/);
-  assert.match(app, /tier:"plus"/);
+  assert.doesNotMatch(app, /tier:"plus"/, "PLUS is not a product");
   assert.match(app, /tier:"pro"/);
   assert.match(geoApi, /x-vercel-ip-country/);
   assert.doesNotMatch(geoApi, /x-forwarded-for|req\.socket|remoteAddress/i);
@@ -361,7 +361,8 @@ test('82.24 tracks privacy-minimized total traffic and member access analytics (
   assert.match(adminHtml, /id="accessRecentList"/);
   assert.match(admin, /biteboss_admin_access_analytics_v8224/);
   assert.match(admin, /PARTNER/);
-  assert.match(admin, /PLUS/);
+  assert.doesNotMatch(admin, /PLUS/, "PLUS is not a product");
+  assert.doesNotMatch(adminHtml, /PLUS/, "PLUS is not a product");
   assert.match(admin, /PRO/);
 });
 
@@ -450,7 +451,9 @@ test('82.26 keeps PRO store-manager features visible but disabled for PARTNER st
   const storeAdminJs = read('store-admin.js');
   const storeAdminCss = read('store-admin.css');
   assert.match(storeAdminHtml, /data-pro-feature="unique"/);
-  assert.match(storeAdminHtml, /data-pro-feature="new"/);
+  // 1.0.2: the "new visitor" metric was never computed and is no longer shown.
+  assert.doesNotMatch(storeAdminHtml, /data-pro-feature="new"|impactNew/);
+  assert.doesNotMatch(storeAdminJs, /impactNew/);
   assert.match(storeAdminHtml, /data-pro-feature="repeat"/);
   assert.match(storeAdminHtml, /data-pro-feature="benefits"/);
   assert.match(storeAdminHtml, /PRO에서 사용/);

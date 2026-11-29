@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.1" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.2" } }
       })
     : null;
 
@@ -31,6 +31,18 @@
     "biteboss_admin_billing_save_v880",
     "biteboss_admin_billing_receipt_v880",
     "biteboss_admin_billing_receipt_adjust_v101",
+    "biteboss_admin_store_plans_v102",
+    "biteboss_admin_store_plan_get_v102",
+    "biteboss_admin_store_plan_save_v102",
+    "biteboss_admin_contract_save_v102",
+    "biteboss_admin_contract_history_v102",
+    "biteboss_admin_billing_get_v102",
+    "biteboss_admin_billing_save_v102",
+    "biteboss_admin_billing_receipt_v102",
+    "biteboss_admin_business_dashboard_v102",
+    "biteboss_admin_store_delete_check_v102",
+    "biteboss_admin_storage_cleanup_v102",
+    "biteboss_admin_config_cas_v102",
     "biteboss_admin_has_capability_v8217",
     "biteboss_admin_require_capability_v8217",
     "biteboss_admin_config_upsert_v8217",
@@ -692,7 +704,7 @@
   }
 
   function accessTierLabel(value){
-    return ({guest:"게스트",member:"일반 회원",store_owner:"매장주",partner:"PARTNER",plus:"PLUS",pro:"PRO"})[String(value||"")] || String(value||"기타").toUpperCase();
+    return ({guest:"게스트",member:"일반 회원",store_owner:"매장주",partner:"PARTNER",pro:"PRO"})[String(value||"")] || String(value||"기타").toUpperCase();
   }
 
   function accessSurfaceLabel(value){
@@ -986,13 +998,26 @@
   function clearBusinessDashboard(){
     ++businessSeq;
     $$("#businessDashboard .business-metrics strong").forEach(el=>el.textContent="—");
-    for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity"]) $(id)?.replaceChildren();
+    for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity","#businessIssues"]) $(id)?.replaceChildren();
     setText("#businessNote",""); setText("#businessRetention",""); setText("#businessStatus","조회 전");
   }
   function businessRows(selector, rows, format, empty){
     const box=$(selector); if(!box)return;
     for(const row of rows){const el=document.createElement("div");el.textContent=format(row);box.append(el);}
     if(!rows.length)box.textContent=empty;
+  }
+  function retentionStatusText(retention){
+    if(!retention) return "자동 정리 상태 미확인";
+    const fmt=value=>{const at=value?new Date(value):null;return at&&Number.isFinite(at.getTime())?at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"";};
+    const success=fmt(retention.last_success_at || retention.last_run_at);
+    const parts=[`상세 조회 원본 보관 ${Number(retention.retention_days)||"—"}일`,`마지막 정상 실행 ${success||"기록 없음"}`];
+    if(retention.last_run){
+      const status=String(retention.last_run.status||"");
+      parts.push(status==="failed"?`최근 실행 실패 (${fmt(retention.last_run.start_time)}) · ${retention.last_run.message||"오류 메시지 없음"}`:`최근 실행 ${status==="succeeded"?"성공":status||"상태 미상"} (${fmt(retention.last_run.start_time)})`);
+    }
+    if(retention.job_count!==undefined && Number(retention.job_count)!==1) parts.push(`예약 작업 ${retention.job_count}개 · 1개여야 합니다`);
+    if(retention.stale===true) parts.push("주의: 36시간 넘게 정상 실행 기록이 없습니다. cron 실행 기록을 확인하세요.");
+    return parts.join(" · ");
   }
   async function loadBusinessDashboard(){
     const panel=$("#businessDashboard"), input=$("#businessMonth"); if(!panel||!input)return;
@@ -1004,20 +1029,34 @@
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){setText("#businessStatus","청구 기준월을 확인하세요.");return;}
     setText("#businessStatus","조회 중…");
     try{
-      const {data,error}=await adminRpc("biteboss_admin_business_dashboard_v890",{p_month:month+"-01"});
+      let {data,error}=await adminRpc("biteboss_admin_business_dashboard_v102",{p_month:month+"-01"});
+      if(error && isMissingRpcError(error)) ({data,error}=await adminRpc("biteboss_admin_business_dashboard_v890",{p_month:month+"-01"}));
       if(seq!==businessSeq||!admin||normalizedAdminRole()!=="super_admin"||month!==input.value)return;
       if(error||!data?.ok)throw new Error("LOAD_FAILED");
       const values={stores:data.stores.total,active:data.stores.active,partnered:data.stores.partnered,...data.contracts,...data.billing};
       values.stores=data.stores.total;
-      const money=new Set(["monthly_contract_krw","billed","received","outstanding","overpaid"]);
+      const money=new Set(["monthly_contract_krw","billed","received","outstanding","overpaid","received_by_deposit_date"]);
       $$("#businessDashboard .business-metrics strong").forEach(el=>{const k=el.id.slice(4),v=values[k];el.textContent=v==null||!Number.isFinite(Number(v))?"—":money.has(k)?billingWon(v):Number(v).toLocaleString("ko-KR");});
-      setText("#businessNote",`계약 현황은 ${data.today} 기준 · 월 계약금 미정 ${data.contracts.unknown_fee}건 제외 · 청구 등록 ${data.billing.stores}개 · 수납은 청구 기준월 귀속액(실제 입금월 아님)`);
+      setText("#businessNote",`계약 현황은 ${data.today} 기준 · 월 계약금 미정 ${data.contracts.unknown_fee}건 제외 · 청구 등록 ${data.billing.stores}개 · 청구월 기준 수납액은 이 청구월에 귀속된 입금, 입금일 기준 수납액은 이 달에 실제 입금된 금액(청구월 무관) · 초과 입금은 해당 청구월에 귀속되고 이월하지 않음`);
+      const issueLabel={pro_contract_without_pro_plan:"PRO 계약 · 플랜 미활성",pro_without_contract:"PRO 플랜 · 유효 계약 없음",pro_after_contract_end:"계약 종료 후 PRO 유지",pro_without_expiry:"만료일 없는 PRO",contract_without_bill:"계약 있음 · 청구 없음",signed_contract_expired:"기간 지난 체결 계약"};
+      const issuesBox=$("#businessIssues");
+      if(issuesBox){
+        const issues=Array.isArray(data.issues)?data.issues:null;
+        if(!issues){issuesBox.textContent="확인 필요 목록은 1.0.2 SQL 적용 후 표시됩니다.";}
+        else if(!issues.length){issuesBox.textContent="확인이 필요한 항목이 없습니다.";}
+        else issues.forEach(item=>{
+          const row=document.createElement("div"), text=document.createElement("span"), open=document.createElement("button");
+          text.textContent=`${issueLabel[item.kind]||item.kind} · ${item.name} · ${item.detail}`;
+          open.type="button"; open.className="text-btn"; open.textContent="매장 열기";
+          open.addEventListener("click",()=>void openStoreEditor(String(item.store_id)));
+          row.append(text,open); issuesBox.append(row);
+        });
+      }
       businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
       businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"만료 예정 없음");
       businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,"미수금 기록 없음");
       businessRows("#businessActivity",data.activity,r=>`${r.name} · 회원 조회 계정·일 ${r.account_days}${r.anonymous_account_days==null?"":` · 게스트 조회 ${r.anonymous_account_days}건(인원 아님)`} · 혜택 확인 ${r.redemptions}`,"제휴 매장 없음");
-      const retention=data.retention||null, lastRun=retention?.last_run_at?new Date(retention.last_run_at):null;
-      setText("#businessRetention",retention?`상세 조회 원본 보관 ${Number(retention.retention_days)||"—"}일 · 자동 정리 마지막 실행 ${lastRun&&Number.isFinite(lastRun.getTime())?lastRun.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"기록 없음(작업 등록 확인 필요)"}`:"자동 정리 상태 미확인");
+      setText("#businessRetention",retentionStatusText(data.retention||null));
       setText("#businessStatus","조회 완료");
     }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
   }
@@ -1173,8 +1212,9 @@
     }
 
     stores = allStores;
-    storePlanMap.clear();
+    await loadStorePlans();
     renderStores();
+    void loadStorageCleanup();
     await renderQr();
   }
 
@@ -1233,36 +1273,32 @@
       if(submit) submit.disabled = false;
     }
   }
-  function normalizedStorePlans(){
-    const raw=appConfig.store_plans;
-    const rows=Array.isArray(raw) ? raw : [];
-    return rows.map(item=>({
-      store_id:String(item?.store_id || ""),
-      plan:String(item?.plan || "partner")==="pro" ? "pro" : "partner",
-      started_at:item?.started_at || null,
-      expires_at:item?.expires_at || null
-    })).filter(item=>item.store_id);
-  }
-
-  function hydrateStorePlanMap(){
+  // Store plans live in biteboss_store_plans_v102 (1.0.2). The map holds the
+  // effective plan as the server computes it (expiry checked with server time).
+  // A banner entry never makes a store PRO.
+  let storePlansSource = "server";
+  async function loadStorePlans(){
+    const response = await adminRpc("biteboss_admin_store_plans_v102", {});
     storePlanMap.clear();
-    normalizedStorePlans().forEach(item=>{
-      const expired=item.plan==="pro" && item.expires_at && new Date(item.expires_at).getTime()<=Date.now();
-      storePlanMap.set(item.store_id,{...item,plan:expired ? "partner" : item.plan});
-    });
-    normalizedPartnerBannerIds().forEach(storeId=>{
-      if(!storePlanMap.has(String(storeId))){
-        storePlanMap.set(String(storeId),{
-          store_id:String(storeId),
-          plan:"pro",
-          started_at:null,
-          expires_at:null,
-          migrated_from_banner:true
-        });
-      }
+    if(!response.error && response.data?.ok === true){
+      storePlansSource = "server";
+      (Array.isArray(response.data.plans) ? response.data.plans : []).forEach(item=>{
+        const id=String(item?.store_id || "");
+        if(id) storePlanMap.set(id,{store_id:id,plan:item.effective==="pro" ? "pro" : "partner",stored_plan:item.plan,started_at:item.started_at || null,expires_at:item.expires_at || null,revision:Number(item.revision || 0)});
+      });
+      return;
+    }
+    // Database without the 1.0.2 SQL: read the old JSON (no banner fallback).
+    storePlansSource = isMissingRpcError(response.error) ? "legacy" : "unavailable";
+    if(storePlansSource !== "legacy") return;
+    (Array.isArray(appConfig.store_plans) ? appConfig.store_plans : []).forEach(item=>{
+      const id=String(item?.store_id || "");
+      if(!id || storePlanMap.has(id)) return;
+      const pro=String(item?.plan || "")==="pro";
+      const expired=pro && item?.expires_at && new Date(item.expires_at).getTime()<=Date.now();
+      storePlanMap.set(id,{store_id:id,plan:pro && !expired ? "pro" : "partner",started_at:item?.started_at || null,expires_at:item?.expires_at || null,revision:0});
     });
   }
-
 
   function renderStores(){
     const box = $("#adminStoreList");
@@ -1472,7 +1508,7 @@
     const { data, error } = await adminSb.from("biteboss_app_config").select("key,value");
     if(error) return console.warn(error);
     appConfig = Object.fromEntries((data || []).map(row => [row.key, row.value]));
-    hydrateStorePlanMap();
+    snapshotConfig(appConfig);
   }
 
   function renderRules(){
@@ -2262,7 +2298,7 @@
         adminRpc("biteboss_admin_store_detail", { p_store_id:storeId }),
         adminRpc("biteboss_admin_store_video", { p_store_id:storeId }),
         adminRpc("biteboss_store_seo_settings", { p_store_id:storeId }),
-        Promise.resolve({data:storePlanMap.get(String(storeId)) || {plan:"partner"},error:null}),
+        adminRpc("biteboss_admin_store_plan_get_v102", { p_store_id:storeId }),
         adminSb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single()
       ]);
       if(!isStoreEditorCurrent(storeId, epoch) || request !== storeEditorRequest) return;
@@ -2427,7 +2463,7 @@
       adminRpc("biteboss_admin_store_detail", { p_store_id:storeId }),
       adminRpc("biteboss_admin_store_video", { p_store_id:storeId }),
       adminRpc("biteboss_store_seo_settings", { p_store_id:storeId }),
-      Promise.resolve({data:storePlanMap.get(String(storeId)) || {plan:"partner"},error:null}),
+      adminRpc("biteboss_admin_store_plan_get_v102", { p_store_id:storeId }),
         adminSb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single()
     ]);
     if(!isStoreEditorCurrent(storeId,epoch) || request!==storeEditorRequest) return;
@@ -2453,7 +2489,10 @@
     contractStoreId=id; contractRevision=null;
     const section=$("#adminContractSection"), form=$("#adminContractForm");
     if(!section || !form) return;
-    const allowed=Boolean(id && store.partnership_status === "partnered" && normalizedAdminRole() === "super_admin");
+    // Shown for every store a super admin opens: contract history and unpaid
+    // bills stay reachable after a partnership ends. Saving a contract still
+    // needs a partnered store (checked by the server).
+    const allowed=Boolean(id && normalizedAdminRole() === "super_admin");
     section.classList.toggle("hidden",!allowed);
     const button=form.querySelector('[type="submit"]');
     button.disabled=true;
@@ -2469,8 +2508,32 @@
       if(seq!==contractRequest || String(editingStoreId)!==id) return;
       if(error || !data?.ok) throw new Error("LOAD_FAILED");
       renderContractRecord(form,data.contract);
-      setText("#adminContractStatus",""); button.disabled=false;
+      const partnered=store.partnership_status === "partnered";
+      setText("#adminContractStatus",partnered?"":"제휴가 종료된 매장입니다. 계약 이력과 청구·수납은 계속 확인할 수 있습니다."); button.disabled=!partnered;
+      void loadContractHistory(id,seq);
     } catch { if(seq===contractRequest) setText("#adminContractStatus","계약 정보를 확인하지 못했습니다. 다시 불러오세요."); }
+  }
+
+  async function loadContractHistory(id,seq){
+    const list=$("#adminContractHistory");
+    if(!list) return;
+    list.replaceChildren();
+    const {data,error}=await adminRpc("biteboss_admin_contract_history_v102",{p_store_id:id});
+    if(seq!==contractRequest || String(editingStoreId)!==id) return;
+    if(error || !data?.ok){
+      const li=document.createElement("li");
+      li.textContent=isMissingRpcError(error)?"계약 이력은 1.0.2 SQL 적용 후 표시됩니다.":"계약 이력을 불러오지 못했습니다.";
+      list.append(li); return;
+    }
+    const stateLabel={draft:"협의 중",signed:"체결",ended:"종료"};
+    (data.history || []).forEach(row=>{
+      const li=document.createElement("li");
+      const at=row.changed_at?new Date(row.changed_at):null;
+      const when=at&&Number.isFinite(at.getTime())?at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"";
+      li.textContent=`${when} · ${String(row.product||"").toUpperCase()} · ${stateLabel[row.state]||row.state} · ${row.starts_on} ~ ${row.ends_on} · ${row.monthly_krw==null?"월 이용료 미입력":billingWon(row.monthly_krw)} · ${row.reason || (row.source==="backfill"?"1.0.2 이전 기록":"사유 없음")}`;
+      list.append(li);
+    });
+    if(!list.children.length){const li=document.createElement("li");li.textContent="계약 이력 없음";list.append(li);}
   }
 
   async function saveAdminContract(event){
@@ -2478,19 +2541,22 @@
     const form=event.currentTarget, button=form.querySelector('[type="submit"]');
     const id=String(editingStoreId || ""), seq=contractRequest;
     if(button.disabled || !admin || normalizedAdminRole()!=="super_admin" || editingStoreBundle?.store?.partnership_status!=="partnered" || contractRevision===null || id!==contractStoreId) return;
-    const values=new FormData(form), fee=String(values.get("monthly_krw") || "");
+    const values=new FormData(form), fee=String(values.get("monthly_krw") || ""), reason=String(values.get("reason") || "").trim();
     if(String(values.get("ends_on"))<String(values.get("starts_on"))){setText("#adminContractStatus","종료일을 확인하세요.");return;}
+    if(reason.length<2 || reason.length>200){setText("#adminContractStatus","변경 사유를 2~200자로 입력하세요. 이전 계약 내용은 이력으로 남습니다.");return;}
     button.disabled=true;
     setText("#adminContractStatus","저장 중…");
     try {
-      const {data,error}=await adminRpc("biteboss_admin_contract_save_v860",{p_store_id:id,p_product:values.get("product"),p_state:values.get("state"),p_starts_on:values.get("starts_on"),p_ends_on:values.get("ends_on"),p_monthly_krw:fee===""?null:Number(fee),p_revision:contractRevision});
+      const {data,error}=await adminRpc("biteboss_admin_contract_save_v102",{p_store_id:id,p_product:values.get("product"),p_state:values.get("state"),p_starts_on:values.get("starts_on"),p_ends_on:values.get("ends_on"),p_monthly_krw:fee===""?null:Number(fee),p_revision:contractRevision,p_reason:reason});
       if(seq!==contractRequest || String(editingStoreId)!==id) return;
       if(error || !data?.ok){
         contractRevision=null;
         setText("#adminContractStatus",data?.error==="REVISION_CONFLICT"?"다른 변경이 있습니다. 다시 불러오세요.":"저장 결과 미확인. 다시 불러오세요.");return;
       }
       renderContractRecord(form,data.contract);
-      setText("#adminContractStatus","계약 기록 저장 완료");
+      form.elements.reason.value="";
+      setText("#adminContractStatus","계약 기록 저장 완료 · 이전 내용은 이력에 보존됨");
+      void loadContractHistory(id,seq);
       void loadBusinessDashboard();
     } catch { if(seq===contractRequest){contractRevision=null;setText("#adminContractStatus","저장 결과 미확인. 다시 불러오세요.");} }
     finally { if(seq===contractRequest && contractRevision!==null) button.disabled=false; }
@@ -2623,18 +2689,29 @@
     const seq=++billingSeq; billingContext=null; billingBusy=false; closeReceiptAdjust();
     $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset(); $("#adminBillingReceipts")?.replaceChildren();
     setText("#adminBillingSummary","조회 중…"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus","");
-    if(!id || !/^\d{4}-\d{2}$/.test(month) || normalizedAdminRole()!=="super_admin" || editingStoreBundle?.store?.partnership_status!=="partnered"){setText("#adminBillingSummary","조회할 매장과 월을 확인하세요.");return;}
+    if(!id || !/^\d{4}-\d{2}$/.test(month) || normalizedAdminRole()!=="super_admin"){setText("#adminBillingSummary","조회할 매장과 월을 확인하세요.");return;}
     try{
-      const {data,error}=await adminRpc("biteboss_admin_billing_get_v880",{p_store_id:id,p_month:month+"-01"});
+      const {data,error}=await adminRpc("biteboss_admin_billing_get_v102",{p_store_id:id,p_month:month+"-01"});
       if(seq!==billingSeq || id!==String(editingStoreId)) return;
       if(error || !data?.ok) throw new Error("LOAD_FAILED");
       const bill=data.bill, received=Number(data.received), overall=data.overall;
       billingContext={id,month,revision:bill?Number(bill.revision):0,hasBill:Boolean(bill)};
       $("#adminBillingForm").elements.amount.value=bill?.billed_krw ?? "";
       $("#adminReceiptForm").elements.received_on.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
-      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 수납 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 ${billingWon(Math.max(received-Number(bill.billed_krw),0))}`:"청구액 미등록 · 계약금과 별개");
-      setText("#adminBillingOverall",`전체 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 수납 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 ${billingWon(overall.overpaid)}`);
+      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 청구월 기준 수납액 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 입금 ${billingWon(Math.max(received-Number(bill.billed_krw),0))} (이 청구월에 귀속, 다음 달로 이월하지 않음)`:data.partnered===false?"청구액 미등록 · 제휴 종료 매장은 새 청구월을 만들 수 없습니다":"청구액 미등록 · 계약금과 별개");
+      setText("#adminBillingOverall",`이 달 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 청구월 기준 수납액 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 입금 ${billingWon(overall.overpaid)}`);
       for(const row of data.receipts || []) $("#adminBillingReceipts").append(receiptItem(row));
+      const history=$("#adminBillingHistory");
+      if(history){
+        history.replaceChildren();
+        (data.history || []).forEach(row=>{
+          const li=document.createElement("li");
+          const at=row.changed_at?new Date(row.changed_at):null;
+          const when=at&&Number.isFinite(at.getTime())?at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}):"";
+          li.textContent=`${when} · ${row.old_amount_krw==null?"등록":billingWon(row.old_amount_krw)+" →"} ${billingWon(row.new_amount_krw)} · ${row.reason || (row.source==="backfill"?"1.0.2 이전 기록":"사유 없음")}`;
+          history.append(li);
+        });
+      }
       billingButtons(); return true;
     }catch{if(seq===billingSeq){billingContext=null;setText("#adminBillingSummary","조회 실패 · 다시 조회하세요.");billingButtons();} return false;}
   }
@@ -2645,12 +2722,27 @@
     if(!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount< (receipt?1:0)||amount>1000000000) return;
     const args={p_store_id:ctx.id,p_month:ctx.month+"-01",p_amount:amount};
     if(receipt){args.p_reference=String(values.get("reference")||"").trim();args.p_received_on=String(values.get("received_on")||"");if(!args.p_reference||!args.p_received_on)return;}
-    else args.p_revision=ctx.revision;
+    else{
+      args.p_revision=ctx.revision;
+      args.p_reason=String(values.get("reason")||"").trim();
+      if(ctx.revision>0 && (args.p_reason.length<2 || args.p_reason.length>200)){setText("#adminBillingStatus","청구액을 바꾸려면 변경 사유를 2~200자로 입력하세요.");return;}
+      if(!args.p_reason) args.p_reason=null;
+    }
     billingBusy=true; billingButtons();setText("#adminBillingStatus","저장 중…");
     try{
-      const {data,error}=await adminRpc(receipt?"biteboss_admin_billing_receipt_v880":"biteboss_admin_billing_save_v880",args);
+      const {data,error}=await adminRpc(receipt?"biteboss_admin_billing_receipt_v102":"biteboss_admin_billing_save_v102",args);
       if(seq!==billingSeq || ctx.id!==String(editingStoreId))return;
-      if(error || !data?.ok){setText("#adminBillingStatus",data?.error==="REFERENCE_CONFLICT"?"같은 확인 번호의 다른 수납 기록이 있습니다.":"저장 결과 미확인. 조회 후 같은 확인 번호로 재시도하세요.");return;}
+      if(error || !data?.ok){
+        const known={
+          REFERENCE_CONFLICT:"같은 확인 번호의 다른 수납 기록이 있습니다.",
+          REFERENCE_USED_IN_OTHER_MONTH:`이 확인 번호는 ${String(data?.billing_month||"").slice(0,7)} 청구월에 이미 등록되어 있습니다. 같은 입금을 두 번 기록하지 않도록 확인하세요.`,
+          REASON_REQUIRED:"청구액을 바꾸려면 변경 사유를 입력하세요.",
+          PARTNER_REQUIRED:"제휴가 종료된 매장은 새 청구월을 만들 수 없습니다. 기존 청구월의 수납은 기록할 수 있습니다.",
+          BILL_REQUIRED:"먼저 이 달 청구액을 저장하세요.",
+          REVISION_CONFLICT:"다른 화면에서 먼저 변경했습니다. 다시 조회하세요."
+        };
+        setText("#adminBillingStatus",known[data?.error]||"저장 결과 미확인. 조회 후 같은 확인 번호로 재시도하세요.");return;
+      }
       void loadBusinessDashboard();
       const refresh=loadBilling(), refreshSeq=billingSeq;
       const refreshed=await refresh;
@@ -2659,74 +2751,108 @@
     finally{if(seq===billingSeq){billingBusy=false;billingButtons();}}
   }
 
+  let storePlanRevision = null;
+  function planHistoryText(row){
+    const at=row?.changed_at ? new Date(row.changed_at) : null;
+    const when=at && Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}) : "";
+    const until=row?.new_expires_at ? ` · 만료 ${new Date(row.new_expires_at).toLocaleDateString("ko-KR",{timeZone:"Asia/Seoul"})}` : "";
+    const from=row?.old_plan ? `${String(row.old_plan).toUpperCase()} → ` : "";
+    return `${when} · ${from}${String(row?.new_plan || "").toUpperCase()}${until} · ${row?.reason || ""}`;
+  }
   function renderAdminStorePlan(store={},planData=null){
     const section=$("#adminStorePlanSection");
     if(!section) return;
     const partnered=String(store.partnership_status || "")==="partnered";
     section.classList.toggle("hidden",!partnered);
     if(!partnered) return;
-    const plan=String(storePlanMap.get(String(store.id))?.plan || planData?.plan || "partner");
+    const server=planData && planData.ok===true;
+    const stored=server ? planData.plan : null;
+    const effective=server ? String(planData.effective || "partner") : String(storePlanMap.get(String(store.id))?.plan || "partner");
+    storePlanRevision=server ? Number(planData.revision || 0) : null;
     const select=$("#adminStorePlanSelect");
-    if(select) select.value=plan==="pro" ? "pro" : "partner";
+    if(select) select.value=String(stored?.plan || effective)==="pro" ? "pro" : "partner";
     const expires=$("#adminStorePlanExpires");
-    if(expires) expires.value=planData?.expires_at ? String(planData.expires_at).slice(0,10) : "";
+    if(expires){
+      const at=stored?.expires_at ? new Date(new Date(stored.expires_at).getTime()-1000) : null;
+      expires.value=at && Number.isFinite(at.getTime()) ? at.toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"}) : "";
+    }
+    const reason=$("#adminStorePlanReason");
+    if(reason) reason.value="";
     const badge=$("#adminStorePlanBadge");
     if(badge){
-      badge.textContent=plan==="pro" ? "PRO" : "PARTNER";
-      badge.classList.toggle("is-pro",plan==="pro");
+      const expired=stored?.plan==="pro" && effective!=="pro";
+      badge.textContent=effective==="pro" ? "PRO" : expired ? "PRO 만료" : "PARTNER";
+      badge.classList.toggle("is-pro",effective==="pro");
     }
+    const history=$("#adminStorePlanHistory");
+    if(history){
+      history.replaceChildren();
+      (Array.isArray(planData?.history) ? planData.history : []).forEach(row=>{
+        const li=document.createElement("li");
+        li.textContent=planHistoryText(row);
+        history.append(li);
+      });
+    }
+    const canEdit=server && normalizedAdminRole()==="super_admin";
+    const submit=$("#adminStorePlanForm")?.querySelector('button[type="submit"]');
+    if(submit) submit.disabled=!canEdit;
+    setStatusText($("#adminStorePlanStatus"), server
+      ? (canEdit ? (stored?.plan==="pro" && !stored?.expires_at ? "만료일 없는 PRO입니다(1.0.2 이전 설정). 만료일을 정해 저장하세요." : "") : "플랜 변경은 최고 관리자만 할 수 있습니다.")
+      : "플랜 정보를 서버에서 불러오지 못했습니다. 1.0.2 SQL 적용 여부를 확인하세요.");
     const promo=$("#adminPartnerPromotionSection");
-    promo?.classList.toggle("is-plan-locked",plan!=="pro");
+    promo?.classList.toggle("is-plan-locked",effective!=="pro");
     const bannerSelect=$("#adminPartnerBannerEnabled");
-    if(bannerSelect) bannerSelect.disabled=plan!=="pro";
+    if(bannerSelect) bannerSelect.disabled=effective!=="pro";
   }
 
   async function saveAdminStorePlan(event){
     event.preventDefault();
     if(!editingStoreId || !editingStoreBundle || !admin) return;
     const storeId=editingStoreId, epoch=storeEditorEpoch;
-    const plan=String($("#adminStorePlanSelect")?.value || "partner");
+    const plan=String($("#adminStorePlanSelect")?.value || "partner")==="pro" ? "pro" : "partner";
     const expiresRaw=String($("#adminStorePlanExpires")?.value || "").trim();
-    const expires=plan==="pro" && expiresRaw ? `${expiresRaw}T23:59:59+09:00` : null;
+    const reason=String($("#adminStorePlanReason")?.value || "").trim();
     const status=$("#adminStorePlanStatus");
     const button=event.currentTarget.querySelector('button[type="submit"]');
     if(button?.disabled) return;
+    if(storePlanRevision===null) return setStatusText(status,"플랜 정보를 다시 불러온 뒤 저장하세요.");
+    if(plan==="pro" && !/^\d{4}-\d{2}-\d{2}$/.test(expiresRaw)) return setStatusText(status,"PRO는 만료일을 지정해야 합니다.");
+    if(reason.length<2 || reason.length>200) return setStatusText(status,"변경 사유를 2~200자로 입력하세요.");
     if(button) button.disabled=true;
     setStatusText(status,"저장 중…");
     try{
-      const existing=storePlanMap.get(String(storeId)) || editingStoreBundle?.plan || {};
-      const now=new Date().toISOString();
-      const plans=normalizedStorePlans().filter(item=>item.store_id!==String(storeId));
-      plans.push({
-        store_id:String(storeId),
-        plan,
-        started_at:String(existing.plan || "partner")===plan && existing.started_at ? existing.started_at : now,
-        expires_at:plan==="pro" ? expires : null
+      const {data,error}=await adminRpc("biteboss_admin_store_plan_save_v102",{
+        p_store_id:storeId,p_plan:plan,p_expires_on:plan==="pro" ? expiresRaw : null,p_reason:reason,p_revision:storePlanRevision
       });
-      await secureAdminConfigUpsert({ key:"store_plans", value:plans });
-      appConfig.store_plans=plans;
-      hydrateStorePlanMap();
-      if(isStoreEditorCurrent(storeId,epoch) && editingStoreBundle){
-        editingStoreBundle.plan=storePlanMap.get(String(storeId)) || {
-          store_id:String(storeId),
-          plan,
-          started_at:now,
-          expires_at:plan==="pro" ? expires : null
-        };
+      if(error) throw error;
+      if(!data?.ok){
+        const message=({
+          REVISION_CONFLICT:"다른 화면에서 먼저 변경했습니다. 최신 내용을 불러왔습니다.",
+          REASON_REQUIRED:"변경 사유를 입력하세요.",
+          EXPIRY_REQUIRED:"PRO는 만료일을 지정해야 합니다.",
+          INVALID_EXPIRY:"만료일은 오늘부터 3년 이내로 지정하세요.",
+          PARTNER_REQUIRED:"정식 제휴 매장만 PRO를 사용할 수 있습니다.",
+          NOT_AUTHORIZED:"최고 관리자 권한이 필요합니다."
+        })[data?.error] || "저장하지 못했습니다.";
+        if(data?.error==="REVISION_CONFLICT" && isStoreEditorCurrent(storeId,epoch)) await reloadStoreEditor();
+        if(isStoreEditorCurrent(storeId,epoch)) setStatusText($("#adminStorePlanStatus"),message);
+        return;
       }
-
-      // Downgrading immediately removes paid banner exposure.
-      if(plan!=="pro"){
-        const banners=normalizedPartnerBanners().filter(item=>item.id!==String(storeId));
-        await secureAdminConfigUpsert({ key:"partner_banners", value:banners });
+      // Ending PRO also ends the paid banner (compare-and-set on the banner list).
+      if(data.effective!=="pro"){
         await loadConfig();
+        const banners=normalizedPartnerBanners();
+        if(banners.some(item=>item.id===String(storeId))){
+          await secureAdminConfigUpsert({ key:"partner_banners", value:banners.filter(item=>item.id!==String(storeId)) });
+          await loadConfig();
+        }
       }
-      if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status,plan==="pro" ? "PRO 플랜이 적용되었습니다." : "PARTNER 플랜이 적용되었습니다.");
-      if(isStoreEditorCurrent(storeId,epoch)) await reloadStoreEditor();
       await loadStores();
+      if(isStoreEditorCurrent(storeId,epoch)) await reloadStoreEditor();
+      if(isStoreEditorCurrent(storeId,epoch)) setStatusText($("#adminStorePlanStatus"),data.unchanged ? "변경 사항이 없습니다." : data.effective==="pro" ? "PRO 플랜이 저장되었습니다." : "PARTNER 플랜이 저장되었습니다.");
     }catch(error){
       if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status,`저장 실패 · ${error?.message || "다시 시도하세요."}`);
-    }finally{ if(button) button.disabled=false; }
+    }finally{ if(button) button.disabled=storePlanRevision===null || normalizedAdminRole()!=="super_admin"; }
   }
 
   function normalizedPartnerBanners(){
@@ -2755,7 +2881,7 @@
     if(!section) return;
     section.classList.remove("hidden");
 
-    const plan=String(storePlanMap.get(String(store.id))?.plan || editingStoreBundle?.plan?.plan || "partner");
+    const plan=String(storePlanMap.get(String(store.id))?.plan || editingStoreBundle?.plan?.effective || "partner");
     const isPro=plan==="pro";
     const banner = isPro ? bannerConfigForStore(store) : null;
     const enabled = Boolean(banner);
@@ -2782,7 +2908,7 @@
     event.preventDefault();
     if(!editingStoreId || !editingStoreBundle?.store) return;
     const store = editingStoreBundle.store;
-    const plan=String(storePlanMap.get(String(store.id))?.plan || editingStoreBundle?.plan?.plan || "partner");
+    const plan=String(storePlanMap.get(String(store.id))?.plan || editingStoreBundle?.plan?.effective || "partner");
     if(plan!=="pro"){
       setStatusText($("#adminPartnerPromotionStatus"),"추천 배너는 PRO 플랜에서 사용할 수 있습니다.");
       return;
@@ -3215,28 +3341,82 @@
     await reloadStoreEditor();
   }
 
+  // Order: server check -> database delete -> photo files. A store with
+  // contract, billing, benefit, ad or performance history is refused by the
+  // server (deactivate it instead), so its photos are never touched. Photo
+  // files that fail to delete are queued and can be retried.
   async function deleteStoreById(storeId){
     const store = stores.find(item => String(item.id) === String(storeId));
     if(!store) return;
-    const typed = prompt(`매장과 연결된 메뉴, 사진, 혜택, QR, 점령/방문 기록이 함께 삭제됩니다.\n계속하려면 매장명 “${store.name}”을 정확히 입력하세요.`);
+    try{
+      const check = await adminRpc("biteboss_admin_store_delete_check_v102", { p_store_id:storeId });
+      if(!check.error && check.data?.ok === true && check.data.deletable === false){
+        const label = {contract:"계약", billing:"청구·수납", plan:"PRO 이용", benefit:"혜택 사용", performance:"성과", ad:"광고"};
+        const reasons = (check.data.reasons || []).map(key => label[key] || key).join(", ");
+        alert(`이 매장은 ${reasons} 기록이 있어 삭제할 수 없습니다. 기록 보존을 위해 매장 목록의 비활성화를 사용하세요.`);
+        return;
+      }
+      if(check.error && !isMissingRpcError(check.error)) throw check.error;
+    }catch(error){
+      alert(error?.message || "삭제 가능 여부를 확인하지 못했습니다.");
+      return;
+    }
+    const typed = prompt(`매장과 연결된 메뉴, 사진, 혜택, QR, 점령/방문 기록이 함께 삭제되며 되돌릴 수 없습니다.\n기록을 보존하려면 취소하고 비활성화를 사용하세요.\n계속하려면 매장명 “${store.name}”을 정확히 입력하세요.`);
     if(typed !== store.name) return;
+    let paths = [];
     try{
       const detail = await adminRpc("biteboss_admin_store_detail", { p_store_id:storeId });
       if(detail.error) throw detail.error;
-      const paths = (detail.data?.photos || []).map(x => x.storage_path).filter(Boolean);
-      if(paths.length){
-        const removed = await adminSb.storage.from("biteboss-store-images").remove(paths);
-        if(removed.error) throw removed.error;
-      }
+      paths = (detail.data?.photos || []).map(x => x.storage_path).filter(Boolean);
       const { data, error } = await adminRpc("biteboss_admin_delete_store", { p_store_id:storeId });
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.error || "STORE_DELETE_FAILED");
-      activationCodes.delete(String(storeId));
-      if(editingStoreId === storeId) closeStoreEditor();
-      await Promise.all([loadStores(), loadDashboard(), loadBosses()]);
     }catch(error){
-      alert(error?.message || "매장 삭제에 실패했습니다.");
+      const message = String(error?.message || "");
+      alert(message.includes("STORE_HAS_BUSINESS_HISTORY")
+        ? "계약·청구·혜택·광고·성과 기록이 있는 매장은 삭제할 수 없습니다. 비활성화를 사용하세요."
+        : (message || "매장 삭제에 실패했습니다. 사진은 그대로 남아 있습니다."));
+      return;
     }
+    activationCodes.delete(String(storeId));
+    if(editingStoreId === storeId) closeStoreEditor();
+    if(paths.length) await removeStorePhotoFiles(paths, storeId);
+    await Promise.all([loadStores(), loadDashboard(), loadBosses()]);
+  }
+
+  async function removeStorePhotoFiles(paths, storeId = null){
+    let removed;
+    try{ removed = await adminSb.storage.from("biteboss-store-images").remove(paths); }
+    catch(error){ removed = { error }; }
+    if(!removed?.error){
+      await adminRpc("biteboss_admin_storage_cleanup_v102", { p_action:"done", p_paths:paths }).catch(() => null);
+      void loadStorageCleanup();
+      return true;
+    }
+    await adminRpc("biteboss_admin_storage_cleanup_v102", {
+      p_action:"enqueue", p_paths:paths, p_store_id:storeId, p_error:String(removed.error?.message || "storage remove failed").slice(0,300)
+    }).catch(() => null);
+    void loadStorageCleanup();
+    alert("매장은 삭제됐지만 사진 파일 정리에 실패했습니다. 매장 목록 위의 '사진 파일 정리'에서 다시 시도하세요.");
+    return false;
+  }
+
+  async function loadStorageCleanup(){
+    const box = $("#adminStorageCleanup");
+    if(!box) return;
+    const { data, error } = await adminRpc("biteboss_admin_storage_cleanup_v102", { p_action:"list", p_paths:null }).catch(error => ({ error }));
+    const pending = !error && data?.ok ? (data.pending || []) : [];
+    box.classList.toggle("hidden", !pending.length);
+    if(!pending.length){ box.replaceChildren(); return; }
+    const text = document.createElement("span");
+    text.textContent = `삭제된 매장의 사진 파일 ${pending.length}개가 정리 대기 중입니다.`;
+    const retry = document.createElement("button");
+    retry.type = "button"; retry.className = "secondary-btn"; retry.textContent = "사진 파일 정리 다시 시도";
+    retry.addEventListener("click", async () => {
+      retry.disabled = true;
+      await removeStorePhotoFiles(pending.map(item => item.path));
+    });
+    box.replaceChildren(text, retry);
   }
 
   async function deleteCurrentStore(){
@@ -3285,12 +3465,26 @@
 
   function setStatusText(node, text){ if(node) node.textContent = String(text || ""); }
 
+  // Shared JSON settings (ads, banners, copy) are saved with compare-and-set:
+  // the server refuses a key whose stored value changed after this page
+  // loaded it, instead of silently overwriting another admin's edit.
+  let configBaseline = {};
+  function snapshotConfig(rows){
+    try{ configBaseline = JSON.parse(JSON.stringify(rows || {})); }catch{ configBaseline = {}; }
+  }
   async function secureAdminConfigUpsert(rows){
     const payload=Array.isArray(rows)?rows:[rows];
     const normalized=payload.map(row=>({ key:String(row?.key||""), value:row?.value }));
-    const {data,error}=await adminRpc("biteboss_admin_config_upsert_v8217",{p_rows:normalized});
+    const guarded=normalized.map(row=>({ ...row, expected:Object.prototype.hasOwnProperty.call(configBaseline,row.key) ? configBaseline[row.key] : null }));
+    let {data,error}=await adminRpc("biteboss_admin_config_cas_v102",{p_rows:guarded});
+    if(error && isMissingRpcError(error)) ({data,error}=await adminRpc("biteboss_admin_config_upsert_v8217",{p_rows:normalized}));
     if(error) throw error;
+    if(data?.error==="CONFIG_CONFLICT"){
+      await loadConfig();
+      throw new Error("다른 화면에서 같은 설정이 먼저 변경되었습니다. 최신 설정을 불러왔으니 확인 후 다시 저장하세요.");
+    }
     if(!data?.ok) throw new Error(data?.error||"CONFIG_SAVE_FAILED");
+    normalized.forEach(row=>{ try{ configBaseline[row.key]=JSON.parse(JSON.stringify(row.value ?? null)); }catch{} });
     return data;
   }
 
@@ -3562,7 +3756,7 @@
         const max=Math.max(1,...rows.flatMap(row=>[Number(row.impressions||0),Number(row.clicks||0),Number(row.visits||0),Number(row.captures||0)]));
         chart.innerHTML=`<div class="admin-ad-chart-bars">${rows.map(row=>{
           const h=v=>Math.max(Number(v)>0?3:1,Math.round(Number(v||0)/max*100));
-          return `<div class="admin-ad-chart-item" title="${escapeAttr(row.label||"")} · 노출 ${Number(row.impressions||0)} · 클릭 ${Number(row.clicks||0)} · 방문 ${Number(row.visits||0)} · 점령 ${Number(row.captures||0)}"><div class="admin-ad-chart-columns"><i style="height:${h(row.impressions)}%"></i><i style="height:${h(row.clicks)}%"></i><i style="height:${h(row.visits)}%"></i><i style="height:${h(row.captures)}%"></i></div><span>${escapeHtml(row.label||"")}</span></div>`;
+          return `<div class="admin-ad-chart-item" title="${escapeAttr(row.label||"")} · 노출 ${Number(row.impressions||0)} · 클릭 ${Number(row.clicks||0)} · 게임 내 방문 ${Number(row.visits||0)} · 게임 내 점령 ${Number(row.captures||0)}"><div class="admin-ad-chart-columns"><i style="height:${h(row.impressions)}%"></i><i style="height:${h(row.clicks)}%"></i><i style="height:${h(row.visits)}%"></i><i style="height:${h(row.captures)}%"></i></div><span>${escapeHtml(row.label||"")}</span></div>`;
         }).join("")}</div>`;
       }
     }
@@ -3570,7 +3764,7 @@
     if(funnel){
       const visitRate=clicks?visits/clicks*100:0;
       const captureRate=visits?captures/visits*100:0;
-      funnel.innerHTML=`<div><span>노출</span><strong>${impressions.toLocaleString("ko-KR")}</strong><small>100%</small></div><div><span>클릭</span><strong>${clicks.toLocaleString("ko-KR")}</strong><small>${impressions?(clicks/impressions*100).toFixed(1):"0.0"}%</small></div><div><span>방문</span><strong>${visits.toLocaleString("ko-KR")}</strong><small>클릭 대비 ${visitRate.toFixed(1)}%</small></div><div><span>점령</span><strong>${captures.toLocaleString("ko-KR")}</strong><small>방문 대비 ${captureRate.toFixed(1)}%</small></div>`;
+      funnel.innerHTML=`<div><span>노출</span><strong>${impressions.toLocaleString("ko-KR")}</strong><small>100%</small></div><div><span>클릭</span><strong>${clicks.toLocaleString("ko-KR")}</strong><small>${impressions?(clicks/impressions*100).toFixed(1):"0.0"}%</small></div><div><span>게임 내 방문 전환</span><strong>${visits.toLocaleString("ko-KR")}</strong><small>클릭 대비 ${visitRate.toFixed(1)}%</small></div><div><span>게임 내 점령 전환</span><strong>${captures.toLocaleString("ko-KR")}</strong><small>게임 내 방문 대비 ${captureRate.toFixed(1)}%</small></div>`;
     }
   }
 
@@ -3737,7 +3931,7 @@
         <span class="admin-ad-copy">
           <span class="admin-ad-title"><strong>${escapeHtml(item.campaign_name || "이름 없는 캠페인")}</strong><span>${live?"LIVE":(item.is_active?"SCHEDULED":"OFF")}</span></span>
           <span class="admin-ad-performance-meta">${escapeHtml(item.advertiser_name || "광고주")} · ${escapeHtml(formatAdPeriod(item.starts_at,item.ends_at))}</span>
-          <span class="admin-ad-stats"><span>${impressions.toLocaleString("ko-KR")} 노출</span><span>${clicks.toLocaleString("ko-KR")} 클릭</span><span>CTR ${ctr}%</span><span>${visits.toLocaleString("ko-KR")} 방문</span><span>${captures.toLocaleString("ko-KR")} 점령</span></span>
+          <span class="admin-ad-stats"><span>${impressions.toLocaleString("ko-KR")} 노출</span><span>${clicks.toLocaleString("ko-KR")} 클릭</span><span>CTR ${ctr}%</span><span>${visits.toLocaleString("ko-KR")} 게임 내 방문</span><span>${captures.toLocaleString("ko-KR")} 게임 내 점령</span></span>
         </span>
       </button>`;
     }).join("") || `<div class="admin-empty">${query?"검색 결과가 없습니다.":"등록된 광고 캠페인이 없습니다."}</div>`;
@@ -3763,7 +3957,7 @@
     const days=Math.max(1,Number($("#adAnalyticsDays")?.value||30));
     const query=String($("#adPerformanceSearch")?.value||"").trim().toLowerCase();
     const campaigns=adCampaigns.filter(item=>!query || [item.campaign_name,item.advertiser_name].some(value=>String(value||"").toLowerCase().includes(query)));
-    const rows=[["기간(일)","캠페인","광고주","소재","노출","클릭","CTR(%)","방문","점령"]];
+    const rows=[["기간(일)","캠페인","광고주","소재","노출","클릭","CTR(%)","게임 내 방문 전환","게임 내 점령 전환"]];
     campaigns.forEach(campaign=>{
       const creatives=campaignCreatives(campaign);
       if(creatives.length){
@@ -3815,7 +4009,7 @@
         <span class="admin-ad-copy">
           <span class="admin-ad-title"><strong>${escapeHtml(creative.name||"광고 소재")}</strong><span class="admin-ad-creative-badge ${creative.is_primary?"is-primary":""}">${creative.is_primary?"기본 소재":(creative.is_active===false?"OFF":"ACTIVE")}</span></span>
           <span class="admin-ad-performance-meta">${creative.store_list_image_url?"홈 · 점령 대기 · 매장 목록":"홈 · 점령 대기"}${creative.click_url?" · 클릭 연결":""}</span>
-          <span class="admin-ad-stats"><span>${impressions.toLocaleString("ko-KR")} 노출</span><span>${clicks.toLocaleString("ko-KR")} 클릭</span><span>CTR ${ctr}%</span><span>${Number(metric.visits||0).toLocaleString("ko-KR")} 방문</span><span>${Number(metric.captures||0).toLocaleString("ko-KR")} 점령</span></span>
+          <span class="admin-ad-stats"><span>${impressions.toLocaleString("ko-KR")} 노출</span><span>${clicks.toLocaleString("ko-KR")} 클릭</span><span>CTR ${ctr}%</span><span>${Number(metric.visits||0).toLocaleString("ko-KR")} 게임 내 방문</span><span>${Number(metric.captures||0).toLocaleString("ko-KR")} 게임 내 점령</span></span>
         </span>
       </button>`;
     }).join("") || '<div class="admin-empty">등록된 광고 소재가 없습니다.</div>';
@@ -4309,10 +4503,22 @@
     });
   }
 
+  function isMissingRpcError(error){
+    const code=String(error?.code || ""), status=Number(error?.status || 0), message=String(error?.message || "");
+    return code==="PGRST202" || code==="42883" || status===404 || /Could not find the function/i.test(message);
+  }
+
   function showFatal(error){
     console.error(error);
     showAuthGate();
-    setText("#adminLoginStatus", error?.message === "NOT_ADMIN" ? "BiteBoss 운영자 권한이 없습니다." : "초기화에 실패했습니다.");
+    const message=String(error?.message || "");
+    setText("#adminLoginStatus", message === "NOT_ADMIN"
+      ? "BiteBoss 운영자 권한이 없습니다."
+      : /supabase|fetch|network|load/i.test(message)
+        ? "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
+        : "관리자 화면을 준비하지 못했습니다. 잠시 후 다시 시도하세요.");
+    const retry=$("#adminInitRetry");
+    if(retry){ retry.hidden=false; retry.onclick=()=>location.reload(); }
   }
 
   function renderPagination(nav, page, totalItems, pageSize, onChange){

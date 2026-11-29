@@ -1,0 +1,9 @@
+BiteBoss 1.0.2 — 삭제할 파일 (1.0.1 기준)
+
+api/store-page.js
+ui-helpers.js
+capacitor.config.ts
+
+ZIP을 덮어써도 위 파일은 지워지지 않습니다. 저장소에서 직접 삭제하세요:
+  git rm api/store-page.js ui-helpers.js capacitor.config.ts
+삭제 후 npm run verify 가 통과해야 합니다(삭제하지 않으면 2개 테스트가 실패).

@@ -870,3 +870,9 @@ body.admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 
 /* Business dashboard */
 .business-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin-bottom:12px}.business-toolbar label{display:grid;gap:5px}.business-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}.business-metrics>div{min-width:0;background:#f7f7f8;border-radius:12px;padding:12px}.business-metrics span{display:block;font-size:11px;color:#65656b}.business-metrics strong{display:block;margin-top:8px;font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.business-rows{display:grid;gap:6px;font-size:12px;overflow-wrap:anywhere}.business-rows>div{padding:9px 0;border-bottom:1px solid #ededee}#businessDashboard h4{margin:22px 0 8px;font-size:13px}
+
+/* 1.0.2: change history, consistency issues, storage cleanup, init retry */
+.admin-history-list{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:12px;color:#55555b;overflow-wrap:anywhere}
+.business-issues>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}.business-issues .text-btn{min-height:36px}
+.admin-storage-cleanup{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff6e5;font-size:12px}.admin-storage-cleanup.hidden{display:none}
+#adminInitRetry{min-height:44px;margin-top:4px}#adminInitRetry[hidden]{display:none}

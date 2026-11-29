@@ -1,7 +1,11 @@
 (() => {
   "use strict";
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.1";
+  // Server-rendered store text for crawlers (api/store-seo.js); the app shows
+  // the same information itself.
+  try{ document.getElementById("storeSeoContent")?.remove(); }catch{}
+
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.2";
 
   const isNative = (() => {
     try{
@@ -48,8 +52,9 @@
     }catch{}
   };
 
-  const loadScript = dep => new Promise((resolve, reject) => {
-    const src = dep.url;
+  // Same-origin copies first; the pinned CDN file (same SRI hash) is the
+  // fallback when a copy cannot be loaded.
+  const loadScriptFrom = (src, dep) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = src;
     script.async = false;
@@ -61,9 +66,10 @@
     };
     document.head.appendChild(script);
   });
+  const loadScript = dep => loadScriptFrom(dep.url, dep)
+    .catch(error => dep.fallback ? loadScriptFrom(dep.fallback, dep) : Promise.reject(error));
 
-  const loadCss = dep => new Promise((resolve, reject) => {
-    const href = dep.url;
+  const loadCssFrom = (href, dep) => new Promise((resolve, reject) => {
     const link = document.createElement("link");
     link.rel = "stylesheet";
     link.href = href;
@@ -75,6 +81,8 @@
     };
     document.head.appendChild(link);
   });
+  const loadCss = dep => loadCssFrom(dep.url, dep)
+    .catch(error => dep.fallback ? loadCssFrom(dep.fallback, dep) : Promise.reject(error));
 
   const fatal = error => {
     console.error("BiteBoss bootstrap:", error);
@@ -85,16 +93,28 @@
     }
   };
 
-  // Web builds load exact, integrity-checked CDN versions. The hashes match the
-  // npm tarballs pinned in package.json / package-lock.json (see
-  // scripts/vendor.mjs for the native copies).
+  // Web builds load the same-origin copies in /vendor (committed, produced by
+  // scripts/vendor.mjs from the npm tarballs pinned in package-lock.json) with
+  // the SRI hashes above; the CDN URL is only a fallback. Native builds use the
+  // bundled ./vendor copies.
+  const sameOrigin = (file, dep) => ({
+    url:`/vendor/${file}?v=${encodeURIComponent(ASSET_VERSION)}`,
+    integrity:dep.integrity,
+    fallback:dep.url
+  });
   const deps = isNative ? {
     leafletCss:{ url:"./vendor/leaflet.css" },
     supabase:{ url:"./vendor/supabase.js" },
     scanner:{ url:"./vendor/html5-qrcode.min.js" },
     qrcode:{ url:"./vendor/qrcode.min.js" },
     leaflet:{ url:"./vendor/leaflet.js" }
-  } : CDN;
+  } : {
+    leafletCss:sameOrigin("leaflet.css", CDN.leafletCss),
+    supabase:sameOrigin("supabase.js", CDN.supabase),
+    scanner:sameOrigin("html5-qrcode.min.js", CDN.scanner),
+    qrcode:sameOrigin("qrcode.min.js", CDN.qrcode),
+    leaflet:sameOrigin("leaflet.js", CDN.leaflet)
+  };
 
   // Execution order (dependencies):
   //   app-config.js            -> read by supabase.js

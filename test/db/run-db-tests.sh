@@ -79,3 +79,39 @@ if [ "$ADJ_BEFORE" != "$ADJ_AFTER" ] || [ "$V101_TRIGGERS" -lt 8 ]; then
   echo "FAIL re-apply after rollback: adjustments $ADJ_BEFORE -> $ADJ_AFTER, v101 triggers $V101_TRIGGERS"; exit 1
 fi
 echo "Rollback and re-apply passed (data kept: $ADJ_AFTER receipt adjustments)."
+
+# ---------------------------------------------------------------------
+# 1.0.2
+# ---------------------------------------------------------------------
+run "$ROOT/test/db/snapshot-before-1.0.2.sql"
+run "$ROOT/sql/biteboss-1.0.2-preflight.sql" > /dev/null
+# Production state: a manually created job plus the name an older 1.0.1 file used.
+psql -v ON_ERROR_STOP=1 -q -X -d "${DB}" -c "select cron.schedule('biteboss-store-detail-retention-v101', '17 18 * * *', 'select public.biteboss_store_detail_retention_v101()')" > /dev/null
+JOBS_BEFORE=$(psql -X -qAt -d "${DB}" -c "select count(*) from cron.job where command ilike '%biteboss_store_detail_retention_v101%'")
+run "$ROOT/sql/biteboss-1.0.2-stabilization.sql" 2> /dev/null
+run "$ROOT/sql/biteboss-1.0.2-stabilization.sql" 2> /dev/null   # idempotency
+run "$ROOT/sql/biteboss-1.0.1-stabilization.sql" 2> /dev/null   # a 1.0.1 re-run must not add a job
+JOBS=$(psql -X -qAt -d "${DB}" -c "select string_agg(jobname || '|' || schedule, ',') from cron.job where command ilike '%biteboss_store_detail_retention_v101%'")
+if [ "$JOBS_BEFORE" != "2" ] || [ "$JOBS" != "biteboss-retention-v101|0 18 * * *" ]; then
+  echo "FAIL retention schedule: before=$JOBS_BEFORE after=$JOBS"; exit 1
+fi
+echo "Retention schedule: one job kept (biteboss-retention-v101, 0 18 * * *)."
+run "$ROOT/test/db/migration-checks-1.0.2.sql"
+bash "$ROOT/test/db/concurrency-checks-1.0.2.sh" "${DB}" "${BITEBOSS_RACE_ROUNDS:-3}"
+psql -X -qAt -d "${DB}" -f "$ROOT/sql/biteboss-1.0.2-verification.sql" > /dev/null
+echo "1.0.2 verification SQL executed (read-only)."
+psql -X -qAt -v ON_ERROR_STOP=1 -d "${DB}" -f "$ROOT/sql/biteboss-1.0.2-schema-baseline.sql" > /dev/null
+echo "1.0.2 schema baseline SQL executed (read-only)."
+
+PLANS_BEFORE=$(psql -X -qAt -d "${DB}" -c "select md5(string_agg(to_jsonb(p)::text, '|' order by store_id)) from public.biteboss_store_plans_v102 p")
+HIST_BEFORE=$(psql -X -qAt -d "${DB}" -c "select (select count(*) from public.biteboss_store_plan_history_v102) || '/' || (select count(*) from public.biteboss_partner_contract_history_v102) || '/' || (select count(*) from public.biteboss_billing_month_history_v102)")
+run "$ROOT/sql/biteboss-1.0.2-rollback.sql"
+run "$ROOT/test/db/rollback-checks-1.0.2.sql"
+run "$ROOT/sql/biteboss-1.0.2-stabilization.sql" 2> /dev/null
+PLANS_AFTER=$(psql -X -qAt -d "${DB}" -c "select md5(string_agg(to_jsonb(p)::text, '|' order by store_id)) from public.biteboss_store_plans_v102 p")
+HIST_AFTER=$(psql -X -qAt -d "${DB}" -c "select (select count(*) from public.biteboss_store_plan_history_v102) || '/' || (select count(*) from public.biteboss_partner_contract_history_v102) || '/' || (select count(*) from public.biteboss_billing_month_history_v102)")
+CONFIG_LEFT=$(psql -X -qAt -d "${DB}" -c "select count(*) from public.biteboss_app_config where key = 'store_plans'")
+if [ "$PLANS_BEFORE" != "$PLANS_AFTER" ] || [ "$HIST_BEFORE" != "$HIST_AFTER" ] || [ "$CONFIG_LEFT" != "0" ]; then
+  echo "FAIL 1.0.2 re-apply after rollback: plans $PLANS_BEFORE/$PLANS_AFTER history $HIST_BEFORE/$HIST_AFTER config $CONFIG_LEFT"; exit 1
+fi
+echo "1.0.2 rollback and re-apply passed (plans and history kept: $HIST_AFTER)."

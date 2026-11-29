@@ -535,14 +535,20 @@ create trigger biteboss_ad_events_guard_v101 before insert on public.biteboss_ad
   for each row execute function public.biteboss_ad_events_guard_v101();
 
 drop trigger if exists biteboss_ad_attr_guard_v8291 on public.biteboss_ad_attribution_events;
-drop trigger if exists biteboss_ad_attr_guard_v101 on public.biteboss_ad_attribution_events;
-create trigger biteboss_ad_attr_guard_v101 before insert on public.biteboss_ad_attribution_events
-  for each row execute function public.biteboss_ad_attr_guard_v101();
-
 drop trigger if exists biteboss_ad_creative_events_guard_v8289 on public.biteboss_ad_creative_events;
-drop trigger if exists biteboss_ad_creative_events_guard_v101 on public.biteboss_ad_creative_events;
-create trigger biteboss_ad_creative_events_guard_v101 before insert on public.biteboss_ad_creative_events
-  for each row execute function public.biteboss_ad_creative_events_guard_v101();
+-- A later release (1.0.2) replaces these guards; a re-run of this file keeps it.
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'biteboss_ad_attr_guard_v102') then
+    drop trigger if exists biteboss_ad_attr_guard_v101 on public.biteboss_ad_attribution_events;
+    create trigger biteboss_ad_attr_guard_v101 before insert on public.biteboss_ad_attribution_events
+      for each row execute function public.biteboss_ad_attr_guard_v101();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'biteboss_ad_creative_events_guard_v102') then
+    drop trigger if exists biteboss_ad_creative_events_guard_v101 on public.biteboss_ad_creative_events;
+    create trigger biteboss_ad_creative_events_guard_v101 before insert on public.biteboss_ad_creative_events
+      for each row execute function public.biteboss_ad_creative_events_guard_v101();
+  end if;
+end $$;
 
 -- =====================================================================
 -- C. Billing receipt void / correct ledger
@@ -1023,13 +1029,17 @@ $$;
 revoke all on function public.biteboss_store_detail_retention_v101() from public, anon, authenticated;
 grant execute on function public.biteboss_store_detail_retention_v101() to service_role;
 
--- Daily schedule (pg_cron, 03:17 KST = 18:17 UTC) when the extension exists.
+-- Daily schedule: one pg_cron job, "biteboss-retention-v101", 0 18 * * * UTC
+-- (03:00 KST). An existing job running this function is kept as it is, so a
+-- re-run never adds a second job (see also biteboss-1.0.2-stabilization.sql).
 do $$
+declare v_exists boolean;
 begin
-  if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    execute $q$ select cron.unschedule(jobid) from cron.job where jobname = 'biteboss-store-detail-retention-v101' $q$;
-    execute $q$ select cron.schedule('biteboss-store-detail-retention-v101', '17 18 * * *',
-                                    'select public.biteboss_store_detail_retention_v101()') $q$;
+  if to_regclass('cron.job') is not null and to_regprocedure('cron.schedule(text,text,text)') is not null then
+    execute $q$ select exists (select 1 from cron.job where command ilike '%biteboss_store_detail_retention_v101%') $q$ into v_exists;
+    if not v_exists then
+      execute $q$ select cron.schedule('biteboss-retention-v101', '0 18 * * *', 'SELECT public.biteboss_store_detail_retention_v101();') $q$;
+    end if;
   else
     raise warning 'BiteBoss 1.0.1: pg_cron is not installed; enable it and re-run this file, or schedule select public.biteboss_store_detail_retention_v101() daily.';
   end if;

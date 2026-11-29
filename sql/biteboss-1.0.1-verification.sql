@@ -40,7 +40,7 @@ select ran_at, cutoff_day, deleted_detail_rows, snapshotted_months
 select (select max(ran_at) from public.biteboss_retention_runs_v101) > now() - interval '2 days' as ran_recently,
        (select min(observed_day) from public.biteboss_store_detail_days_v840)
          >= (now() at time zone 'Asia/Seoul')::date - (public.biteboss_store_detail_retention_days_v101() - 1) as raw_within_retention;
--- (pg_cron only) select jobname, schedule, active from cron.job where jobname = 'biteboss-store-detail-retention-v101';
+-- (pg_cron only) select jobname, schedule, active from cron.job where command ilike '%biteboss_store_detail_retention_v101%';  -- expect exactly 1 row
 
 -- V7. Member/guest backfill. Expect unknown_rows = 0 when auth.users.is_anonymous exists.
 select count(*) filter (where is_anonymous is false) as member_rows,
