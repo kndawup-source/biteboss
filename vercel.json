@@ -46,6 +46,10 @@
   ],
   "rewrites": [
     {
+      "source": "/discover",
+      "destination": "/api/discover"
+    },
+    {
       "source": "/store/:id/:slug",
       "destination": "/api/store-seo?id=:id&slug=:slug"
     },

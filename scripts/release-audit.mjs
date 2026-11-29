@@ -25,7 +25,7 @@ if (build) {
     ['index.html bootstrap version', new RegExp(`bootstrap\\.js\\?v=${escaped}`).test(index)],
     ['app.js build constant', new RegExp(`BITEBOSS_BUILD = "${escaped}"`).test(app)],
     ['service-worker.js build constant', new RegExp(`const BUILD = "${escaped}"`).test(serviceWorker)],
-    ['package.json version', packageJson.version === `0.${build}`]
+    ['package.json version', /^\d+\.\d+\.\d+$/.test(build) && packageJson.version === build]
   ];
   for (const [label, ok] of checks) if (!ok) failures.push(`${label}: build/version contract mismatch`);
 }

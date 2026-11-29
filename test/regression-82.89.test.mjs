@@ -745,7 +745,7 @@ test('page reloads once when a new build takes control (no mixed versions)', () 
 // ---------------------------------------------------------------------------
 test('package.json declares dependencies, scripts and a lockfile', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, `0.${BUILD}`);
+  assert.equal(pkg.version, BUILD);
   const lock = JSON.parse(read('package-lock.json'));
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages[''].version, pkg.version);
@@ -759,7 +759,7 @@ test('package.json declares dependencies, scripts and a lockfile', () => {
 });
 
 test('every build marker equals the index.html build', () => {
-  assert.match(BUILD, /^\d+\.\d+$/, 'index.html declares the build');
+  assert.match(BUILD, /^\d+\.\d+\.\d+$/, 'index.html declares the build');
   for(const file of ['index.html','admin.html','store-admin.html','privacy-policy.html','support.html']){
     const versions = [...read(file).matchAll(/(?:href|src)="(?!https?:)[^"]*?\?v=([^"&]+)"/g)].map(m => m[1]);
     assert.ok(versions.length > 0, `${file} has versioned first-party assets`);

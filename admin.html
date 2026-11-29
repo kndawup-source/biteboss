@@ -7,9 +7,9 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=86.0" rel="stylesheet"/>
-<link href="./admin.css?v=86.0" rel="stylesheet"/>
-<script src="./app-config.js?v=86.0"></script>
+<link href="./styles.css?v=1.0.0" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.0" rel="stylesheet"/>
+<script src="./app-config.js?v=1.0.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body class="admin-app">
@@ -75,6 +75,7 @@
 <div><span>활성 매장</span><strong id="statStores">0</strong></div>
 <div><span>차단/이상</span><strong id="statSuspicious">0</strong></div>
 </section></section>
+<section id="businessDashboard" class="admin-section-card admin-dashboard-section hidden" aria-labelledby="businessDashboardTitle"><div class="section-head"><h3 id="businessDashboardTitle">사업 현황</h3><span>최고 관리자 전용</span></div><div class="business-toolbar"><label>청구 기준월 <input id="businessMonth" class="input" type="month" min="2000-01" max="2100-12"></label><button id="businessRefresh" class="secondary-btn" type="button">새로고침</button></div><p id="businessStatus" aria-live="polite" class="field-help">조회 전</p><div class="business-metrics"><div><span>전체 매장</span><strong id="biz-stores">—</strong></div><div><span>활성 매장</span><strong id="biz-active">—</strong></div><div><span>제휴 매장</span><strong id="biz-partnered">—</strong></div><div><span>유효 PARTNER 계약</span><strong id="biz-current_partner">—</strong></div><div><span>유효 PRO 계약</span><strong id="biz-current_pro">—</strong></div><div><span>협의 계약</span><strong id="biz-draft">—</strong></div><div><span>체결 기록</span><strong id="biz-signed">—</strong></div><div><span>종료 처리 계약</span><strong id="biz-ended">—</strong></div><div><span>기간 만료 계약</span><strong id="biz-expired">—</strong></div><div><span>7일 이내 만료</span><strong id="biz-due7">—</strong></div><div><span>30일 이내 만료</span><strong id="biz-due30">—</strong></div><div><span>현재 유효 계약 월액 합계</span><strong id="biz-monthly_contract_krw">—</strong></div><div><span>선택월 청구액</span><strong id="biz-billed">—</strong></div><div><span>선택월 귀속 수납액</span><strong id="biz-received">—</strong></div><div><span>미수금</span><strong id="biz-outstanding">—</strong></div><div><span>초과 수납액</span><strong id="biz-overpaid">—</strong></div></div><p class="field-help" id="businessNote"></p><h4>최근 6개월 청구 기준월별 추이</h4><div id="businessTrend" class="business-rows"></div><h4>30일 이내 계약 만료 예정 (최대 30개)</h4><div id="businessExpiry" class="business-rows"></div><h4>선택월 미수금 매장 (상위 30개)</h4><div id="businessUnpaid" class="business-rows"></div><h4>최근 30일 제휴 매장 성과 (조회 계정·일 상위 30개)</h4><p class="field-help">조회 계정·일 및 신규 사용 처리 경로의 혜택 확인 건수입니다. 실제 방문·매출이 아닙니다.</p><div id="businessActivity" class="business-rows"></div></section>
 <section class="admin-section-card admin-dashboard-section admin-performance-inline">
 <div class="section-head"><h3>성과</h3><span>기간별 사용자 행동 · 제휴 효과</span></div>
 <section aria-label="성과 기간 설정" class="analytics-toolbar admin-section-card">
@@ -655,7 +656,26 @@
 <p class="field-help wide" id="adminContractSummary">계약 기간은 서비스 권한을 자동 변경하지 않습니다.</p>
 <div class="admin-form-actions wide"><button class="secondary-btn" type="submit" disabled>계약 저장</button><button class="secondary-btn" id="adminContractRefresh" type="button">다시 불러오기</button></div>
 <p aria-live="polite" class="asset-status wide" id="adminContractStatus"></p>
-</form></section>
+</form>
+<div class="section-head"><div><h3>월별 청구·수납 관리</h3><p>수동 기록용 · 결제 실행 및 세금계산서 발행 기능 없음</p></div></div>
+<label>청구 기준월<input class="input" id="adminBillingMonth" type="month" min="2000-01" max="2100-12"/></label>
+<button class="secondary-btn" id="adminBillingRefresh" type="button">조회</button>
+<p class="field-help" id="adminBillingSummary">조회 전</p>
+<p class="field-help" id="adminBillingOverall">전체 청구 등록 매장 집계 미확인</p>
+<form class="form-grid admin-form compact-admin-form" id="adminBillingForm">
+<label>확정 청구액 (원)<input class="input" name="amount" type="number" min="0" max="1000000000" step="1" required/></label>
+<div class="admin-form-actions wide"><button class="secondary-btn" type="submit" disabled>청구액 저장</button></div>
+</form>
+<form class="form-grid admin-form compact-admin-form" id="adminReceiptForm">
+<label>수납 확인 번호 (개인정보 제외)<input class="input" name="reference" maxlength="80" required/></label>
+<label>실제 수납액 (원)<input class="input" name="amount" type="number" min="1" max="1000000000" step="1" required/></label>
+<label>실제 수납일<input class="input" name="received_on" type="date" required/></label>
+<div class="admin-form-actions wide"><button class="secondary-btn" type="submit" disabled>수납 기록 추가</button></div>
+<p class="field-help wide">같은 매장·청구월·확인 번호로 재시도하면 중복 등록되지 않습니다. 환불·정정 기능은 아직 제공하지 않습니다.</p>
+</form>
+<p aria-live="polite" class="asset-status" id="adminBillingStatus"></p>
+<h4>최근 수납 기록 (최대 50건)</h4><ul id="adminBillingReceipts"></ul>
+</section>
 <section class="admin-edit-section hidden" id="adminPartnerPromotionSection">
 <div class="section-head"><h3>매장 노출</h3><span>도전 페이지 배너</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminPartnerPromotionForm">
@@ -730,6 +750,6 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=86.0"></script>
+<script src="./admin.js?v=1.0.0"></script>
 </body>
 </html>

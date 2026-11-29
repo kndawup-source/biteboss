@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/86.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.0" } }
       })
     : null;
 
@@ -33,6 +33,8 @@
   let lastVideoSyncSignature = "";
   let sharedSettingsSyncBusy = false;
   let performanceRequest = 0;
+  let reportRequest = 0;
+  let reportStoreId = null;
 
   init().catch(showFatal);
 
@@ -215,6 +217,7 @@
   }
 
   function showAuthGate(){
+    closeStoreReport();
     $("#storeAuthGate")?.classList.remove("hidden");
     $("#storeAdminApp")?.classList.add("hidden");
   }
@@ -264,6 +267,7 @@
 
   function bindActions(){
     $("#storeLogoutBtn")?.addEventListener("click", async () => {
+      closeStoreReport();
       try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
       await storeSb.auth.signOut();
       session = null;
@@ -276,6 +280,13 @@
     $("#rotateQrBtn")?.addEventListener("click", rotateQr);
     $("#storeImpactDays")?.addEventListener("change", () => void loadStorePerformance());
     $("#storeImpactRefresh")?.addEventListener("click", () => void loadStorePerformance());
+    $("#storeReportOpen")?.addEventListener("click", openStoreReport);
+    $("#storeReportClose")?.addEventListener("click", closeStoreReport);
+    $("#storeReportDialog")?.addEventListener("close", clearStoreReport);
+    $("#storeReportMonth")?.addEventListener("change", () => void loadStoreReport());
+    $("#storeReportPrint")?.addEventListener("click", () => {
+      if(reportStoreId && reportStoreId===String(currentStore?.id) && storeAccount && !$("#storeReportPrint").disabled) window.print();
+    });
 
     const cameraInput = $("#cameraPhotoInput");
     const libraryInput = $("#libraryPhotoInput");
@@ -426,7 +437,7 @@
     if(![7,30,90].includes(days)) return;
     const isPro=currentStorePlan?.plan === "pro";
     const lockedNote=isPro ? "집계 데이터 미연결" : "PRO에서 사용";
-    const stillCurrent=()=>request===performanceRequest && String(currentStore?.id || "")===id;
+    const stillCurrent=()=>request===performanceRequest && Boolean(storeAccount) && String(currentStore?.id || "")===id && Number($("#storeImpactDays")?.value || 30)===days;
     showImpactMetric("impactVisits",null,null,"불러오는 중");
     for(const key of ["impactUnique","impactNew","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
     for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
@@ -450,6 +461,65 @@
     showImpactMetric("impactDetailRepeat",d?.repeat_accounts,comparable?d.previous_repeat_accounts:null,detailNote);
     renderImpactTrend(d,days,d?"일별 기록 없음":"일별 집계를 사용할 수 없습니다.");
     setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 오늘 포함(미완료). 재조회는 기간 내 서로 다른 날에 2회 이상 조회한 계정입니다. 비교는 직전 동일 일수의 저장 기록 기준이며 수집 연속성을 보장하지 않습니다. 게임 방문은 서버 기간 합계이며 실제 방문·결제와 다릅니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
+  }
+
+  function clearStoreReport(){
+    ++reportRequest; reportStoreId=null;
+    const content=$("#storeReportContent"), print=$("#storeReportPrint");
+    if(content) content.hidden=true;
+    if(print) print.disabled=true;
+    for(const id of ["storeReportMetrics","storeReportChart","storeReportRows"]) $("#"+id)?.replaceChildren();
+    for(const id of ["storeReportName","storeReportPeriod","storeReportNotes","storeReportStatus"]) setText("#"+id,"");
+  }
+  function closeStoreReport(){
+    clearStoreReport();
+    const dialog=$("#storeReportDialog"); if(dialog?.open) dialog.close();
+  }
+  function openStoreReport(){
+    if(!storeAccount || !currentStore?.id) return;
+    const dialog=$("#storeReportDialog"), input=$("#storeReportMonth");
+    if(!dialog || !input || dialog.open) return;
+    clearStoreReport();
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+    const year=Number(parts.find(p=>p.type==="year").value), month=Number(parts.find(p=>p.type==="month").value);
+    const min=new Date(Date.UTC(year,month-24,1)).toISOString().slice(0,7);
+    input.max=`${year}-${String(month).padStart(2,"0")}`; input.min=min; input.value=input.max;
+    dialog.showModal(); void loadStoreReport();
+  }
+  async function loadStoreReport(){
+    const dialog=$("#storeReportDialog"), input=$("#storeReportMonth"), month=input?.value;
+    if(!dialog?.open || !storeAccount || !currentStore?.id) return;
+    clearStoreReport();
+    if(!month || !/^\d{4}-\d{2}$/.test(month) || !input.checkValidity()) {setText("#storeReportStatus","조회할 월을 선택하세요.");return;}
+    const request=reportRequest, storeId=String(currentStore.id);
+    setText("#storeReportStatus","보고서를 불러오는 중입니다.");
+    let response;
+    try{response=await storeSb.rpc("biteboss_store_month_report_v900",{p_store_id:storeId,p_month:month+"-01"});}catch{response={error:true};}
+    if(request!==reportRequest || !dialog.open || !storeAccount || String(currentStore?.id)!==storeId || input.value!==month) return;
+    const d=response?.data;
+    if(response?.error || d?.ok!==true || d.start_date!==month+"-01" || !Array.isArray(d.daily) || !d.daily.length || d.daily.length>31){setText("#storeReportStatus","보고서를 조회할 수 없습니다. 매장 권한 및 SQL 적용을 확인하세요.");return;}
+    const fmt=v=>impactNumber(v)===null?"미확인":impactNumber(v).toLocaleString("ko-KR");
+    setText("#storeReportName",currentStore.name || "내 매장");
+    setText("#storeReportPeriod",`${d.start_date} ~ ${d.end_date} · 한국 시간${d.complete_calendar_month===true?"":" · 집계 중"}`);
+    const metrics=$("#storeReportMetrics");
+    for(const [label,value,previous] of [["조회 계정·일",d.account_days,d.previous_account_days],["고유 조회 계정",d.unique_accounts,d.previous_unique_accounts],["기간 내 재조회 계정",d.repeat_accounts,d.previous_repeat_accounts],["혜택 사용 확인",d.recorded_redemptions,null]]){
+      const box=document.createElement("section"), title=document.createElement("span"), number=document.createElement("strong"), note=document.createElement("small");
+      title.textContent=label; number.textContent=label==="혜택 사용 확인" && d.benefits_allowed!==true?"PRO 전용":fmt(value);
+      const n=impactNumber(value), p=impactNumber(previous);
+      note.textContent=d.comparison_available===true && n!==null && p!==null?`직전 달력 월 대비 ${n-p>0?"+":""}${(n-p).toLocaleString("ko-KR")}${p>0?` (${(100*(n-p)/p).toLocaleString("ko-KR",{maximumFractionDigits:1})}%)`:" (직전 0건)"}`:"비교 자료 없음";
+      box.append(title,number,note);metrics.append(box);
+    }
+    const rows=$("#storeReportRows"), chart=$("#storeReportChart"), ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");
+    svg.setAttribute("viewBox",`0 0 ${d.daily.length*10} 100`);svg.setAttribute("role","img");svg.setAttribute("aria-label","일별 조회 추이. 날짜별 수치는 아래 표 참조.");
+    const max=Math.max(1,...d.daily.map(r=>impactNumber(r.account_days)||0));
+    for(const [i,r] of d.daily.entries()){
+      const n=impactNumber(r.account_days), rect=document.createElementNS(ns,"rect"), h=n===null?3:Math.max(2,92*n/max);
+      for(const [key,value] of Object.entries({x:i*10+1,y:98-h,width:8,height:h,fill:n===null?"#ddd":n===0?"#999":"#d72f38"})) rect.setAttribute(key,String(value));svg.append(rect);
+      const tr=document.createElement("tr"), day=document.createElement("td"), count=document.createElement("td");day.textContent=String(r.day||"");count.textContent=fmt(r.account_days);tr.append(day,count);rows.append(tr);
+    }
+    chart.append(svg);
+    setText("#storeReportNotes",`상세 조회는 같은 계정·매장의 하루 중복 조회를 1회로 집계합니다. 재조회 계정은 서로 다른 날짜에 2회 이상 조회한 계정입니다. 최초 저장 조회일: ${d.first_recorded_day||"미확인"}. 혜택은 v0.85.0 신규 사용 확인 경로만 포함합니다. 최초 저장 사용일: ${d.benefit_first_day||"미확인"}. 직전 달력 월 비교는 종료된 월과 최초 저장일 기준이 충족되는 경우에만 제공합니다. 월별 일수 차이가 있을 수 있습니다. 미확인은 0건과 다릅니다.`);
+    reportStoreId=storeId;$("#storeReportContent").hidden=false;$("#storeReportPrint").disabled=false;setText("#storeReportStatus","");
   }
 
   const STORE_DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];

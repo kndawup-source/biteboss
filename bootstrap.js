@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "86.0";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.0";
 
   const isNative = (() => {
     try{

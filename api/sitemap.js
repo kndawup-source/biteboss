@@ -108,7 +108,7 @@ export async function collectRows(start, count, fetchPage){
   return rows;
 }
 
-export function renderUrlset(rows){
+export function renderUrlset(rows, includeDirectory = false){
   const seen = new Set();
   const items = rows.map(x => {
     const slug = String(x?.slug || autoSlug(x?.id)).toLowerCase();
@@ -121,7 +121,7 @@ export function renderUrlset(rows){
     }
     return `<url><loc>${esc(`${OFFICIAL_ORIGIN}/store/${encodeURIComponent(slug)}`)}</loc>${lastmod}</url>`;
   }).join("");
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${items}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${includeDirectory && rows.length ? `<url><loc>${OFFICIAL_ORIGIN}/discover</loc></url>` : ""}${items}</urlset>`;
 }
 
 export function renderIndex(pages){
@@ -156,7 +156,7 @@ export default async function handler(req,res){
     }
 
     res.setHeader("Cache-Control","public, s-maxage=3600, stale-while-revalidate=86400");
-    return res.status(200).send(renderUrlset(rows));
+    return res.status(200).send(renderUrlset(rows, !pageNumber || pageNumber === 1));
   }catch(error){
     console.error("BiteBoss sitemap:", String(error?.message || error));
     res.setHeader("Cache-Control","no-store");

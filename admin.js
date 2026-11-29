@@ -15,7 +15,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/86.0" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.0" } }
       })
     : null;
 
@@ -26,6 +26,10 @@
     "biteboss_admin_session",
     "biteboss_admin_contract_get_v860",
     "biteboss_admin_contract_save_v860",
+    "biteboss_admin_business_dashboard_v890",
+    "biteboss_admin_billing_get_v880",
+    "biteboss_admin_billing_save_v880",
+    "biteboss_admin_billing_receipt_v880",
     "biteboss_admin_has_capability_v8217",
     "biteboss_admin_require_capability_v8217",
     "biteboss_admin_config_upsert_v8217",
@@ -62,9 +66,14 @@
   let newsAdminPosts = [];
   const activationCodes = new Map();
   let editingStoreId = null;
+  let storeEditorRequest = 0;
+  let storeEditorEpoch = 0;
+  const isStoreEditorCurrent = (id, epoch) => Boolean(admin) && editingStoreId === id && storeEditorEpoch === epoch;
   let contractRequest = 0;
   let contractRevision = null;
   let contractStoreId = null;
+  let businessSeq=0;
+  let billingSeq=0, billingContext=null, billingBusy=false;
   let sharedStoreSettingsTimer = null;
   let sharedStoreSettingsBusy = false;
   let adminSeoSyncSignature = "";
@@ -182,6 +191,9 @@
   }
 
   function showAuthGate(){
+    closeStoreEditor();
+    clearBusinessDashboard();
+    $("#businessDashboard")?.classList.add("hidden");
     $("#adminAuthGate")?.classList.remove("hidden");
     $("#adminApp")?.classList.add("hidden");
   }
@@ -295,6 +307,8 @@
 
   function bindActions(){
     $("#adminLogoutBtn")?.addEventListener("click", async () => {
+      admin = null;
+      showAuthGate();
       try{ await adminRpc("biteboss_admin_logout"); }catch(error){ console.warn(error); }
       await adminSb.auth.signOut();
       session = null;
@@ -351,6 +365,12 @@
     $("#adminMenuForm")?.addEventListener("submit", saveAdminMenu);
     $("#adminOfferForm")?.addEventListener("submit", saveAdminOffer);
     $("#adminStorePlanForm")?.addEventListener("submit", saveAdminStorePlan);
+    $("#businessRefresh")?.addEventListener("click", loadBusinessDashboard);
+    $("#businessMonth")?.addEventListener("change", loadBusinessDashboard);
+    $("#adminBillingRefresh")?.addEventListener("click", loadBilling);
+    $("#adminBillingMonth")?.addEventListener("change", loadBilling);
+    $("#adminBillingForm")?.addEventListener("submit", e=>saveBilling(e,false));
+    $("#adminReceiptForm")?.addEventListener("submit", e=>saveBilling(e,true));
     $("#adminContractForm")?.addEventListener("submit", saveAdminContract);
     $("#adminContractRefresh")?.addEventListener("click", () => loadAdminContract(editingStoreBundle?.store));
     $("#adminPartnerPromotionForm")?.addEventListener("submit", saveAdminPartnerPromotion);
@@ -955,7 +975,45 @@
 
   function formatBusinessNumber(value){ const digits=String(value||"").replace(/\D/g,""); return digits.length===10 ? `${digits.slice(0,3)}-${digits.slice(3,5)}-${digits.slice(5)}` : (value||"-"); }
 
+  function clearBusinessDashboard(){
+    ++businessSeq;
+    $$("#businessDashboard .business-metrics strong").forEach(el=>el.textContent="—");
+    for(const id of ["#businessTrend","#businessExpiry","#businessUnpaid","#businessActivity"]) $(id)?.replaceChildren();
+    setText("#businessNote",""); setText("#businessStatus","조회 전");
+  }
+  function businessRows(selector, rows, format, empty){
+    const box=$(selector); if(!box)return;
+    for(const row of rows){const el=document.createElement("div");el.textContent=format(row);box.append(el);}
+    if(!rows.length)box.textContent=empty;
+  }
+  async function loadBusinessDashboard(){
+    const panel=$("#businessDashboard"), input=$("#businessMonth"); if(!panel||!input)return;
+    clearBusinessDashboard();
+    const allowed=Boolean(admin)&&normalizedAdminRole()==="super_admin";
+    panel.classList.toggle("hidden",!allowed); if(!allowed)return;
+    if(!input.value)input.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit"}).format(new Date()).slice(0,7);
+    const month=input.value, seq=businessSeq;
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){setText("#businessStatus","청구 기준월을 확인하세요.");return;}
+    setText("#businessStatus","조회 중…");
+    try{
+      const {data,error}=await adminRpc("biteboss_admin_business_dashboard_v890",{p_month:month+"-01"});
+      if(seq!==businessSeq||!admin||normalizedAdminRole()!=="super_admin"||month!==input.value)return;
+      if(error||!data?.ok)throw new Error("LOAD_FAILED");
+      const values={stores:data.stores.total,active:data.stores.active,partnered:data.stores.partnered,...data.contracts,...data.billing};
+      values.stores=data.stores.total;
+      const money=new Set(["monthly_contract_krw","billed","received","outstanding","overpaid"]);
+      $$("#businessDashboard .business-metrics strong").forEach(el=>{const k=el.id.slice(4),v=values[k];el.textContent=v==null||!Number.isFinite(Number(v))?"—":money.has(k)?billingWon(v):Number(v).toLocaleString("ko-KR");});
+      setText("#businessNote",`계약 현황은 ${data.today} 기준 · 월 계약금 미정 ${data.contracts.unknown_fee}건 제외 · 청구 등록 ${data.billing.stores}개 · 수납은 청구 기준월 귀속액(실제 입금월 아님)`);
+      businessRows("#businessTrend",data.trend,r=>`${r.month.slice(0,7)} · ${Number(r.stores)?`청구 ${billingWon(r.billed)} / 수납 ${billingWon(r.received)}`:"청구 미등록"}`,"기록 없음");
+      businessRows("#businessExpiry",data.expiry,r=>`${r.name} · ${r.product.toUpperCase()} · ${r.ends_on}`,"만료 예정 없음");
+      businessRows("#businessUnpaid",data.unpaid,r=>`${r.name} · 미수 ${billingWon(r.outstanding)}`,"미수금 기록 없음");
+      businessRows("#businessActivity",data.activity,r=>`${r.name} · 조회 계정·일 ${r.account_days} · 혜택 확인 ${r.redemptions}`,"제휴 매장 없음");
+      setText("#businessStatus","조회 완료");
+    }catch{if(seq===businessSeq){clearBusinessDashboard();setText("#businessStatus","조회 실패 · 다시 조회하세요.");}}
+  }
+
   async function loadDashboard(){
+    void loadBusinessDashboard();
     const [{ data:stats, error:statsError }, { data:logs, error:logsError }] = await Promise.all([
       adminRpc("biteboss_admin_dashboard"),
       adminSb.from("biteboss_event_logs")
@@ -2171,8 +2229,10 @@
 
 
   async function openStoreEditor(storeId){
-    if(!storeId) return;
-    await loadConfig();
+    if(!storeId || !admin) return;
+    const epoch = ++storeEditorEpoch, request = ++storeEditorRequest;
+    ++contractRequest; contractRevision = null; contractStoreId = null;
+    resetBilling();
     editingStoreId = storeId;
     editingStoreBundle = null;
     const editor = $("#adminStoreEditor");
@@ -2183,8 +2243,11 @@
     $("#adminStoreEditorBody")?.classList.add("hidden");
     resetAdminMenuForm();
     resetAdminOfferForm();
+    setText("#adminStoreEditorLoading", "불러오는 중…");
 
     try{
+      await loadConfig();
+      if(!isStoreEditorCurrent(storeId, epoch) || request !== storeEditorRequest) return;
       const [{ data, error }, videoResult, seoResult, planResult, socialResult] = await Promise.all([
         adminRpc("biteboss_admin_store_detail", { p_store_id:storeId }),
         adminRpc("biteboss_admin_store_video", { p_store_id:storeId }),
@@ -2192,18 +2255,26 @@
         Promise.resolve({data:storePlanMap.get(String(storeId)) || {plan:"partner"},error:null}),
         adminSb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single()
       ]);
+      if(!isStoreEditorCurrent(storeId, epoch) || request !== storeEditorRequest) return;
       if(error) throw error;
-      if(!data?.ok) throw new Error(data?.error || "STORE_LOAD_FAILED");
+      if(!data?.ok || String(data.store?.id) !== String(storeId)) throw new Error(data?.error || "STORE_LOAD_FAILED");
       editingStoreBundle = { ...data, store:{...(data.store || {}), ...(socialResult?.error ? {} : (socialResult?.data || {}))}, video:videoResult.error ? null : (videoResult.data || null), seo:seoResult?.error ? null : (seoResult?.data || null), plan:planResult?.error ? null : (planResult?.data || {plan:"partner"}) };
       renderAdminStoreEditor();
     }catch(error){
+      if(!isStoreEditorCurrent(storeId, epoch) || request !== storeEditorRequest) return;
       console.error(error);
       setText("#adminStoreEditorLoading", `불러오기 실패 · ${error?.message || "알 수 없는 오류"}`);
     }
   }
 
   function closeStoreEditor(){
+    ++storeEditorEpoch; ++storeEditorRequest;
     ++contractRequest; contractRevision = null; contractStoreId = null;
+    $("#adminContractForm")?.reset();
+    $("#adminContractSection")?.classList.add("hidden");
+    setText("#adminContractSummary", "계약 정보 미확인");
+    setText("#adminContractStatus", "");
+    resetBilling();
     editingStoreId = null;
     editingStoreBundle = null;
     $("#adminStoreEditor")?.classList.add("hidden");
@@ -2295,7 +2366,9 @@
     renderAdminVideo(bundle.video || null);
     renderAdminStoreSeo(bundle.seo || null);
     renderAdminStorePlan(store,bundle.plan || null);
-    if(contractStoreId !== String(store.id || "")) void loadAdminContract(store);
+    const contractVisible = !$("#adminContractSection")?.classList.contains("hidden");
+    const contractAllowed = Boolean(store.id && store.partnership_status === "partnered" && normalizedAdminRole() === "super_admin");
+    if(contractStoreId !== String(store.id || "") || contractVisible !== contractAllowed) void loadAdminContract(store);
     renderAdminMenu(bundle.menu || []);
     renderAdminOffers(bundle.offers || []);
     renderAdminPartnerPromotion(store);
@@ -2304,13 +2377,15 @@
   }
 
   async function syncOpenStoreSharedSettings({force=false}={}){
-    if(!editingStoreId || !adminSb || sharedStoreSettingsBusy || document.hidden) return;
+    if(!editingStoreId || !editingStoreBundle || !admin || !adminSb || sharedStoreSettingsBusy || document.hidden) return;
+    const storeId=editingStoreId, epoch=storeEditorEpoch, request=storeEditorRequest;
     sharedStoreSettingsBusy=true;
     try{
       const [videoResult,seoResult]=await Promise.all([
-        adminRpc("biteboss_admin_store_video",{p_store_id:editingStoreId}),
-        adminRpc("biteboss_store_seo_settings",{p_store_id:editingStoreId})
+        adminRpc("biteboss_admin_store_video",{p_store_id:storeId}),
+        adminRpc("biteboss_store_seo_settings",{p_store_id:storeId})
       ]);
+      if(!isStoreEditorCurrent(storeId,epoch) || request!==storeEditorRequest) return;
       if(!seoResult.error){
         const seo=seoResult.data || {};
         const sig=JSON.stringify([String(seo.custom_slug || ""),String(seo.slug || "")]);
@@ -2334,17 +2409,20 @@
   }
 
   async function reloadStoreEditor(){
-    if(!editingStoreId) return;
+    if(!editingStoreId || !admin) return;
+    const storeId=editingStoreId, epoch=storeEditorEpoch, request=++storeEditorRequest;
     await loadConfig();
+    if(!isStoreEditorCurrent(storeId,epoch) || request!==storeEditorRequest) return;
     const [{ data, error }, videoResult, seoResult, planResult, socialResult] = await Promise.all([
-      adminRpc("biteboss_admin_store_detail", { p_store_id:editingStoreId }),
-      adminRpc("biteboss_admin_store_video", { p_store_id:editingStoreId }),
-      adminRpc("biteboss_store_seo_settings", { p_store_id:editingStoreId }),
-      Promise.resolve({data:storePlanMap.get(String(editingStoreId)) || {plan:"partner"},error:null}),
-        adminSb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",editingStoreId).single()
+      adminRpc("biteboss_admin_store_detail", { p_store_id:storeId }),
+      adminRpc("biteboss_admin_store_video", { p_store_id:storeId }),
+      adminRpc("biteboss_store_seo_settings", { p_store_id:storeId }),
+      Promise.resolve({data:storePlanMap.get(String(storeId)) || {plan:"partner"},error:null}),
+        adminSb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single()
     ]);
+    if(!isStoreEditorCurrent(storeId,epoch) || request!==storeEditorRequest) return;
     if(error) throw error;
-    if(!data?.ok) throw new Error(data?.error || "STORE_LOAD_FAILED");
+    if(!data?.ok || String(data.store?.id)!==String(storeId)) throw new Error(data?.error || "STORE_LOAD_FAILED");
     editingStoreBundle = { ...data, store:{...(data.store || {}), ...(socialResult?.error ? {} : (socialResult?.data || {}))}, video:videoResult.error ? null : (videoResult.data || null), seo:seoResult?.error ? null : (seoResult?.data || null), plan:planResult?.error ? null : (planResult?.data || {plan:"partner"}) };
     renderAdminStoreEditor();
   }
@@ -2371,7 +2449,10 @@
     button.disabled=true;
     form.reset();
     setText("#adminContractSummary", "계약 정보 미확인");
+    resetBilling();
     if(!allowed) return;
+    $("#adminBillingMonth").value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit"}).format(new Date()).slice(0,7);
+    void loadBilling();
     setText("#adminContractStatus","불러오는 중…");
     try {
       const {data,error}=await adminRpc("biteboss_admin_contract_get_v860",{p_store_id:id});
@@ -2386,7 +2467,7 @@
     event.preventDefault();
     const form=event.currentTarget, button=form.querySelector('[type="submit"]');
     const id=String(editingStoreId || ""), seq=contractRequest;
-    if(button.disabled || contractRevision===null || id!==contractStoreId) return;
+    if(button.disabled || !admin || normalizedAdminRole()!=="super_admin" || editingStoreBundle?.store?.partnership_status!=="partnered" || contractRevision===null || id!==contractStoreId) return;
     const values=new FormData(form), fee=String(values.get("monthly_krw") || "");
     if(String(values.get("ends_on"))<String(values.get("starts_on"))){setText("#adminContractStatus","종료일을 확인하세요.");return;}
     button.disabled=true;
@@ -2400,8 +2481,62 @@
       }
       renderContractRecord(form,data.contract);
       setText("#adminContractStatus","계약 기록 저장 완료");
+      void loadBusinessDashboard();
     } catch { if(seq===contractRequest){contractRevision=null;setText("#adminContractStatus","저장 결과 미확인. 다시 불러오세요.");} }
     finally { if(seq===contractRequest && contractRevision!==null) button.disabled=false; }
+  }
+
+  function billingButtons(){
+    const bill=$("#adminBillingForm"), receipt=$("#adminReceiptForm");
+    if(bill) bill.querySelector('[type="submit"]').disabled=billingBusy || !billingContext;
+    if(receipt) receipt.querySelector('[type="submit"]').disabled=billingBusy || !billingContext?.hasBill;
+  }
+  function resetBilling(){
+    ++billingSeq; billingContext=null; billingBusy=false;
+    $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset();
+    $("#adminBillingReceipts")?.replaceChildren();
+    setText("#adminBillingSummary","조회 전"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus",""); billingButtons();
+  }
+  function billingWon(n){ return Number(n).toLocaleString("ko-KR")+"원"; }
+  async function loadBilling(){
+    const id=String(editingStoreId || ""), month=String($("#adminBillingMonth")?.value || "");
+    const seq=++billingSeq; billingContext=null; billingBusy=false; billingButtons();
+    $("#adminBillingForm")?.reset(); $("#adminReceiptForm")?.reset(); $("#adminBillingReceipts")?.replaceChildren();
+    setText("#adminBillingSummary","조회 중…"); setText("#adminBillingOverall","전체 집계 미확인"); setText("#adminBillingStatus","");
+    if(!id || !/^\d{4}-\d{2}$/.test(month) || normalizedAdminRole()!=="super_admin" || editingStoreBundle?.store?.partnership_status!=="partnered"){setText("#adminBillingSummary","조회할 매장과 월을 확인하세요.");return;}
+    try{
+      const {data,error}=await adminRpc("biteboss_admin_billing_get_v880",{p_store_id:id,p_month:month+"-01"});
+      if(seq!==billingSeq || id!==String(editingStoreId)) return;
+      if(error || !data?.ok) throw new Error("LOAD_FAILED");
+      const bill=data.bill, received=Number(data.received), overall=data.overall;
+      billingContext={id,month,revision:bill?Number(bill.revision):0,hasBill:Boolean(bill)};
+      $("#adminBillingForm").elements.amount.value=bill?.billed_krw ?? "";
+      $("#adminReceiptForm").elements.received_on.value=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Seoul"}).format(new Date());
+      setText("#adminBillingSummary",bill?`청구 ${billingWon(bill.billed_krw)} · 수납 ${billingWon(received)} · 미수 ${billingWon(Math.max(Number(bill.billed_krw)-received,0))} · 초과 ${billingWon(Math.max(received-Number(bill.billed_krw),0))}`:"청구액 미등록 · 계약금과 별개");
+      setText("#adminBillingOverall",`전체 청구 등록 매장 ${overall.stores}건 · 청구 ${billingWon(overall.billed)} · 수납 ${billingWon(overall.received)} · 미수 ${billingWon(overall.outstanding)} · 초과 ${billingWon(overall.overpaid)}`);
+      for(const row of data.receipts || []){const li=document.createElement("li");li.textContent=`${row.received_on} · ${billingWon(row.amount_krw)} · ${row.reference}`;$("#adminBillingReceipts").append(li);}
+      billingButtons(); return true;
+    }catch{if(seq===billingSeq){billingContext=null;setText("#adminBillingSummary","조회 실패 · 다시 조회하세요.");billingButtons();} return false;}
+  }
+  async function saveBilling(event,receipt){
+    event.preventDefault(); const form=event.currentTarget, ctx=billingContext, seq=billingSeq;
+    if(billingBusy || !admin || normalizedAdminRole()!=="super_admin" || !ctx || ctx.id!==String(editingStoreId) || ctx.month!==$("#adminBillingMonth")?.value || (receipt&&!ctx.hasBill)) return;
+    const values=new FormData(form), raw=String(values.get("amount")??""), amount=Number(raw);
+    if(!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount< (receipt?1:0)||amount>1000000000) return;
+    const args={p_store_id:ctx.id,p_month:ctx.month+"-01",p_amount:amount};
+    if(receipt){args.p_reference=String(values.get("reference")||"").trim();args.p_received_on=String(values.get("received_on")||"");if(!args.p_reference||!args.p_received_on)return;}
+    else args.p_revision=ctx.revision;
+    billingBusy=true; billingButtons();setText("#adminBillingStatus","저장 중…");
+    try{
+      const {data,error}=await adminRpc(receipt?"biteboss_admin_billing_receipt_v880":"biteboss_admin_billing_save_v880",args);
+      if(seq!==billingSeq || ctx.id!==String(editingStoreId))return;
+      if(error || !data?.ok){setText("#adminBillingStatus",data?.error==="REFERENCE_CONFLICT"?"같은 확인 번호의 다른 수납 기록이 있습니다.":"저장 결과 미확인. 조회 후 같은 확인 번호로 재시도하세요.");return;}
+      void loadBusinessDashboard();
+      const refresh=loadBilling(), refreshSeq=billingSeq;
+      const refreshed=await refresh;
+      if(refreshSeq===billingSeq && ctx.id===String(editingStoreId) && ctx.month===$("#adminBillingMonth")?.value) setText("#adminBillingStatus",!refreshed?"저장 완료 · 최신 집계 조회 실패":data.duplicate?"이미 등록된 수납 기록입니다.":"저장 완료");
+    }catch{if(seq===billingSeq)setText("#adminBillingStatus","저장 결과 미확인. 조회 후 같은 확인 번호로 재시도하세요.");}
+    finally{if(seq===billingSeq){billingBusy=false;billingButtons();}}
   }
 
   function renderAdminStorePlan(store={},planData=null){
@@ -2428,20 +2563,22 @@
 
   async function saveAdminStorePlan(event){
     event.preventDefault();
-    if(!editingStoreId) return;
+    if(!editingStoreId || !editingStoreBundle || !admin) return;
+    const storeId=editingStoreId, epoch=storeEditorEpoch;
     const plan=String($("#adminStorePlanSelect")?.value || "partner");
     const expiresRaw=String($("#adminStorePlanExpires")?.value || "").trim();
     const expires=plan==="pro" && expiresRaw ? `${expiresRaw}T23:59:59+09:00` : null;
     const status=$("#adminStorePlanStatus");
     const button=event.currentTarget.querySelector('button[type="submit"]');
+    if(button?.disabled) return;
     if(button) button.disabled=true;
     setStatusText(status,"저장 중…");
     try{
-      const existing=storePlanMap.get(String(editingStoreId)) || editingStoreBundle?.plan || {};
+      const existing=storePlanMap.get(String(storeId)) || editingStoreBundle?.plan || {};
       const now=new Date().toISOString();
-      const plans=normalizedStorePlans().filter(item=>item.store_id!==String(editingStoreId));
+      const plans=normalizedStorePlans().filter(item=>item.store_id!==String(storeId));
       plans.push({
-        store_id:String(editingStoreId),
+        store_id:String(storeId),
         plan,
         started_at:String(existing.plan || "partner")===plan && existing.started_at ? existing.started_at : now,
         expires_at:plan==="pro" ? expires : null
@@ -2449,9 +2586,9 @@
       await secureAdminConfigUpsert({ key:"store_plans", value:plans });
       appConfig.store_plans=plans;
       hydrateStorePlanMap();
-      if(editingStoreBundle){
-        editingStoreBundle.plan=storePlanMap.get(String(editingStoreId)) || {
-          store_id:String(editingStoreId),
+      if(isStoreEditorCurrent(storeId,epoch) && editingStoreBundle){
+        editingStoreBundle.plan=storePlanMap.get(String(storeId)) || {
+          store_id:String(storeId),
           plan,
           started_at:now,
           expires_at:plan==="pro" ? expires : null
@@ -2460,14 +2597,15 @@
 
       // Downgrading immediately removes paid banner exposure.
       if(plan!=="pro"){
-        const banners=normalizedPartnerBanners().filter(item=>item.id!==String(editingStoreId));
+        const banners=normalizedPartnerBanners().filter(item=>item.id!==String(storeId));
         await secureAdminConfigUpsert({ key:"partner_banners", value:banners });
         await loadConfig();
       }
-      setStatusText(status,plan==="pro" ? "PRO 플랜이 적용되었습니다." : "PARTNER 플랜이 적용되었습니다.");
-      await Promise.all([reloadStoreEditor(),loadStores()]);
+      if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status,plan==="pro" ? "PRO 플랜이 적용되었습니다." : "PARTNER 플랜이 적용되었습니다.");
+      if(isStoreEditorCurrent(storeId,epoch)) await reloadStoreEditor();
+      await loadStores();
     }catch(error){
-      setStatusText(status,`저장 실패 · ${error?.message || "다시 시도하세요."}`);
+      if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status,`저장 실패 · ${error?.message || "다시 시도하세요."}`);
     }finally{ if(button) button.disabled=false; }
   }
 
@@ -2569,7 +2707,8 @@
 
   async function saveAdminStoreInfo(event){
     event.preventDefault();
-    if(!editingStoreId) return;
+    if(!editingStoreId || !editingStoreBundle || !admin) return;
+    const storeId=editingStoreId, epoch=storeEditorEpoch;
     const formEl = event.currentTarget;
     const form = new FormData(formEl);
     const lat = Number(form.get("latitude"));
@@ -2582,11 +2721,19 @@
     if(Boolean(breakStart) !== Boolean(breakEnd)) return setStatusText(status, "브레이크 타임 시작과 종료를 모두 입력하세요.");
     if(breakStart && breakEnd && breakStart === breakEnd) return setStatusText(status, "브레이크 타임 시작과 종료 시간을 다르게 입력하세요.");
     const submit = formEl.querySelector('button[type="submit"]');
+    if(submit?.disabled) return;
     if(submit) submit.disabled = true;
     setStatusText(status, "저장 중…");
     try{
+      const social = {};
+      for(const key of ["website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"]){
+        const raw = String(form.get(key) || "").trim();
+        const normalized = safeHttpUrl(raw);
+        if(raw && !normalized) throw new Error("링크는 http:// 또는 https:// 주소만 저장할 수 있습니다.");
+        social[key] = normalized || null;
+      }
       const { data, error } = await adminRpc("biteboss_admin_update_store", {
-        p_store_id:editingStoreId,
+        p_store_id:storeId,
         p_name:String(form.get("name") || "").trim(),
         p_brand_name:String(form.get("brand_name") || "").trim(),
         p_category:String(form.get("category") || "restaurant"),
@@ -2603,20 +2750,13 @@
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.error || "STORE_UPDATE_FAILED");
 
-      const social = {};
-      for(const key of ["website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"]){
-        const raw = String(form.get(key) || "").trim();
-        const normalized = safeHttpUrl(raw);
-        if(raw && !normalized) throw new Error("링크는 http:// 또는 https:// 주소만 저장할 수 있습니다.");
-        social[key] = normalized || null;
-      }
-      const socialUpdate = await adminSb.from("biteboss_stores").update(social).eq("id",editingStoreId).select("id");
+      const socialUpdate = await adminSb.from("biteboss_stores").update(social).eq("id",storeId).select("id");
       if(socialUpdate.error) throw socialUpdate.error;
       if(!Array.isArray(socialUpdate.data) || !socialUpdate.data.length) throw new Error("SNS 링크가 저장되지 않았습니다. 권한을 확인하세요.");
 
-      const existingBanner = bannerConfigForStore({ id:editingStoreId });
+      const existingBanner = bannerConfigForStore({ id:storeId });
       if(existingBanner){
-        const banners = normalizedPartnerBanners().filter(item => item.id !== String(editingStoreId));
+        const banners = normalizedPartnerBanners().filter(item => item.id !== String(storeId));
         banners.push({
           ...existingBanner,
           name:String(form.get("name") || "").trim(),
@@ -2628,10 +2768,13 @@
         await loadConfig();
       }
 
-      setStatusText(status, "저장되었습니다.");
-      await Promise.all([reloadStoreEditor(), loadStores(), loadDashboard()]);
+      if(isStoreEditorCurrent(storeId,epoch)){
+        setStatusText(status, "저장되었습니다.");
+        await reloadStoreEditor();
+      }
+      await Promise.all([loadStores(), loadDashboard()]);
     }catch(error){
-      setStatusText(status, `저장 실패 · ${error?.message || "다시 시도하세요."}`);
+      if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status, `저장 실패 · ${error?.message || "다시 시도하세요."}`);
     }finally{
       if(submit) submit.disabled = false;
     }
@@ -2790,7 +2933,8 @@
   async function addAdminStorePhoto(event){
     event.preventDefault();
     const form = event.currentTarget;
-    if(!editingStoreId) return;
+    if(!editingStoreId || !editingStoreBundle || !admin) return;
+    const storeId=editingStoreId, epoch=storeEditorEpoch;
     if(form?.dataset.busy === "1") return;
     const file = $("#adminPhotoFile")?.files?.[0];
     const rawInputUrl = String($("#adminPhotoUrl")?.value || "").trim();
@@ -2803,29 +2947,38 @@
     setStatusText(status, "사진 저장 중…");
     let imageUrl = inputUrl;
     let storagePath = "";
+    let safeToRemove = true;
+    let photoCommitted = false;
     try{
       if(file){
         const blob = await imageFileToJpegBlob(file, 1600, 1600, 0.88);
-        storagePath = `${editingStoreId}/${crypto.randomUUID()}.jpg`;
+        storagePath = `${storeId}/${crypto.randomUUID()}.jpg`;
         const upload = await adminSb.storage.from("biteboss-store-images").upload(storagePath, blob, { contentType:"image/jpeg", cacheControl:"86400" });
         if(upload.error) throw upload.error;
         imageUrl = adminSb.storage.from("biteboss-store-images").getPublicUrl(storagePath).data.publicUrl;
       }
+      // Once the request is sent, a transport failure may hide a committed row.
+      safeToRemove = false;
       const { data, error } = await adminRpc("biteboss_admin_add_photo", {
-        p_store_id:editingStoreId,
+        p_store_id:storeId,
         p_image_url:imageUrl,
         p_storage_path:storagePath || null,
         p_caption:"",
         p_is_cover:isCover
       });
       if(error) throw error;
-      if(!data?.ok) throw new Error(data?.error || "PHOTO_ADD_FAILED");
-      form?.reset();
-      setStatusText(status, "사진이 등록되었습니다.");
-      await Promise.all([reloadStoreEditor(), loadStores()]);
+      if(data?.ok === false){ safeToRemove = true; throw new Error(data.error || "PHOTO_ADD_FAILED"); }
+      if(data?.ok !== true) throw new Error("PHOTO_ADD_RESULT_UNKNOWN");
+      photoCommitted = true;
+      if(isStoreEditorCurrent(storeId,epoch)){
+        form?.reset();
+        setStatusText(status, "사진이 등록되었습니다.");
+        await reloadStoreEditor();
+      }
+      await loadStores();
     }catch(error){
-      if(storagePath){ try{ await adminSb.storage.from("biteboss-store-images").remove([storagePath]); }catch{} }
-      setStatusText(status, `사진 등록 실패 · ${error?.message || "다시 시도하세요."}`);
+      if(storagePath && safeToRemove){ try{ await adminSb.storage.from("biteboss-store-images").remove([storagePath]); }catch{} }
+      if(isStoreEditorCurrent(storeId,epoch)) setStatusText(status, photoCommitted ? "사진 등록 완료 · 화면 갱신 실패" : safeToRemove ? `사진 등록 실패 · ${error?.message || "다시 시도하세요."}` : "사진 등록 결과 미확인 · 목록을 다시 조회하세요.");
     }finally{
       if(form) delete form.dataset.busy;
     }
