@@ -1,0 +1,50 @@
+/* Sheriffs are game characters, kept apart from people: they only stand in stores nobody holds. */
+(function(){
+  "use strict";
+  const FRESH_MS = 3 * 60 * 1000;
+  const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.5 5.6 6.1.6-4.6 4.1 1.3 6-5.3-3.1-5.3 3.1 1.3-6L3.4 9.4l6.1-.6z"/></svg>';
+
+  function create({ sb, isHeld }){
+    const posts = new Map();
+    const checkedAt = new Map();
+    let running = false;
+
+    const at = id => posts.get(String(id || "")) || null;
+    const of = store => store && !isHeld(store) && store.partnership_status !== "partnered" ? at(store.id) : null;
+
+    // Asks once per store every few minutes. Resolves true when something on screen changed.
+    async function sync(rows){
+      if(running) return false;
+      const now = Date.now();
+      const ids = [...new Set(rows.map(store => String(store?.id || "")).filter(Boolean))]
+        .filter(id => now - (checkedAt.get(id) || 0) > FRESH_MS).slice(0, 600);
+      if(!ids.length) return false;
+      running = true;
+      ids.forEach(id => checkedAt.set(id, now));
+      let changed = false;
+      try{
+        const { data, error } = await sb.rpc("biteboss_npc_posts_v1023", { p_store_ids:ids });
+        if(!error && Array.isArray(data)){
+          const found = new Map(data.map(row => [String(row.store_id), row]));
+          ids.forEach(id => {
+            if((posts.get(id)?.name || "") !== (found.get(id)?.name || "")) changed = true;
+            if(found.has(id)) posts.set(id, found.get(id)); else posts.delete(id);
+          });
+        }
+      }catch{ /* Without sheriffs the game works as before. */ }
+      finally{ running = false; }
+      return changed;
+    }
+
+    async function log(storeId){
+      try{
+        const { data, error } = await sb.rpc("biteboss_npc_store_log_v1023", { p_store_id:storeId });
+        return !error && Array.isArray(data) ? data : [];
+      }catch{ return []; }
+    }
+
+    return Object.freeze({ of, at, sync, log, leave:id => posts.delete(String(id || "")) });
+  }
+
+  window.BiteBossSheriff = Object.freeze({ create, STAR_SVG });
+})();

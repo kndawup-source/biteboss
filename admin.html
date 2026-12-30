@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.22" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.22" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.0.22" rel="stylesheet"/>
+<link href="./styles.css?v=1.0.23" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.23" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.23" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.0.22"></script>
-<script src="/vendor/supabase.js?v=1.0.22" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.0.23"></script>
+<script src="/vendor/supabase.js?v=1.0.23" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -94,6 +94,7 @@
 <article><span>점령</span><strong id="analyticsCaptures">0</strong><small id="analyticsCapturesDelta">—</small></article>
 <article><span>재방문율</span><strong id="analyticsRepeatRate">0%</strong><small id="analyticsRepeatRateDelta">—</small></article>
 </section>
+<p class="sheriff-aside hidden" id="sheriffAside"></p>
 <section class="analytics-grid">
 <article class="analytics-panel analytics-panel-wide">
 <div class="section-head"><h3>인증 방문 추이</h3><span id="analyticsTrendMeta">기간별</span></div>
@@ -213,6 +214,7 @@
 <button class="active" data-store-filter="all" type="button">전체</button>
 <button data-store-filter="partner" type="button">제휴매장</button>
 <button data-store-filter="banner" type="button">배너 노출</button>
+<button class="hidden" data-store-filter="sheriff" id="adminSheriffFilter" type="button">보안관 근무</button>
 </div>
 </div>
 <div class="admin-storage-cleanup hidden" id="adminStorageCleanup" role="status"></div>
@@ -322,6 +324,9 @@
 <nav aria-label="크루 현황 페이지" class="list-pagination hidden" id="gameOpsOrganizationPagination"></nav>
 </section>
 </div></section>
+<section class="admin-page" id="admin-sheriff">
+<div class="admin-page-head"><div><h2>보안관</h2></div></div><div class="admin-page-body" id="adminSheriffRoot"></div>
+</section>
 <section class="admin-page" id="admin-brand">
 <div class="admin-page-head"><div><h2>브랜드·회사 정보</h2></div></div><div class="admin-page-body" id="adminBrandRoot"></div>
 </section>
@@ -773,13 +778,14 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.0.22"></script>
-<script src="./store-promo.js?v=1.0.22"></script>
-<script src="./store-profile.js?v=1.0.22"></script>
-<script src="./admin-issues.js?v=1.0.22"></script>
-<script src="./admin-app.config.js?v=1.0.22"></script>
-<script src="./admin-layout.js?v=1.0.22"></script>
-<script src="./admin-brand.js?v=1.0.22"></script>
-<script src="./admin.js?v=1.0.22"></script>
+<script src="./dialog.js?v=1.0.23"></script>
+<script src="./store-promo.js?v=1.0.23"></script>
+<script src="./store-profile.js?v=1.0.23"></script>
+<script src="./admin-issues.js?v=1.0.23"></script>
+<script src="./admin-sheriff.js?v=1.0.23"></script>
+<script src="./admin-app.config.js?v=1.0.23"></script>
+<script src="./admin-layout.js?v=1.0.23"></script>
+<script src="./admin-brand.js?v=1.0.23"></script>
+<script src="./admin.js?v=1.0.23"></script>
 </body>
 </html>

@@ -19,7 +19,7 @@
   function hasBenefit(store){ return Boolean(store?.has_benefit || Number(store?.active_offer_count || 0) > 0); }
 
   function create(deps){
-    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast } = deps;
+    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, sheriffs, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast } = deps;
     let filter = "all", drawn = "", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false, opening = null;
 
     const active = () => FILTERS.find(item => item.id === filter) || FILTERS[0];
@@ -93,6 +93,7 @@
     }
     function drawMarkers(){
       if(!map) return;
+      void sheriffs?.sync(rows()).then(changed => { if(changed && isOpen) drawMarkers(); });
       const key = drawKey();
       if(pins.length && key === drawn) return;
       drawn = key;
@@ -114,7 +115,7 @@
       label.textContent = store.name || "매장";
       node.append(label);
       pins.push(map.pin(coords(store), node, {
-        title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : ", 미점령"}`,
+        title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : sheriffs?.of(store) ? `, ${sheriffs.of(store).name}` : ", 미점령"}`,
         z:id === selected ? 1000 : hasBenefit(store) ? 200 : hasBoss(store) ? 100 : 1,
         onClick:() => select(id)
       }));
@@ -141,7 +142,7 @@
         meta.textContent = [categoryLabel(store.category), store.distance_m == null ? "" : formatDistance(store.distance_m)].filter(Boolean).join(" · ");
         const boss = bossName(store);
         state.className = "store-map-card-state";
-        state.textContent = [hasBoss(store) ? boss ? `보스 ${boss}` : "점령 중" : "미점령", hasBenefit(store) ? "혜택 있음" : ""].filter(Boolean).join(" · ");
+        state.textContent = [hasBoss(store) ? boss ? `보스 ${boss}` : "점령 중" : sheriffs?.of(store) ? sheriffs.of(store).name : "미점령", hasBenefit(store) ? "혜택 있음" : ""].filter(Boolean).join(" · ");
         copy.append(name, meta, state);
         card.append(copy);
         card.setAttribute("aria-label", `${store.name || "매장"} 상세 보기`);

@@ -186,4 +186,16 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .guide-mark-inputs label{width:100%}
 .guide-mark-picks{display:flex;flex-wrap:wrap;gap:6px}
 .guide-mark-picks button{width:44px;height:44px;border-radius:12px;background:var(--console-soft);font-size:21px;cursor:pointer}
-
+/* 보안관: 실제 이용자 숫자와 따로 */
+.sheriff-rows{display:grid;margin-top:8px}
+.sheriff-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;padding:10px 0}
+.sheriff-row+.sheriff-row{border-top:1px solid var(--console-line)}
+.sheriff-row>div{min-width:0}
+.sheriff-row strong{display:block;font-size:15px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.sheriff-row p{margin:2px 0 0;color:var(--console-dim);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.sheriff-side{flex:none;color:#111;font-size:14px;font-weight:600}
+.sheriff-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#111;color:#fff;font-size:12px;line-height:1.6;font-weight:600}
+.admin-store-copy .sheriff-tag{margin-left:0}
+.sheriff-aside{margin:14px 0 0;color:var(--console-dim);font-size:13px;line-height:1.5}
+.sheriff-aside.hidden{display:none}
+#sheriffRoles{display:flex;margin:12px 0 4px}

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.22";
+  const BITEBOSS_BUILD = "1.0.23";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -312,6 +312,7 @@
   });
 
   const { captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken, extractClaimLinkToken, resumePendingClaim } = window.BiteBossGameCapture.createGameCapture({
+    get sheriffs(){ return sheriffs; },
     get $(){ return $; },
     get activeCampaignFor(){ return activeCampaignFor; },
     get activeStoreDetailId(){ return activeStoreDetailId; },
@@ -959,6 +960,7 @@
       onFilter:() => renderStores(storeBaseRows,{resetPage:true}),
       openStore:store => openStoreDetail(store.id,{storeFallback:store}),
       mark:bossMarkMarkup,
+      sheriffs,
       isMine:isMyBossStore,
       haversine:haversineMeters,
       ensureLeaflet:async () => Boolean(window.L) || await ensureRuntimeDependency("leaflet")
@@ -1594,7 +1596,7 @@
       const boss = String(next?.current_boss_nickname || "").trim();
       const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
       const distance = next && next.distance_m != null && Number.isFinite(Number(next.distance_m)) ? formatDistance(next.distance_m) : "";
-      const summary = next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : "아직 보스가 없어요"].filter(Boolean).join(" · ") : "";
+      const summary = next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : sheriffs?.of(next) ? sheriffs.of(next).name : "아직 보스가 없어요"].filter(Boolean).join(" · ") : "";
       meta.textContent = summary;
       meta.classList.toggle("hidden", !summary);
       $("#challengeNextCrown")?.classList.remove("hidden");
@@ -1713,6 +1715,7 @@
     }
 
     updateChallengeCommand(storeBaseRows);
+    void sheriffs?.sync(storeBaseRows).then(changed => { if(changed) renderStores(storeBaseRows, { patch:true }); });
     renderPagination("#storePagination", storePage, storeViewRows.length, STORE_PAGE_SIZE, nextPage => {
       storePage = nextPage;
       renderStores(storeBaseRows);
@@ -1753,6 +1756,12 @@
     return String(store?.district || "").trim().split(/\s+/).pop() || String(store?.city || "").trim();
   }
 
+  // Sheriffs live in their own records. Null when the file or the feature is absent.
+  const sheriffs = window.BiteBossSheriff?.create({
+    sb:{ rpc:(...args) => sb.rpc(...args) },
+    isHeld:store => Boolean(storeBossName(store) || store?.current_boss_user_id || store?.boss_user_id)
+  }) || null;
+
   function storeBossName(store){
     const name = String(store?.current_boss_nickname || store?.boss_nickname || "").trim();
     return name === "No Boss" || name === "미점령" ? "" : name;
@@ -1767,6 +1776,7 @@
   function bossMarkMarkup(store){
     const boss = storeBossName(store);
     const taken = Boolean(boss || store?.current_boss_user_id || store?.boss_user_id);
+    if(!taken && sheriffs?.of(store)) return `<span class="boss-mark is-sheriff" aria-hidden="true"><i>${window.BiteBossSheriff.STAR_SVG}</i></span>`;
     if(!taken) return `<span class="boss-mark is-empty" aria-hidden="true"><i>${KIND_SVG[KIND_OF[store?.category] || "food"]}</i></span>`;
     const face = String(store?.current_boss_avatar_url || store?.boss_avatar_url || "").trim();
     return `<span class="boss-mark${isMyBossStore(store) ? " is-mine" : ""}${face ? " has-face" : ""}" aria-hidden="true">${face ? bossFaceMarkup(face) : ""}<i>${CROWN_SVG}</i></span>`;
@@ -1803,7 +1813,8 @@
     const place = shortPlace(store);
     const protectionSummary = protectedNow ? "보호 중" : "";
     // One fact per line: who holds it, or what kind of place it is.
-    const details = [bossExists ? "" : categoryLabel(store.category), protectionSummary].filter(Boolean).join(" · ");
+    const sheriff = bossExists ? null : sheriffs?.of(store);
+    const details = [bossExists || sheriff ? "" : categoryLabel(store.category), protectionSummary].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
     const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
@@ -1820,7 +1831,7 @@
 
     const cardMode = takeoverModeFromStore(store);
     return `
-      <article class="store-card store-card-open challenge-card mode-${escapeAttr(cardMode)} ${isPartner ? "is-partner-store" : ""}" data-store-detail="${escapeAttr(store.id)}" role="button" tabindex="0" aria-label="${escapeAttr(store.name)}, ${bossExists ? `보스 ${escapeAttr(boss)}` : "보스 없음"}">
+      <article class="store-card store-card-open challenge-card mode-${escapeAttr(cardMode)} ${isPartner ? "is-partner-store" : ""}" data-store-detail="${escapeAttr(store.id)}" role="button" tabindex="0" aria-label="${escapeAttr(store.name)}, ${bossExists ? `보스 ${escapeAttr(boss)}` : sheriff ? escapeAttr(sheriff.name) : "보스 없음"}">
         <div class="store-card-main">
           ${bossMarkMarkup(store)}
           <div class="store-card-copy">
@@ -1828,7 +1839,7 @@
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
+            ${sheriff ? `<div class="store-card-meta">${escapeHtml(sheriff.name)}</div>` : details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
           </div>
         </div>
         <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : `<b>${escapeHtml(distance || place)}</b>`}</div>
@@ -1919,7 +1930,8 @@
           : Promise.resolve({data:null,error:null}),
         sb.rpc("biteboss_store_public_growth_v63",{p_store_id:storeId,p_days:30}),
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
-        sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50})
+        sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
+        sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : []
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -1966,7 +1978,8 @@
           if(activeStoreDetailId===String(storeId)) renderStoreDetail(data,options);
         });
       }
-      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult])=>{
+      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog])=>{
+        data.sheriffLog=Array.isArray(sheriffLog) ? sheriffLog : [];
         data.partnerRequest=partnerRequestResult?.error ? null : (partnerRequestResult?.data||null);
         data.publicGrowth=growthResult?.error ? null : (growthResult?.data||null);
         data.arena=arenaResult?.error ? null : (arenaResult?.data||null);
@@ -2239,6 +2252,7 @@
     const isBoss = myRole === "boss";
     const seat = { ...store, current_boss_nickname:bossName || (bossExists ? "보스" : ""), current_boss_avatar_url:bossExists ? bossAvatar || data.listed_boss?.avatar || "" : "" };
     const seatIsMine = isBoss || (bossExists && isMyBossStore(seat));
+    const sheriff = bossExists || isPartner ? null : sheriffs?.of(seat);
     const isCrew = myRole === "crew";
     const managedByMe = isMyManagedStore(store);
     const showStoreManagerCard = shouldShowStoreManagerCard({ isBoss:isBoss && !managedByMe, options });
@@ -2506,6 +2520,16 @@
     const reigns = continuousReigns(history, arena.current_reign_started_at).slice(0,8);
     const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
+    // Sheriffs keep their own record, never mixed with the people who held the seat.
+    const sheriffLog = Array.isArray(data.sheriffLog) ? data.sheriffLog : [];
+    const sheriffHtml = sheriff || sheriffLog.length ? `
+          <section class="store-detail-section">
+            <h4>보안관 기록</h4>
+            <ol class="store-reigns">
+              ${sheriff ? `<li><span><strong>${escapeHtml(sheriff.name)}</strong><small>지금 근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
+              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${escapeHtml(row.name)}</strong><small>자리를 내줬어요</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
+            </ol>
+          </section>` : "";
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
           ${visitCount || impactChallengers || longestText ? `
           <section class="store-detail-section" aria-label="매장 기록">
@@ -2547,7 +2571,7 @@
           </div>
         ` : ""}`},
       menu.length ? {id:"menu", label:"메뉴", html:menuHtml} : null,
-      {id:"record", label:"기록", html:recordHtml},
+      {id:"record", label:"기록", html:recordHtml + sheriffHtml},
       {id:"talk", label:"한마디", html:`
         <section class="store-comments" data-store-comments="${escapeAttr(store.id)}" aria-label="매장 한마디">
           ${playerSession?.authenticated ? `
@@ -2592,7 +2616,7 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy">${seatIsMine ? "<small>내 점령지</small>" : ""}<strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong>${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)}</span>` : ""}</span>
+            <span class="boss-strip-copy">${seatIsMine ? "<small>내 점령지</small>" : ""}<strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? escapeHtml(sheriff.name) : "첫 보스가 되어 보세요"}</strong>${sheriff ? `<span class="boss-strip-crew">게임 캐릭터 · 이기면 내가 보스</span>` : ""}${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
           </div>
         ${managedStoreHtml}

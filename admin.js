@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.22" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.23" } }
       })
     : null;
 
@@ -529,18 +529,37 @@
     }
     // Store banner state depends on appConfig.partner_banners. Resolve config first
     // so the first store render cannot race against configuration loading.
-    await Promise.all([loadDashboard(), loadAnalytics(), loadStores(), loadStoreRequests(), loadBosses(), loadUsers(), loadGameOps(), loadAssets(), loadAds(), loadPartnerRequests(), loadAdminComments()]);
+    await Promise.all([loadDashboard(), loadAnalytics(), loadStores(), loadStoreRequests(), loadBosses(), loadUsers(), loadGameOps(), loadAssets(), loadAds(), loadPartnerRequests(), loadAdminComments(), loadSheriffAside()]);
     renderRules();
+  }
+
+  // Sheriffs are game characters. Their numbers stand beside the KPIs, never inside them.
+  let sheriffPosts = {};
+  async function loadSheriffAside(){
+    const box = $("#sheriffAside");
+    const { data, error } = await adminRpc("biteboss_admin_npc_overview_v1023", {});
+    if(!box || error || !data?.ok) return;
+    const count = value => Number(value || 0).toLocaleString("ko-KR");
+    box.textContent = `보안관 ${data.settings?.enabled ? "켜짐" : "꺼짐"} · 근무 ${count(data.posts)}곳 · 오늘 활동 ${count(data.today_moves)}건 (위 숫자에 포함되지 않습니다)`;
+    box.classList.remove("hidden");
+  }
+
+  async function loadSheriffPosts(){
+    const { data, error } = await adminRpc("biteboss_admin_npc_posts_v1023", {});
+    if(error || !data) return;
+    sheriffPosts = data;
+    $("#adminSheriffFilter")?.classList.toggle("hidden", !Object.keys(data).length);
+    renderStores();
   }
 
   async function refreshPage(page){
     if(!canOpenAdminPage(page)) return;
     if(page === "dashboard"){
-      await Promise.all([loadDashboard(), loadAnalytics(), loadBosses()]);
+      await Promise.all([loadDashboard(), loadAnalytics(), loadBosses(), loadSheriffAside()]);
     }
     if(page === "stores"){
       await loadConfig();
-      await Promise.all([loadStores(), loadStoreRequests()]);
+      await Promise.all([loadStores(), loadStoreRequests(), loadSheriffPosts()]);
     }
     if(page === "qr"){
       await loadConfig();
@@ -557,6 +576,7 @@
     if(page === "ad-performance") await loadAds();
     if(page === "partner-requests") await loadPartnerRequests();
     if(page === "comments") await loadAdminComments();
+    if(page === "sheriff") await BiteBossSheriffAdmin.load(adminRpc);
     if(page === "issues") await BiteBossIssues.load(adminRpc, () => Promise.all([loadStores(), loadDashboard()]));
   }
 
@@ -1404,6 +1424,7 @@
       const bannerEnabled = bannerRegistered;
       if(adminStoreFilter === "partner" && !isPartner) return false;
       if(adminStoreFilter === "banner" && !bannerRegistered) return false;
+      if(adminStoreFilter === "sheriff" && !sheriffPosts[store.id]) return false;
       if(!query) return true;
       return [store.name, store.brand_name, store.city, store.district, store.address, categoryLabel(store.category)]
         .filter(Boolean)
@@ -1429,7 +1450,7 @@
             <div class="admin-store-thumb-wrap">${store.photo_url ? `<img class="admin-store-thumb" src="${escapeAttr(store.photo_url)}" alt="" loading="lazy" decoding="async" />` : `<span class="admin-store-thumb admin-store-thumb-empty" aria-hidden="true">${escapeHtml(storeInitial(store.name))}</span>`}</div>
             <div class="admin-store-copy">
               <div class="admin-store-title-line"><strong>${escapeHtml(store.name)}</strong><span class="partner-badge ${partnershipClass(store.partnership_status)}">${escapeHtml(partnershipLabel(store.partnership_status))}</span>${isPartner ? `<span class="store-plan-badge ${plan==="pro" ? "is-pro" : ""}">${plan==="pro" ? "PRO" : "PARTNER"}</span>` : ""}${(() => { const state = bannerOperationalState(store, bannerEnabled); return `<span class="admin-banner-state ${state.className}">${escapeHtml(state.label)}</span>`; })()}</div>
-              <p>${escapeHtml(location)} · ${escapeHtml(categoryLabel(store.category))}</p>
+              <p>${escapeHtml(location)} · ${escapeHtml(categoryLabel(store.category))}${sheriffPosts[store.id] ? ` · <span class="sheriff-tag">보안관</span> ${escapeHtml(sheriffPosts[store.id])}` : ""}</p>
             </div>
           </div>
           <div class="admin-store-actions">

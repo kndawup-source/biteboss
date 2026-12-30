@@ -131,6 +131,8 @@
     function takeoverRivalMarkup(store,mode){
       if(mode==="reclaim") return "내 자리를 다시 지키는 중이에요";
       const boss=storeBossLabel(store);
+      const sheriff=boss ? null : bridge.sheriffs?.of(store);
+      if(sheriff) return `<span class="boss-face is-small is-sheriff" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><span>지키는 보안관<b>${(0, bridge.escapeHtml)(sheriff.name)}</b></span>`;
       if(!boss) return "아직 보스가 없는 매장이에요";
       return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
     }
@@ -406,7 +408,7 @@
                   <strong class="store-card-name">${(0, bridge.escapeHtml)(store.name||"매장")}</strong>
                   ${badges.length?`<div class="store-status-tags">${badges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>`:""}
                 </div>
-                <div class="store-card-meta">${bossExists?`<b class="store-card-boss">${(0, bridge.escapeHtml)(boss)}</b> · `:""}${(0, bridge.escapeHtml)(details)}</div>
+                <div class="store-card-meta">${bossExists?`<b class="store-card-boss">${(0, bridge.escapeHtml)(boss)}</b> · `:bridge.sheriffs?.of(store)?`${(0, bridge.escapeHtml)(bridge.sheriffs.of(store).name)} · `:""}${(0, bridge.escapeHtml)(details)}</div>
               </div>
             </div>
           </article>
@@ -1128,7 +1130,7 @@
           title:"자리를 지켰어요",
           storeName,
           me:myFace(),
-          copy:"점령 기록과 보호 시간이 새로 시작됐어요.",
+          copy:"점령 기간이 이어지고, 보호 시간이 다시 시작됐어요.",
           actions:'<button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>'
         }), { type:"victory" });
         celebrateVictory();
@@ -1146,12 +1148,15 @@
 
       const myNickname = String(bridge.profile?.nickname || data?.boss_nickname || "").trim();
       const previousBoss = storeBossLabel(store);
+      // The sheriff leaves with the capture; remember who it was for this one screen.
+      const sheriff = bossPower ? null : bridge.sheriffs?.at(storeId);
+      bridge.sheriffs?.leave(storeId);
       (0, bridge.openModal)("점령 완료", victoryMarkup({
         title:"점령 완료",
         storeName,
         me:myFace(),
-        rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : "",
-        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss}의 자리를 빼앗았어요.` : bossPower ? "보스 자리를 빼앗았어요." : "이 매장의 첫 보스가 됐어요.",
+        rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : sheriff ? `<span class="boss-face is-rival is-sheriff">${window.BiteBossSheriff.STAR_SVG}</span>` : "",
+        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss}의 자리를 빼앗았어요.` : bossPower ? "보스 자리를 빼앗았어요." : sheriff ? `${sheriff.name} 격파! 이 매장의 보스가 됐어요.` : "이 매장의 첫 보스가 됐어요.",
         power:myPower ? `<dl><div><dt>내 파워</dt><dd>${myPower}</dd></div>${bossPower ? `<div><dt>이전 방어력</dt><dd>${bossPower}</dd></div>` : ""}</dl>` : "",
         actions:`<button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
             <div class="boss-victory-secondary-actions">
