@@ -25,7 +25,7 @@
 .partner-shell section.partner-close{padding:24px 20px;border-radius:15px;background:#fff}
 .partner-close h2{margin:0;font-size:18px}
 .partner-close p{margin:6px 0 18px;color:#44444b;font-size:15px;line-height:1.7}
-/* White page, hairlines */
+/* Hairlines inside the cards */
 .partner-steps,.partner-plan,.partner-shell section.partner-close{padding-left:0;padding-right:0;border-radius:0;background:none}
 .partner-steps{padding-top:0;border-top:1px solid #111}
 .partner-steps li{grid-template-columns:34px minmax(0,1fr);gap:0;padding:20px 0}
@@ -33,3 +33,9 @@
 .partner-shell h2{font-size:24px;font-weight:800}.partner-hero h1{font-size:32px;font-weight:800}
 .partner-plans{gap:0;border-top:1px solid #111}.partner-plan{padding-top:26px;padding-bottom:26px;border-bottom:1px solid #ececef}.partner-plan h3{font-size:20px}.partner-plan ul{padding-top:0;border-top:0}
 .partner-close h2{font-size:24px}
+.partner-shell>section:not(.partner-hero,.partner-close){margin:12px 0 0;padding:24px 18px;border-radius:24px;background:#fff}
+.partner-shell>section:not(.partner-hero,.partner-close)>h2{margin-top:0;font-size:22px}
+.partner-shell :is(.partner-steps,.partner-plans){border-top:0}
+.partner-shell .partner-plan:first-child{padding-top:6px}
+.partner-shell .support-faq{padding:0}
+.partner-shell section.partner-close{margin-top:12px;padding:24px 18px;border-radius:24px;background:#fff}

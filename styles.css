@@ -1750,37 +1750,72 @@ body.user-app .store-detail-modal .store-panel h4{font-size:17px;font-weight:800
 .page .page-sheet>.profile-comment-section:has(.profile-record-empty){display:none}
 /* an empty seat: the crown is only an outline */
 .challenge-hero .challenge-hero-crown.is-vacant svg{fill:none;stroke:rgba(255,255,255,.38);stroke-width:.5;stroke-dasharray:1.1 .8;stroke-linecap:round}
-/* ==== No boxes: white page, one column, sections split by a pale band ==== */
-body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#fff;background:#fff}
-body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page{padding-left:18px;padding-right:18px}
-.page .page-sheet,.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin:20px -18px 0!important;padding:20px 18px calc(108px + var(--safe-bottom))!important;border-radius:0!important;border-top:8px solid #f4f4f2!important;background:none!important}
-.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin-top:0!important;padding-top:0!important;border-top:0!important}
+/* ==== Page frame: grey page, one white card per subject, one strong card per screen ==== */
+body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#f1f1ef;--panel:#17161b;--row-line:#f0f0ee;background:#f1f1ef}
+body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page{padding-left:16px;padding-right:16px;padding-bottom:calc(98px + var(--safe-bottom))}
+.page .page-sheet,.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){flex:none!important;margin:12px 0 0!important;padding:16px!important;border:0!important;border-radius:24px!important;background:#fff!important}
+.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin-top:0!important}
+/* challenge */
 .challenge-hero{padding:22px 20px;border-radius:24px}
-.challenge-login-line{min-height:52px;margin:8px 0 0!important;padding:0 2px;border-radius:0;background:none}
-.challenge-page .game-pulse{gap:0;margin:8px 0 0!important}
-.challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding:12px 2px;border-radius:0;background:none!important}
-.challenge-page .game-pulse-item.is-guide.is-linked{padding-right:28px}
-.challenge-page .game-pulse-item.is-guide.is-linked::after{right:6px}
+.challenge-login-line{min-height:56px;margin:12px 0 0!important;padding:0 18px;border-radius:20px;background:#fff}
+.challenge-page .game-pulse{gap:12px;margin:12px 0 0!important}
+.challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding:16px 18px;border-radius:20px;background:#fff!important}
+.challenge-page .game-pulse-item.is-guide.is-linked{padding-right:40px}
+.challenge-page .game-pulse-item.is-guide.is-linked::after{right:20px}
 #page-stores .page-sheet{margin-top:12px!important}
-body.user-app #page-rank .my-rank-summary{padding:4px 2px;border-radius:0;background:none!important}
-.profile-top{border-radius:0;background:none}
-.page .profile-top .profile-identity{padding:4px 0 16px}
-.page .profile-top .profile-game-stats{margin:0;padding:0}
-.page .profile-guest-card{padding:4px 0 0!important;border-radius:0!important;background:none!important}
-.page .page-sheet>:is(.organization-panel,.profile-recent-activity-section,.profile-comment-section){margin:0 -18px 24px!important;padding:0 18px 24px!important;border-bottom:8px solid #f4f4f2!important}
-.page .page-sheet>.profile-settings{margin-bottom:24px!important}
-.bottom-nav{width:min(calc(100% - 36px),calc(var(--page) - 36px))}
-.biteboss-info-page :is(.support-faq,.legal-section-list,.support-contact){padding-left:0;padding-right:0;border-radius:0;background:none}
-.biteboss-info-page .support-contact{margin-top:20px;padding-top:24px;border-top:8px solid #f4f4f2}
-.challenge-login-line,body.user-app #page-rank .my-rank-summary{padding-left:0;padding-right:0}
-.challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding-left:0;padding-right:0}
-.challenge-page .game-pulse-item.is-guide.is-linked{padding-right:24px}
-.page-sheet .rank-tabs.rank-period-tabs{padding:0}
+.page-sheet .store-filters,.page-sheet .rank-tabs.rank-type-tabs,.page-sheet .news-filters{margin-bottom:8px}
+/* rows in a card: a hairline that starts at the text, not at the picture */
+.page-sheet .challenge-store-list .store-card,.page-sheet .rank-list .rank-card{position:relative}
+.page-sheet .challenge-store-list .store-card{min-height:76px;padding:14px 2px}
+.page-sheet .challenge-store-list .store-card+.store-card::before,.page-sheet .rank-list .rank-card+.rank-card::before{content:"";position:absolute;top:0;left:64px;right:0;height:1px;background:var(--row-line)}
+.page-sheet .rank-list .rank-card+.rank-card::before{left:72px}
+/* rank: my place is the strong card */
+body.user-app #page-rank .my-rank-summary{padding:20px;border-radius:24px;background:var(--panel)!important;color:#fff}
+body.user-app #page-rank .my-rank-copy b,body.user-app #page-rank .my-rank-summary .my-rank-position:not(.is-out){color:#fff}
+body.user-app #page-rank .my-rank-copy small,body.user-app #page-rank .my-rank-summary .my-rank-position.is-out{color:#a9a9b1}
+#page-rank .my-rank-summary .boss-avatar-fallback{background:#2d2c33;color:#fff}
+.page-sheet .rank-tabs.rank-period-tabs{padding:0 2px}
+/* profile: who I am on white, my figures on dark, one object */
+.profile-top{overflow:hidden;border-radius:24px;background:#fff}
+.page .profile-top .profile-identity{padding:20px}
+.page .profile-top .profile-game-stats{margin:0;padding:18px 20px;background:var(--panel)}
+.page .profile-top .profile-game-stats .stat-card b{color:#fff}
+body.user-app .page .profile-top .profile-game-stats .stat-card span{color:#a9a9b1}
+#page-profile .page-sheet{display:grid;gap:12px;padding:0!important;border-radius:0!important;background:none!important}
+#page-profile .page-sheet.hidden{display:none}
+.page .page-sheet>:is(.organization-panel,.profile-recent-activity-section,.profile-comment-section,.profile-settings){margin:0!important;padding:20px 18px!important;border:0!important;border-radius:24px!important;background:#fff!important}
+.page .page-sheet>.profile-settings{padding-bottom:10px!important}
+.page .page-sheet .app-footer{margin:0;padding:16px 6px 0;border-top:0}
+.page .profile-guest-card{padding:22px 18px!important;border-radius:24px!important;background:#fff!important}
+/* menu: dark, so it never melts into the cards under it */
+.bottom-nav{width:min(calc(100% - 32px),calc(var(--page) - 32px));background:rgba(23,22,27,.95);box-shadow:none}
+.bottom-nav .nav-btn{color:#98989f}
+.bottom-nav .nav-btn.active{color:#fff}
+.bottom-nav .nav-btn:focus-visible{outline-color:#fff}
+/* store sheet */
+body.user-app .modal.store-detail-modal:not(.victory-modal,.scanner-modal) .modal-card,.store-detail-modal .store-bar{background:#f1f1ef}
+.store-detail-modal .store-detail-head{padding:20px 18px!important;border-radius:24px!important;background:#fff!important}
+.store-detail-modal .store-detail>.store-detail-photo-section{margin-bottom:12px!important}
+.store-detail-modal .boss-strip,.store-detail-modal .boss-strip.is-empty{margin-top:12px;background:var(--panel);color:#fff}
+.store-detail-modal .boss-strip.is-mine{margin-top:12px}
+.store-detail-modal .boss-strip:not(.is-mine) .boss-strip-crew{color:#a9a9b1}
+.store-detail-modal .boss-strip:not(.is-mine) .boss-mark:not(.has-face){background:#2d2c33;color:#fff}
+.store-detail-modal .boss-strip:not(.is-mine) .boss-mark.has-face .boss-mark-face{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #fff}
+.store-detail-modal .boss-strip:not(.is-mine) .boss-mark.has-face>i{border-color:var(--panel);background:#fff;color:var(--panel)}
+.store-detail-modal :is(.partner-benefits,.owner-store-status){margin:12px 0 0!important;padding:18px!important;border-radius:24px!important;background:#fff!important}
+.store-detail-modal .store-tabs{margin:12px -20px 0;background:#f1f1ef}
+.store-detail-modal .store-tabs::before{background:#e6e6e3}
+.store-detail-modal .store-panel{gap:12px;padding-top:6px}
+.store-detail-modal .store-panel>:is(.store-detail-section,.store-detail-nearby,.store-comments,.store-owner-conversion,.store-managed-notice){padding:20px 18px!important;border-radius:24px!important;background:#fff!important}
+.store-detail-modal .store-detail-bottom-action{background:linear-gradient(rgba(241,241,239,0),#f1f1ef 22%)}
+/* information pages */
+.biteboss-info-page :is(.support-faq,.legal-section-list){padding:4px 18px;border-radius:24px;background:#fff}
+.biteboss-info-page .support-contact{margin-top:12px;padding:20px 18px;border-top:0;border-radius:24px;background:#fff}
 /* seat state as a sign */
-.store-detail-modal .boss-strip .seat-state{display:grid;justify-items:center;gap:4px;color:#111}
+.store-detail-modal .boss-strip .seat-state{display:grid;justify-items:center;gap:4px;color:#fff}
 .seat-state svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.store-detail-modal .boss-strip .seat-state.is-swords{color:var(--accent)}
-.store-detail-modal .boss-strip .seat-state:not(.is-swords){color:#6b6b73}
+.store-detail-modal .boss-strip .seat-state.is-swords{color:#ff6b73}
+.store-detail-modal .boss-strip .seat-state:not(.is-swords){color:#c9c9cf}
 .seat-state span{font-size:12px;font-weight:600;white-space:nowrap}
 .boss-strip .boss-strip-crew{font-size:14px;margin-top:1px}
 /* every sheet: one button, one close mark, one label size */
@@ -1795,3 +1830,4 @@ body.user-app .takeover-choice-store .store-card-name{font-size:16px;font-weight
 body.user-app .takeover-choice-store .store-card-meta{font-size:13px;color:#77777f}
 .modal .takeover-choice-row{border:0!important}
 .seat-state.is-swords svg{width:34px;height:34px}
+.page .page-sheet .organization-panel:has(#crewManage:not([open])){padding-bottom:8px!important}
