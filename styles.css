@@ -1913,3 +1913,11 @@ body.user-app .store-detail-modal .boss-strip.has-sheriff strong{font-size:17px;
 .store-detail-modal .boss-strip.is-empty:not(.has-sheriff) strong{white-space:nowrap}
 @media(max-width:360px){body.user-app .store-detail-modal .boss-strip.has-sheriff strong{font-size:15px;letter-spacing:-.04em}}
 body.user-app .store-detail-modal .boss-strip.has-sheriff strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* guide and partner banner: same circle, same text */
+.challenge-page .game-pulse-item.is-partner-banner{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;row-gap:2px;align-content:center;text-align:left}
+.challenge-page .game-pulse-item.is-partner-banner .partner-banner-thumb{grid-column:1;grid-row:1/span 2;align-self:center;width:44px;height:44px;min-width:0;margin:0;border-radius:50%;overflow:hidden}
+.challenge-page .game-pulse-item.is-partner-banner .partner-banner-thumb img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.challenge-page .game-pulse-item.is-partner-banner :is(strong,small){grid-column:2;margin:0}
+body.user-app .challenge-page .game-pulse-item:is(.is-guide,.is-partner-banner) strong{font-size:14px;line-height:1.4;font-weight:700}
+body.user-app .challenge-page .game-pulse-item:is(.is-guide,.is-partner-banner) small{font-size:12px;line-height:1.45;color:#6b6b73}
+@media(max-width:360px){body.user-app .store-detail-modal .boss-strip.is-empty:not(.has-sheriff) strong{font-size:16px}.store-detail-modal .boss-strip.is-empty .boss-strip-crew{font-size:13px}}

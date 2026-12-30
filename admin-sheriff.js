@@ -131,7 +131,7 @@
     button.disabled = true; say("저장 중…");
     const { data, error } = await call("biteboss_admin_npc_save_v1023", { p_enabled:enabled, p_daily_move_limit:Math.round(Number($("#sheriffDaily").value)), p_auto_pause_human_ratio:Number($("#sheriffRatio").value) / 100 });
     button.disabled = false;
-    if(error || !data?.ok){ say("저장하지 못했습니다. 숫자를 확인해 주세요."); return; }
+    if(error || !data?.ok){ say(data?.error === "INVALID_INPUT" ? "저장하지 못했습니다. 이동 횟수는 0~200, 쉬는 기준은 5~100으로 넣어 주세요." : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요."); if(error) console.warn("BiteBoss sheriff:", error); return; }
     await load(call); say("저장되었습니다.");
   }
 
