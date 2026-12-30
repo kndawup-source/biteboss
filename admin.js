@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.10" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.12" } }
       })
     : null;
 
@@ -3361,7 +3361,7 @@
     let photoCommitted = false;
     try{
       if(file){
-        const blob = await imageFileToJpegBlob(file, 1600, 1600, 0.88);
+        const blob = await imageFileToJpegBlob(file, 2000, 2000, 0.9);
         storagePath = `${storeId}/${crypto.randomUUID()}.jpg`;
         const upload = await adminSb.storage.from("biteboss-store-images").upload(storagePath, blob, { contentType:"image/jpeg", cacheControl:"86400" });
         if(upload.error) throw upload.error;
@@ -4658,7 +4658,9 @@
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.width * scale));
           canvas.height = Math.max(1, Math.round(image.height * scale));
-          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          const context = canvas.getContext("2d");
+          context.imageSmoothingQuality = "high";
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
           canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image conversion failed")), "image/jpeg", quality);
         };
         image.src = reader.result;

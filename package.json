@@ -1,6 +1,6 @@
 {
   "name": "biteboss",
-  "version": "1.0.10",
+  "version": "1.0.12",
   "private": true,
   "engines": {
     "node": ">=20.11"

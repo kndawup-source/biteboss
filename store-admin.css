@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.10: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.12: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}

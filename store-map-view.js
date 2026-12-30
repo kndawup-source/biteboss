@@ -22,7 +22,7 @@
 
   function create(deps){
     const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast } = deps;
-    let filter = "all", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false, opening = null;
+    let filter = "all", drawn = "", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false, opening = null;
 
     const active = () => FILTERS.find(item => item.id === filter) || FILTERS[0];
     const apply = rows => filter === "all" ? rows : rows.filter(active().test);
@@ -89,8 +89,15 @@
       }));
     }
 
+    // Skips the redraw when nothing on the map changed, so faces do not blink.
+    function drawKey(){
+      return JSON.stringify([map.zoom(), selected, apply(rows()).map(store => [store.id, coords(store), store.name, bossMark(store), hasBenefit(store)])]);
+    }
     function drawMarkers(){
       if(!map) return;
+      const key = drawKey();
+      if(pins.length && key === drawn) return;
+      drawn = key;
       pins.forEach(remove => remove());
       pins = [];
       const close = map.zoom() >= SINGLE_ZOOM;

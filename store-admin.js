@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.10" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.12" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.10");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.12");
 
   let session = null;
   let storeAccount = null;
@@ -931,7 +931,7 @@
 
   async function uploadStorePhoto(file){
     if(!currentStore) throw new Error("매장을 먼저 불러오세요.");
-    const blob = await imageFileToJpegBlob(file, 1600, 1600, 0.88);
+    const blob = await imageFileToJpegBlob(file, 2000, 2000, 0.9);
     const path = `${currentStore.id}/${crypto.randomUUID()}.jpg`;
     const upload = await storeSb.storage.from("biteboss-store-images").upload(path, blob, { contentType:"image/jpeg", cacheControl:"86400" });
     if(upload.error) throw upload.error;
@@ -1560,7 +1560,9 @@
           const scale = Math.min(1, maxWidth/image.width, maxHeight/image.height);
           const canvas = document.createElement("canvas");
           canvas.width = Math.max(1, Math.round(image.width*scale)); canvas.height = Math.max(1, Math.round(image.height*scale));
-          canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+          const context = canvas.getContext("2d");
+          context.imageSmoothingQuality = "high";
+          context.drawImage(image,0,0,canvas.width,canvas.height);
           canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image conversion failed")), "image/jpeg", quality);
         };
         image.src = reader.result;

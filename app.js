@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.10";
+  const BITEBOSS_BUILD = "1.0.12";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -197,7 +197,6 @@
   let takeoverUi = null;
   let takeoverUiTimer = null;
   let storeReclaimTimer = null;
-  let storeListReclaimTimer = null;
   let activeStoreDetailId = "";
   const storeReclaimCache = new Map();
   const storeReclaimInflight = new Map();
@@ -815,7 +814,6 @@
     storeSearchTimer = clearTimeoutRef(storeSearchTimer);
     takeoverUiTimer = clearIntervalRef(takeoverUiTimer);
     storeReclaimTimer = clearIntervalRef(storeReclaimTimer);
-    storeListReclaimTimer = clearIntervalRef(storeListReclaimTimer);
     delayedTakeoverCloseTimer = clearTimeoutRef(delayedTakeoverCloseTimer);
     takeoverCancelResetTimer = clearTimeoutRef(takeoverCancelResetTimer);
   }
@@ -1604,32 +1602,29 @@
     }
   }
 
-  function storeRenderSignature(store){
-    if(!store) return "";
-    const role = storeRoleMap.get(String(store.id)) || {};
-    return JSON.stringify([
-      store.id,
-      store.name,
-      store.photo_url,
-      store.current_boss_user_id,
-      store.boss_user_id,
-      store.current_boss_nickname,
-      store.boss_nickname,
-      store.current_boss_avatar_url,
-      store.boss_avatar_url,
-      store.boss_organization_id,
-      store.current_boss_organization_id,
-      store.boss_organization_avatar_url,
-      store.current_boss_organization_avatar_url,
-      store.distance_m,
-      store.distance,
-      store.challenges_24h,
-      store.is_hot,
-      role.my_role,
-      role.is_my_boss_store,
-      isManagedStoreRole(role),
-      role.can_retake
-    ]);
+  // The markup a card was drawn with. Same markup means the card on screen stays as it is.
+  const storeCardSource = new WeakMap();
+
+  // A redrawn list keeps the pictures it already shows: the loaded <img> moves into
+  // the new markup, so faces and photos never blink while the list refreshes.
+  function collectLoadedImages(root){
+    const loaded = new Map();
+    root?.querySelectorAll("img").forEach(image => {
+      if(!image.complete || !image.naturalWidth) return;
+      const key = image.getAttribute("src");
+      loaded.set(key, [...(loaded.get(key) || []), image]);
+    });
+    return loaded;
+  }
+  function reuseLoadedImages(root, loaded){
+    if(!loaded.size) return;
+    root.querySelectorAll("img").forEach(image => {
+      const kept = loaded.get(image.getAttribute("src"))?.shift();
+      if(!kept || kept === image) return;
+      [...kept.attributes].forEach(({name}) => { if(!image.hasAttribute(name)) kept.removeAttribute(name); });
+      [...image.attributes].forEach(({name,value}) => { if(kept.getAttribute(name) !== value) kept.setAttribute(name, value); });
+      image.replaceWith(kept);
+    });
   }
 
   function bindStoreCard(card){
@@ -1643,40 +1638,29 @@
         open();
       }
     });
-    card.querySelectorAll("[data-scan-store]").forEach(btn => {
-      btn.onclick = event => {
-        event.stopPropagation();
-        scanPrompt();
-      };
-    });
   }
 
+  // Returns false only when the list itself changed (other stores or another order).
   function patchVisibleStoreCards(rows){
     const box = $("#storeList");
     if(!box) return false;
     const cards = [...box.querySelectorAll("[data-store-detail]")];
-    if(cards.length !== rows.length) return false;
+    if(cards.length !== rows.length || rows.some((store,index) => cards[index].dataset.storeDetail !== String(store?.id || ""))) return false;
 
-    let changed = false;
     rows.forEach((store,index) => {
-      const card = cards[index];
-      if(String(card?.dataset?.storeDetail || "") !== String(store?.id || "")){
-        changed = true;
-        return;
-      }
-      const signature = storeRenderSignature(store);
-      if(card.dataset.renderSignature === signature) return;
-
+      const card = cards[index], html = storeCard(store).trim();
+      if(storeCardSource.get(card) === html) return;
       const template = document.createElement("template");
-      template.innerHTML = storeCard(store).trim();
+      template.innerHTML = html;
       const next = template.content.firstElementChild;
       if(!next) return;
-      next.dataset.renderSignature = signature;
+      const loaded = collectLoadedImages(card);
+      storeCardSource.set(next, html);
       card.replaceWith(next);
+      reuseLoadedImages(next, loaded);
       bindStoreCard(next);
-      changed = true;
     });
-    return changed;
+    return true;
   }
 
   function storeListEmptyMessage(){
@@ -1700,17 +1684,13 @@
 
     const canPatch = options.patch === true && box.children.length > 0;
     if(!canPatch || !patchVisibleStoreCards(view.rows)){
-      const cards=view.rows.map(store => {
-        const html = storeCard(store);
-        return html.replace(
-          /(<[^>]+data-store-detail="[^"]+")/,
-          `$1 data-render-signature="${escapeAttr(storeRenderSignature(store))}"`
-        );
-      });
+      const cards=view.rows.map(store => storeCard(store).trim()), sources=[...cards];
       const listCampaign=storeListCampaignFor(storePage);
       if(listCampaign && cards.length > 8) cards.splice(8,0,storeListAdMarkup(listCampaign));
+      const loaded = collectLoadedImages(box);
       box.innerHTML = cards.join("") || `<div class="app-state">${storeListEmptyMessage()}</div>`;
-      $$("#storeList [data-store-detail]").forEach(bindStoreCard);
+      reuseLoadedImages(box, loaded);
+      box.querySelectorAll("[data-store-detail]").forEach((card,index) => { storeCardSource.set(card, sources[index]); bindStoreCard(card); });
       bindStoreListAd(listCampaign);
     }else{
       const listCampaign=storeListCampaignFor(storePage);
@@ -1739,21 +1719,8 @@
     const loginNotice = $("#storesLoginNotice");
     const guestNeedsLogin = !playerSession?.authenticated;
     loginNotice?.classList.toggle("hidden", !guestNeedsLogin);
-    startStoreListReclaimCountdowns();
   }
 
-
-  function storeAvatarMarkup(photoUrl, storeName, className = "store-avatar"){
-    const url = String(photoUrl || "").trim();
-    const name = String(storeName || "매장").trim();
-
-    if(url){
-      return `<img class="${escapeAttr(className)}" src="${escapeAttr(url)}" alt="${escapeAttr(name)} 매장 사진" loading="lazy" decoding="async" />`;
-    }
-
-    const initial = Array.from(name)[0] || "B";
-    return `<span class="${escapeAttr(className)} store-avatar-fallback" aria-hidden="true"><span class="store-avatar-initial">${escapeHtml(initial)}</span></span>`;
-  }
 
   const occupiedAvatarPreloads = new Set();
   function preloadOccupiedAvatar(url){
@@ -1786,13 +1753,18 @@
     return name === "No Boss" || name === "미점령" ? "" : name;
   }
 
+  function bossFaceMarkup(url){
+    preloadOccupiedAvatar(url);
+    return `<img class="boss-mark-face" src="${escapeAttr(url)}" alt="" loading="eager" decoding="sync" />`;
+  }
+
   // One sign for "taken" everywhere: black crown = taken, red crown = mine, dashed = empty.
   function bossMarkMarkup(store){
     const boss = storeBossName(store);
     const taken = Boolean(boss || store?.current_boss_user_id || store?.boss_user_id);
     if(!taken) return `<span class="boss-mark is-empty" aria-hidden="true"><i>${KIND_SVG[KIND_OF[store?.category] || "food"]}</i></span>`;
     const face = String(store?.current_boss_avatar_url || store?.boss_avatar_url || "").trim();
-    return `<span class="boss-mark${isMyBossStore(store) ? " is-mine" : ""}${face ? " has-face" : ""}" aria-hidden="true">${face ? storeAvatarMarkup(face, boss, "boss-mark-face") : ""}<i>${CROWN_SVG}</i></span>`;
+    return `<span class="boss-mark${isMyBossStore(store) ? " is-mine" : ""}${face ? " has-face" : ""}" aria-hidden="true">${face ? bossFaceMarkup(face) : ""}<i>${CROWN_SVG}</i></span>`;
   }
 
   function bossAvatarMarkup(avatarUrl, nickname, className = "boss-avatar"){
@@ -1812,12 +1784,6 @@
   }
 
 
-  // The server reports the distance to the store; what is left is the part outside the capture radius.
-  function metersToGo(presence){
-    const radius = Number(presence?.radius_m || config.gps_radius_m || 50);
-    return Math.max(1, Math.ceil(Number(presence?.distance_m || 0) - radius));
-  }
-
   function storeCard(store){
     const roleState = storeRoleMap.get(String(store.id)) || {};
     const managedByMe = isMyManagedStore(store);
@@ -1830,57 +1796,17 @@
 
     const distance = Number.isFinite(Number(store.distance_m)) ? formatDistance(store.distance_m) : "";
     const place = shortPlace(store);
-    const protectionSummary = protectedNow ? `보호 ${formatRemaining(protectionUntil)} 남음` : "";
+    const protectionSummary = protectedNow ? "보호 중" : "";
     // Near stores share the same district, so the distance replaces it.
     const details = [categoryLabel(store.category), distance ? "" : place, protectionSummary].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
     const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
     const remainingSeconds = Math.max(0, Number(presence?.remaining_seconds ?? requiredSeconds));
-    const loginRequired = presenceBlockedReason === "MEMBER_LOGIN_REQUIRED";
 
-    const cachedReclaim = ownedByMe ? getCachedStoreReclaimState(store.id)?.data : null;
-    const reclaimAt = cachedReclaim?.is_boss ? String(cachedReclaim.available_at || "").trim() : "";
-
-    let status = "";
-    if(managedByMe){
-      status = "내 관리 매장 · 점령 제외";
-    }else if(ownedByMe){
-      // A successful capture starts the player-wide capture cooldown. During that
-      // window this store is simply an owned territory; do not surface a reclaim
-      // countdown/presence state that implies the user can immediately reclaim it.
-      if(captureCooldownActive()){
-        status = "";
-      }else if(["tracking","grace"].includes(String(presence?.status || "")) && String(presence?.mode || "") === "reclaim"){
-        status = `재점령 확인 중 · ${formatPresenceSeconds(remainingSeconds)} 남음`;
-      }else if(presence?.status === "outside"){
-        // Still counting down: walking there changes nothing yet, so show the time instead.
-        status = reclaimAt && getOwnStoreReclaimRemainingSeconds(reclaimAt) > 0 ? storeReclaimLine(reclaimAt) : `${metersToGo(presence)}m 더 가까이 가면 재점령`;
-      }else if(presence?.status === "low_accuracy"){
-        status = "GPS 정확도 확인 중";
-      }else if(reclaimAt){
-        status = storeReclaimLine(reclaimAt);
-      }else{
-        // Protected state is folded into the metadata line so store cards stay compact.
-        status = "";
-      }
-    }else if(bossExists && protectedNow){
-      // Keep protected store cards at the same two-line height as ordinary stores.
-      status = "";
-    }else if(presence?.status === "tracking"){
-      status = "자동 점령 진행 중";
-    }else if(presence?.status === "outside"){
-      status = `${metersToGo(presence)}m 더 가까이 가면 자동 시작`;
-    }else if(presence?.status === "low_accuracy"){
-      status = "GPS 정확도 확인 중";
-    }
-
-    let action = "";
-    if(!ownedByMe && isPartner && !store.is_far){
-      action = `<button class="store-list-action is-primary is-live" data-scan-store="${escapeAttr(store.id)}" type="button">QR 도전</button>`;
-    }else if(!ownedByMe && presence?.status === "tracking"){
-      action = `<span class="store-list-action is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)} 남음</span>`;
-    }
+    // Two lines per store: name, then who holds it. Countdowns, distances left and
+    // the QR button belong to the store sheet; only a running capture shows here.
+    const capturing = ["tracking","grace"].includes(String(presence?.status || ""));
 
     const badges = [
       Boolean(store.has_benefit || Number(store.active_offer_count || 0) > 0) ? {label:"혜택", cls:"benefit"} : null
@@ -1897,11 +1823,10 @@
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
-            ${status ? `<div class="store-card-status ${protectedNow ? "is-protected" : ""}" ${ownedByMe && reclaimAt && !presence?.status ? `data-store-reclaim-at="${escapeAttr(reclaimAt)}"` : ""}>${escapeHtml(status)}</div>` : ""}
+            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
           </div>
         </div>
-        <div class="store-card-side">${distance ? `<b>${escapeHtml(distance)}</b>` : ""}${action}</div>
+        <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : distance ? `<b>${escapeHtml(distance)}</b>` : ""}</div>
       </article>
     `;
   }
@@ -2140,7 +2065,7 @@
     }
     if(note){
       note.textContent = availableAt
-        ? (reclaim?.eligible ? "매장에 가면 자동으로 진행" : "시간이 지난 뒤 매장에 가면 진행")
+        ? (reclaim?.eligible ? "방문하면 재점령" : "이후 방문하면 재점령")
         : "현재 점령 상태를 확인할 수 없습니다.";
     }
     startOwnerReclaimCountdown();
@@ -2237,6 +2162,35 @@
     </section>`;
   }
 
+  // Addresses that failed once are not tried again, so no broken picture icon ever shows.
+  const brokenImages = new Set();
+  function handleBrokenImage(event){
+    const image = event.target;
+    if(image?.tagName !== "IMG") return;
+    if(image.matches(".boss-mark-face")){
+      image.closest(".boss-mark")?.classList.remove("has-face");
+      image.remove();
+      return;
+    }
+    const slide = image.closest(".store-detail-photo-slide");
+    if(!slide) return;
+    brokenImages.add(image.getAttribute("src"));
+    const section = slide.closest(".store-detail-photo-section");
+    slide.remove();
+    section?.querySelector("[data-store-photo-dot]:last-child")?.remove();
+    const left = section?.querySelectorAll(".store-detail-photo-slide").length || 0;
+    if(!left) section?.remove();
+    else if(left === 1) section.querySelector("[data-store-photo-dots]")?.remove();
+  }
+  // A photo smaller than its frame keeps its own size instead of being blown up.
+  function fitStorePhoto(event){
+    const image = event.target;
+    if(image?.tagName !== "IMG" || !image.closest(".store-detail-photo-slide")) return;
+    image.classList.toggle("is-small", image.naturalWidth < image.closest(".store-detail-photo-slide").clientWidth * .8);
+  }
+  document.addEventListener("error", handleBrokenImage, true);
+  document.addEventListener("load", fitStorePhoto, true);
+
   function renderStoreDetail(data, options = {}){
     const store = data.store || {};
     const game = data.game || {};
@@ -2248,7 +2202,7 @@
     const reclaim = data.reclaim || {};
     const growth = game.growth || {};
     const defenseActivity = game.defense_activity || {};
-    const photos = Array.isArray(data.photos) ? data.photos : [];
+    const photos = (Array.isArray(data.photos) ? data.photos : []).filter(photo => photo?.image_url && !brokenImages.has(photo.image_url));
     const videos = Array.isArray(data.video?.videos) ? data.video.videos : [];
     const menu = Array.isArray(data.menu) ? data.menu : [];
     const offers = Array.isArray(offerAccess.offers)
@@ -2273,7 +2227,6 @@
     const bossName = storeBossName({ current_boss_nickname:game.boss_nickname
       || (arena.ok ? arena.current_boss_nickname : storeBossName(store) || data.listed_boss?.name) });
     const bossExists = Boolean(game.boss_user_id || bossName);
-    const bossOrganizationName = String(orgStatus.boss_organization_name || "").trim();
     const bossOrganizationAvatar = String(orgStatus.boss_organization_avatar_url || "").trim();
     const bossAvatar = bossOrganizationAvatar || arena.current_boss_avatar_url || store.current_boss_avatar_url || "";
     const myRole = String(game.my_role || "visitor");
@@ -2284,55 +2237,19 @@
     const managedByMe = isMyManagedStore(store);
     const showStoreManagerCard = shouldShowStoreManagerCard({ isBoss:isBoss && !managedByMe, options });
     const myPower = Math.max(0, Number(game.my_power ?? 0));
-    const storeBonus = Math.max(0, Number(game.my_store_bonus ?? growth.store_bonus ?? 0));
-    const validVisits = Math.max(0, Number(game.my_valid_visits ?? growth.valid_visits ?? 0));
-    const bossLevel = Math.max(1, Number(game.boss_level ?? 1));
-    const bossLevelBonus = Math.max(0, Number(game.boss_level_bonus ?? 0));
-    const bossStoreBonus = Math.max(0, Number(game.boss_store_bonus ?? 0));
     const bossDefense = Math.max(0, Number(game.boss_defense || 0));
-    const defenseDecay = Math.max(0, Number(game.defense_decay ?? defenseActivity.decay ?? 0));
 
-    const visitsToNextBonus = Math.max(0, Number(growth.visits_to_next_bonus || 0));
-    const bonusMax = Math.max(storeBonus, Number(growth.store_bonus_max || 5));
-    const nextBonus = Math.max(storeBonus, Number(growth.next_store_bonus || storeBonus));
-    const bonusProgress = Math.max(0, Math.min(100, Number(growth.bonus_progress_percent || 0)));
 
-    const powerNeeded = Math.max(
-      0,
-      Number(game.power_needed || (bossExists && !isBoss && myPower <= bossDefense ? bossDefense - myPower + 1 : 0))
-    );
 
     const globalCaptureCooldownNow = captureCooldownActive();
-    const canChallenge = game.challengeable !== false && !protectedNow && !cooldownNow && !globalCaptureCooldownNow && !isBoss && !managedByMe;
 
     const distance = Number.isFinite(Number(store.distance_m)) ? formatDistance(store.distance_m) : "";
     const place = [store.city, store.district].filter(Boolean).join(" ");
     const address = String(store.address || "").trim();
     const detailLine = [categoryLabel(store.category), place, distance].filter(Boolean).join(" · ");
 
-    let battleState = "점령 가능";
-    if(managedByMe) battleState = "내 관리 매장";
-    else if(isBoss) battleState = "내 점령지";
-    else if(protectedNow) battleState = "보호 중";
-    else if(globalCaptureCooldownNow) battleState = "다음 점령 대기";
-    else if(cooldownNow) battleState = "재도전 대기";
-    else if(bossExists) battleState = "점령 중";
-
-    const defenseStateRaw = String(defenseActivity.state || (defenseDecay > 0 ? "weak" : "active"));
-    const defenseState = ({
-      active:"활성",
-      cooling:"유지 중",
-      weak:"약화",
-      vulnerable:"취약"
-    })[defenseStateRaw] || "활성";
 
     const nextDefenseAt = defenseActivity.next_decay_at || null;
-    const nextDefenseValue = Number(defenseActivity.next_decay_value || defenseDecay);
-    const defenseTimelineCopy = !bossExists
-      ? ""
-      : nextDefenseAt
-        ? `다음 약화까지 ${formatRemaining(nextDefenseAt)} · 방어력 -${nextDefenseValue}`
-        : `장시간 미방문 · 방어력 -${defenseDecay}`;
 
     const gallery = photos.length ? `
       <section class="store-detail-photo-section" aria-label="매장 사진">
@@ -2372,18 +2289,6 @@
       </section>`;
 
     const history = Array.isArray(data.history) ? data.history : [];
-    const currentPlayerId = String(playerSession?.player_user_id || authUser?.id || "").trim();
-    const myPastReigns = currentPlayerId
-      ? history.filter(row => String(row?.boss_user_id || "") === currentPlayerId)
-      : [];
-    const wasPastBoss = !isBoss && myPastReigns.some(row => Boolean(row?.ended_at));
-    const hasVisitHistory = validVisits > 0;
-    const storeCreatedAt = new Date(store.created_at || "").getTime();
-    const NEW_STORE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-    const isNewStore = Number.isFinite(storeCreatedAt)
-      && storeCreatedAt <= Date.now()
-      && (Date.now() - storeCreatedAt) < NEW_STORE_WINDOW_MS;
-    const reclaimAvailable = isBoss && reclaim?.eligible !== false && Number(reclaim?.remaining_seconds || 0) <= 0;
 
     const defaultBossPassEligible = !isPartner && (isBoss || isCrew);
 
@@ -2510,14 +2415,8 @@
     // A partner's own page never sends its guests to another store.
     const nearbyHtml=isPartner || managedByMe ? "" : nearbyStoresMarkup(store);
 
-    const arenaCurrentBoss = String(arena.current_boss_nickname || bossName || "아직 없음");
-    const arenaCurrentBossAvatar = String(arena.current_boss_avatar_url || bossAvatar || "");
-    const arenaLongestBoss = String(arena.longest_boss_nickname || "—");
     const arenaLongestHours = Math.max(0, Number(arena.longest_reign_hours || 0));
-    const arenaTodayChallengers = Math.max(0, Number(arena.today_challengers || 0));
     const arenaMonthVisits = Math.max(0, Number(arena.month_visits || publicGrowth.visits || 0));
-    const arenaCrew = String(arena.current_crew_name || "");
-    const arenaCrewTerritory = Math.max(0, Number(arena.current_crew_territory || 0));
 
     const impactVisits = Math.max(0, Number(publicGrowth.visits || 0));
     const impactUnique = Math.max(0, Number(publicGrowth.unique_visitors || 0));
@@ -2533,27 +2432,8 @@
     }) : "";
 
 
-    const powerState = isBoss
-      ? ""
-      : protectedNow
-        ? `보호 ${formatRemaining(protectionUntil)} 남음`
-        : cooldownNow
-          ? `재도전 ${formatRemaining(cooldownUntil)} 남음`
-          : powerNeeded > 0
-            ? `파워 +${powerNeeded} 필요`
-            : "";
 
-    const powerStateClass = isBoss
-      ? "is-mine"
-      : protectedNow
-        ? "is-protected"
-        : powerNeeded > 0
-          ? "is-needs-power"
-          : "is-ready";
 
-    const growthTargetText = storeBonus >= bonusMax
-      ? "매장 보너스 최대"
-      : `다음 +${nextBonus}까지 유효 방문 ${visitsToNextBonus}회`;
 
     const reclaimAvailableAt = reclaim?.is_boss ? reclaim.available_at : null;
     const managedStoreHtml = managedByMe ? `
@@ -2574,13 +2454,13 @@
             <small>${protectedNow
               ? `보호 ${escapeHtml(formatRemaining(protectionUntil))} 남음`
               : (nextDefenseAt
-                ? `다음 약화 ${escapeHtml(formatRemaining(nextDefenseAt))}`
-                : "점령 유지 중")}</small>
+                ? `${escapeHtml(formatRemaining(nextDefenseAt))} 뒤 약해져요`
+                : "")}</small>
           </article>
           ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
             <span>${getOwnStoreReclaimRemainingSeconds(reclaimAvailableAt) > 0 ? "재점령까지" : "재점령"}</span>
             <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
-            <small>${reclaim?.eligible ? "매장에 가면 자동으로 진행" : "시간이 지난 뒤 매장에 가면 진행"}</small>
+            <small>${reclaim?.eligible ? "방문하면 재점령" : "이후 방문하면 재점령"}</small>
           </article>` : `<article class="owner-store-reclaim is-unavailable">
             <span>재점령</span>
             <strong>—</strong>
@@ -2620,32 +2500,31 @@
       `<button id="detailShare" type="button">${STORE_ACTION_SVG.share}<span>공유</span></button>`,
       mainChannel ? `<a href="${escapeAttr(mainChannel.url)}" target="_blank" rel="noopener noreferrer">${STORE_ACTION_SVG.link}<span>${mainChannel.label === "Instagram" ? "인스타그램" : mainChannel.label === "웹사이트" ? "홈페이지" : escapeHtml(mainChannel.label)}</span></a>` : ""
     ].filter(Boolean);
-    const statRow = (label, value, note = "") => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`;
-    const hoursText = hours => `${hours.toFixed(hours < 10 ? 1 : 0)}시간`;
-    const recordHtml = `
-          <section class="store-detail-section">
-            <h4>지금 보스</h4>
-            <div class="store-more-stats">
-              ${bossExists ? statRow("보스", bossName || "보스", `Lv ${bossLevel}`) + statRow("방어력", String(bossDefense), defenseState) + statRow("크루", bossOrganizationName || arenaCrew || "없음", arenaCrew && arenaCrewTerritory ? `점령지 ${arenaCrewTerritory}개` : "") : statRow("보스", "아직 없음")}
-              ${arenaLongestHours ? statRow("최장 점령", arenaLongestBoss, hoursText(arenaLongestHours)) : ""}
-            </div>
-          </section>
-          <section class="store-detail-section">
-            <h4>최근 30일</h4>
+    // Written for a visitor: how busy, how long the best reign was, and who has held the seat.
+    const spanText = hours => hours < 1 ? "1시간 미만" : hours < 24 ? `${Math.floor(hours)}시간` : `${Math.floor(hours / 24)}일`;
+    const dayText = value => new Intl.DateTimeFormat("ko-KR",{month:"long",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date(value));
+    const reigns = history.filter(row => Number.isFinite(new Date(row?.started_at || NaN).getTime())).slice(0,8);
+    const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
+    const visitCount = Math.max(arenaMonthVisits, impactVisits);
+    const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
+          <section class="store-detail-section" aria-label="매장 기록">
             <div class="store-figures">
-              <div><strong>${Math.max(arenaMonthVisits, impactVisits)}</strong><span>방문</span></div>
-              <div><strong>${impactUnique}</strong><span>손님</span></div>
-              <div><strong>${impactRepeat}</strong><span>재방문</span></div>
-              <div><strong>${impactChallengers}</strong><span>도전</span></div>
+              <div><strong>${visitCount}번</strong><span>최근 30일 방문</span></div>
+              <div><strong>${impactChallengers}번</strong><span>최근 30일 도전</span></div>
+              ${longestText ? `<div><strong>${longestText}</strong><span>최장 보스 기록</span></div>` : ""}
             </div>
           </section>
-          ${history.length ? `
+          ${reigns.length ? `
           <section class="store-detail-section">
             <h4>역대 보스</h4>
-            <div class="store-more-stats">
-              ${history.slice(0,8).map(row => statRow(row.boss_nickname || "보스", row.ended_at ? hoursText(Number(row.hours || 0)) : "점령 중", formatDate(row.started_at))).join("")}
-            </div>
-          </section>` : ""}`;
+            <ol class="store-reigns">
+              ${reigns.map(row => {
+                const hours = row.ended_at ? Number(row.hours || 0) : Math.max(0,(Date.now() - new Date(row.started_at).getTime()) / 3600000);
+                return `<li${row.ended_at ? "" : ` class="is-now"`}><span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${row.ended_at ? escapeHtml(dayText(row.started_at)) : "지금 보스"}</small></span><b>${spanText(hours)}${row.ended_at ? "" : hours < 1 ? "" : "째"}</b></li>`;
+              }).join("")}
+            </ol>
+          </section>` : ""}` : `
+          <p class="store-record-empty">아직 기록이 없어요.${bossExists ? "" : "<br>이 매장의 첫 보스가 되어 보세요."}</p>`;
     const tabs = [
       {id:"info", label:"정보", html:`
           ${noticeHtml}
@@ -2693,6 +2572,7 @@
     if(storeDetailTab.id !== String(store.id)) storeDetailTab = {id:String(store.id), tab:"info"};
     const activeTab = tabs.some(item => item.id === storeDetailTab.tab) ? storeDetailTab.tab : "info";
 
+    const loadedImages = collectLoadedImages(body);
     body.innerHTML = `
       <div class="store-detail">
         <div class="store-bar">
@@ -2727,6 +2607,7 @@
       </div>
     `;
 
+    reuseLoadedImages(body, loadedImages);
     bindStoreDetailChrome(body, store, String(data.seo?.slug || store.seo_slug || "").trim());
     void renderStoreDetailMap(store);
     bindStoreDetailPhotoGallery(body);
@@ -4917,39 +4798,6 @@
     box.innerHTML=items.join("");
     box.classList.remove("hidden");
     bindGamePulseStoreLinks(box);
-  }
-
-
-  // One phrase per state: "재점령까지 02:10:11", then "지금 재점령 가능".
-  function storeReclaimLine(availableAt){
-    const remaining = getOwnStoreReclaimRemainingSeconds(availableAt);
-    if(remaining === null) return "";
-    return remaining > 0 ? `재점령까지 ${formatOwnStoreReclaim(availableAt)}` : "지금 재점령 가능";
-  }
-
-  function updateStoreListReclaimCountdowns(){
-    let active = false;
-    const captureCooldownNow = captureCooldownActive();
-    $$("#storeList [data-store-reclaim-at]").forEach(node => {
-      if(captureCooldownNow){
-        node.textContent = "";
-        node.removeAttribute("data-store-reclaim-at");
-        return;
-      }
-      const availableAt = String(node.dataset.storeReclaimAt || "").trim();
-      if(!availableAt) return;
-      const remaining = getOwnStoreReclaimRemainingSeconds(availableAt);
-      node.textContent = storeReclaimLine(availableAt);
-      if(remaining !== null && remaining > 0) active = true;
-    });
-    if(!active) storeListReclaimTimer = clearIntervalRef(storeListReclaimTimer);
-    return active;
-  }
-
-  function startStoreListReclaimCountdowns(){
-    storeListReclaimTimer = clearIntervalRef(storeListReclaimTimer);
-    if(updateStoreListReclaimCountdowns())
-      storeListReclaimTimer = window.setInterval(updateStoreListReclaimCountdowns, 1000);
   }
 
 
@@ -8355,7 +8203,7 @@
       const label = card?.querySelector("span");
       const note = card?.querySelector("small");
       if(label) label.textContent = "재점령";
-      if(note) note.textContent = "매장에 가면 자동으로 진행";
+      if(note) note.textContent = "방문하면 재점령";
       storeReclaimTimer = clearIntervalRef(storeReclaimTimer);
       return false;
     }
