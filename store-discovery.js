@@ -199,6 +199,12 @@
       return true;
     }
 
+    // Without a user position there is no distance, whatever the RPC returns.
+    function dropUnknownDistances(rows){
+      if(!bridge.lastPosition) rows.forEach(row => { if(row) row.distance_m = null; });
+      return rows;
+    }
+
     async function loadStores(){
       let result;
 
@@ -222,7 +228,7 @@
         return;
       }
 
-      bridge.stores = Array.isArray(result.data) ? result.data : [];
+      bridge.stores = dropUnknownDistances(Array.isArray(result.data) ? result.data : []);
       await applyReclaimProtectionOverlay(bridge.stores);
       bridge.stores.sort(compareNearbyStores);
 
@@ -411,7 +417,7 @@
         return;
       }
 
-      const searchRows = Array.isArray(data) ? data : [];
+      const searchRows = dropUnknownDistances(Array.isArray(data) ? data : []);
       searchRows.sort((a,b) => compareStoreSearchResults(a,b,keyword));
 
       // The search RPC is the authoritative search result. Paint it immediately;
@@ -488,8 +494,8 @@
       const bMyPower=Math.max(0,Number(br.my_power ?? 0));
       const aDefense=Math.max(0,Number(a.boss_defense||ar.boss_defense||0)), bDefense=Math.max(0,Number(b.boss_defense||br.boss_defense||0));
       const aAdv=aMyPower>aDefense, bAdv=bMyPower>bDefense; if(aAdv!==bAdv) return aAdv?-1:1;
-      const ad=Number.isFinite(Number(a.distance_m))?Number(a.distance_m):Number.MAX_SAFE_INTEGER;
-      const bd=Number.isFinite(Number(b.distance_m))?Number(b.distance_m):Number.MAX_SAFE_INTEGER;
+      const ad=a.distance_m!=null&&Number.isFinite(Number(a.distance_m))?Number(a.distance_m):Number.MAX_SAFE_INTEGER;
+      const bd=b.distance_m!=null&&Number.isFinite(Number(b.distance_m))?Number(b.distance_m):Number.MAX_SAFE_INTEGER;
       return ad-bd;
     }
 

@@ -69,6 +69,8 @@
   }
 
   function formatDistance(value){
+    // Number(null) is 0: an unknown distance must not be shown as "0m".
+    if(value === null || value === undefined || value === "") return "";
     const meters = Number(value);
     if(!Number.isFinite(meters)) return "";
     if(meters < 1000) return `${Math.round(meters)}m`;

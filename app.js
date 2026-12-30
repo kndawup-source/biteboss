@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "1.0.6";
+  const BITEBOSS_BUILD = "1.0.7";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -1937,7 +1937,7 @@
       data.partnerRequest=null; data.publicGrowth=null; data.arena=null; data.history=[];
       const cachedReclaim=getCachedStoreReclaimState(storeId);
       data.reclaim=cachedReclaim?.data || deriveOptimisticStoreReclaimState([],String(data.game?.my_role||"visitor")==="boss");
-      if(cached && !Number.isFinite(Number(data.store.distance_m)) && Number.isFinite(Number(cached.distance_m))){
+      if(cached && !formatDistance(data.store.distance_m) && formatDistance(cached.distance_m)){
         data.store.distance_m=Number(cached.distance_m);
       }
       const directCoords=cacheStoreCoordinates(String(storeId),data.store)
@@ -3464,7 +3464,7 @@
     const nearby = stores.slice(0, 8);
     box.innerHTML = nearby.map(store => {
       const boss = store.current_boss_nickname || "보스 없음";
-      const label = Number.isFinite(Number(store.distance_m))
+      const label = formatDistance(store.distance_m)
         ? `${store.name} · ${formatDistance(store.distance_m)}`
         : store.name;
       const avatar = String(store.current_boss_avatar_url || "").trim();
