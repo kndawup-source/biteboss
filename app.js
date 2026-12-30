@@ -1036,6 +1036,8 @@
     });
     $("#deleteAccountBtn")?.addEventListener("click", openDeleteAccount);
     $("#logoutBtn")?.addEventListener("click", logout);
+    $("#changePinBtn")?.addEventListener("click", () => openChangePin());
+    $("#blockedUsersBtn")?.addEventListener("click", () => void openBlockedUsers());
     $("#profileLoginBtn")?.addEventListener("click", () => openMemberLogin());
     $("#profileRegisterBtn")?.addEventListener("click", () => openMemberRegister());
 
@@ -5192,6 +5194,7 @@
         <label class="wide">숫자 6자리 비밀번호<input id="memberLoginPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="000000" /></label>
         <button id="memberLoginSubmit" class="primary-btn wide" type="button">로그인</button>
         <button id="memberAuthSwitchToRegister" class="auth-switch-btn wide" type="button">계정이 없나요? 계정 만들기</button>
+        <a class="auth-help-link wide" href="${escapeAttr(appPageHref("./support.html"))}#pin">비밀번호를 잊었나요?</a>
         <p id="memberAuthStatus" class="inline-status wide" aria-live="polite"></p>
       </div>
     `);
@@ -5284,6 +5287,8 @@
       startPresenceTracking();
       await refreshNotificationState({ registerIfGranted:true });
 
+      if(data.pin_change_required) return openChangePin(true);
+
       // The claim result owns the modal; a saved Crew invite waits for its turn.
       if(!await resumePendingClaim() && pendingCrewInviteToken){
         await previewCrewInvite(pendingCrewInviteToken);
@@ -5293,15 +5298,17 @@
       console.error("BiteBoss member login:", code);
 
       const message =
-        code.includes("LOCKED")
+        code.includes("ACCOUNT_BLOCKED")
+          ? "이용이 제한된 계정입니다. 고객지원으로 문의해 주세요."
+          : code.includes("LOCKED")
           ? "로그인 시도가 많습니다. 15분 후 다시 시도하세요."
           : code.includes("AUTH_REQUIRED") || code.includes("AUTH_SESSION_UNAVAILABLE")
             ? "로그인 세션을 만들지 못했습니다. 새로고침 후 다시 시도하세요."
             : code.includes("SESSION_RESTORE_FAILED")
               ? "로그인은 확인됐지만 세션 복원에 실패했습니다. 다시 시도하세요."
               : code.includes("INVALID_CREDENTIALS")
-                ? "ID 또는 PIN이 올바르지 않습니다."
-                : `로그인 실패 · ${code}`;
+                ? "ID 또는 비밀번호가 올바르지 않습니다."
+                : "로그인하지 못했습니다. 잠시 후 다시 시도하세요.";
 
       setStatus(status, message);
     }finally{
@@ -5341,6 +5348,7 @@
     const button = $("#memberRegisterSubmit");
     if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) return setStatus(status, "ID는 영문 소문자/숫자/._- 조합 3~32자입니다.");
     if(!/^\d{6}$/.test(pin)) return setStatus(status, "비밀번호는 숫자 6자리입니다.");
+    if(isWeakPin(pin)) return setStatus(status, "너무 쉬운 번호입니다. 다른 번호를 입력해 주세요.");
     if(button) button.disabled = true;
     setStatus(status, "계정을 만드는 중…");
     try{
@@ -6561,9 +6569,21 @@
           </div>
           <div class="player-profile-history-list">${recentHtml}</div>
         </section>
-
+        ${playerSession?.role === "member" && String(playerSession.player_user_id || "") !== String(userId) ? `<button class="player-block-btn" data-block-player type="button">이 사용자 차단</button>` : ""}
       </div>
     `;
+
+    $("[data-block-player]", body)?.addEventListener("click", async event => {
+      const button = event.currentTarget;
+      if(!await confirm(`${player.nickname || "사용자"}님을 차단할까요?\n이 사용자의 한마디가 보이지 않습니다.`)) return;
+      button.disabled = true;
+      if(!await setUserBlocked(userId, true)){ button.disabled = false; return; }
+      $$(`[data-store-comment-id],[data-news-comment-id]`).forEach(row => {
+        if(row.querySelector(`[data-player-profile="${cssEscape(userId)}"]`)) row.remove();
+      });
+      closeModal();
+      toast("차단했습니다. 프로필에서 해제할 수 있습니다.");
+    });
 
     $$("[data-profile-store]", body).forEach(button => {
       button.addEventListener("click", () => {
@@ -7592,6 +7612,7 @@
     addStore?.setAttribute("aria-disabled", "false");
     deleteAccount?.classList.toggle("hidden", !loggedIn);
     logout?.classList.toggle("hidden", !loggedIn);
+    ["#changePinBtn", "#blockedUsersBtn"].forEach(id => $(id)?.classList.toggle("hidden", !loggedIn || playerSession?.role !== "member"));
     setText("#memberSessionLabel", "");
     renderOrganizationUi();
   }
@@ -8092,6 +8113,83 @@
     pushDeviceToken = "";
   }
 
+  // 숫자 6자리 비밀번호: 같은 숫자 반복과 연속 숫자는 받지 않는다
+  const isWeakPin = pin => /^(.)\1{5}$/.test(pin) || ["123456", "654321", "012345"].includes(pin);
+  const pinField = (id, label, autocomplete) => `<label class="wide">${label}<input id="${id}" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="${autocomplete}" placeholder="000000" /></label>`;
+
+  function openChangePin(temporary = false){
+    if(playerSession?.role !== "member") return openMemberLogin();
+    openModal(temporary === true ? "새 비밀번호 만들기" : "비밀번호 변경", `
+      <form id="changePinForm" class="form-grid member-auth-form" novalidate>
+        ${temporary === true ? `<p class="member-nickname-hint wide">임시 비밀번호로 로그인했습니다. 앞으로 쓸 비밀번호를 정해 주세요.</p>` : ""}
+        ${pinField("changePinCurrent", temporary === true ? "임시 비밀번호" : "현재 비밀번호", "current-password")}
+        ${pinField("changePinNew", "새 비밀번호 (숫자 6자리)", "new-password")}
+        ${pinField("changePinAgain", "새 비밀번호 확인", "new-password")}
+        <button id="changePinSubmit" class="primary-btn wide" type="submit">변경</button>
+        <p id="changePinStatus" class="inline-status wide" aria-live="polite">변경하면 다른 기기에서는 로그아웃됩니다.</p>
+      </form>
+    `);
+    $("#changePinForm")?.addEventListener("submit", event => { event.preventDefault(); void changePin(); });
+  }
+
+  async function changePin(){
+    const value = id => String($(id)?.value || "").trim();
+    const current = value("#changePinCurrent"), next = value("#changePinNew");
+    const status = $("#changePinStatus"), button = $("#changePinSubmit");
+    if(!/^\d{6}$/.test(current)) return setStatus(status, "현재 비밀번호를 입력해 주세요.");
+    if(!/^\d{6}$/.test(next)) return setStatus(status, "새 비밀번호는 숫자 6자리입니다.");
+    if(isWeakPin(next)) return setStatus(status, "너무 쉬운 번호입니다. 다른 번호를 입력해 주세요.");
+    if(next !== value("#changePinAgain")) return setStatus(status, "새 비밀번호가 서로 다릅니다.");
+    if(button) button.disabled = true;
+    setStatus(status, "변경하는 중…");
+    let result;
+    try{ result = await sb.rpc("biteboss_member_change_pin_v110", { p_current_pin:current, p_new_pin:next }); }catch(error){ result = { error }; }
+    if(button) button.disabled = false;
+    if(result.error || !result.data?.ok){
+      if(result.error) console.warn("BiteBoss change PIN:", result.error);
+      return setStatus(status, ({
+        INVALID_PIN:"현재 비밀번호가 올바르지 않습니다.",
+        LOCKED:"여러 번 틀렸습니다. 15분 후 다시 시도하세요.",
+        WEAK_PIN:"너무 쉬운 번호입니다. 다른 번호를 입력해 주세요.",
+        SAME_PIN:"지금 쓰는 비밀번호와 다른 번호를 입력해 주세요.",
+        MEMBER_LOGIN_REQUIRED:"다시 로그인해 주세요."
+      })[result.data?.error] || "변경하지 못했습니다. 잠시 후 다시 시도하세요.");
+    }
+    closeModal();
+    toast("비밀번호를 변경했습니다.");
+  }
+
+  async function setUserBlocked(userId, blocked){
+    let result;
+    try{ result = await sb.rpc("biteboss_user_block_v110", { p_user_id:userId, p_blocked:blocked }); }catch(error){ result = { error }; }
+    if(!result.error && result.data?.ok) return true;
+    if(result.error) console.warn("BiteBoss user block:", result.error);
+    toast(blocked ? "차단하지 못했습니다." : "차단을 해제하지 못했습니다.");
+    return false;
+  }
+
+  async function openBlockedUsers(){
+    if(playerSession?.role !== "member") return openMemberLogin();
+    openModal("차단한 사용자", `<div id="blockedUserList" class="blocked-user-list"><div class="app-state">불러오는 중…</div></div>`);
+    const list = $("#blockedUserList");
+    let result;
+    try{ result = await sb.rpc("biteboss_user_blocks_v110"); }catch(error){ result = { error }; }
+    if(!list?.isConnected) return;
+    if(result.error || !result.data?.ok) return setRetryState(list, "차단 목록을 불러오지 못했습니다.", openBlockedUsers);
+    const items = Array.isArray(result.data.items) ? result.data.items : [];
+    list.innerHTML = items.map(item => `
+      <div class="blocked-user-row">
+        ${bossAvatarMarkup(item.avatar_url || "", item.nickname || "사용자", "store-comment-avatar")}
+        <strong>${escapeHtml(item.nickname || "사용자")}</strong>
+        <button type="button" data-unblock-user="${escapeAttr(item.user_id)}">차단 해제</button>
+      </div>`).join("") || `<div class="app-state">차단한 사용자가 없습니다.</div>`;
+    $$("#blockedUserList [data-unblock-user]").forEach(button => button.addEventListener("click", async () => {
+      button.disabled = true;
+      if(await setUserBlocked(button.dataset.unblockUser, false)) await openBlockedUsers();
+      else button.disabled = false;
+    }));
+  }
+
   function openDeleteAccount(){
     if(!playerSession?.authenticated){
       toast("회원 로그인이 필요합니다.");
@@ -8099,23 +8197,19 @@
     }
 
     openModal("계정 삭제", `
-      <div class="account-delete-form">
-        <strong>이 작업은 되돌릴 수 없습니다.</strong>
-        <p>프로필, 점령·방문 기록, 크루 소속 등 BiteBoss 계정과 연결된 데이터를 삭제합니다.</p>
+      <form id="deleteAccountForm" class="account-delete-form" novalidate>
+        <strong>삭제하면 되돌릴 수 없습니다.</strong>
+        <p>프로필, 점령·방문 기록과 크루 소속이 모두 삭제됩니다.</p>
         <label>
-          6-digit PIN
+          비밀번호
           <input id="deleteAccountPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="000000" />
         </label>
-        <label class="account-delete-confirm">
-          확인 문구
-          <input id="deleteAccountPhrase" class="input" maxlength="6" autocomplete="off" placeholder="DELETE" />
-        </label>
-        <button id="deleteAccountConfirmBtn" class="primary-btn danger-action" type="button">DELETE ACCOUNT</button>
+        <button id="deleteAccountConfirmBtn" class="primary-btn danger-action" type="submit">계정 삭제</button>
         <p id="deleteAccountStatus" class="inline-status" aria-live="polite"></p>
-      </div>
+      </form>
     `);
 
-    $("#deleteAccountConfirmBtn")?.addEventListener("click", deleteMyAccount);
+    $("#deleteAccountForm")?.addEventListener("submit", event => { event.preventDefault(); void deleteMyAccount(); });
   }
 
   async function removeAvatarBeforeAccountDelete(){
@@ -8139,23 +8233,26 @@
 
   async function deleteMyAccount(){
     const pin = String($("#deleteAccountPin")?.value || "").trim();
-    const phrase = String($("#deleteAccountPhrase")?.value || "").trim().toUpperCase();
     const status = $("#deleteAccountStatus");
     const button = $("#deleteAccountConfirmBtn");
 
-    if(!/^\\d{6}$/.test(pin)){
+    if(!/^\d{6}$/.test(pin)){
       setStatus(status, "비밀번호는 숫자 6자리입니다.");
       return;
     }
-    if(phrase !== "DELETE"){
-      setStatus(status, "DELETE를 입력해 주세요.");
-      return;
-    }
+    if(!await confirm("정말 삭제할까요?\n기록은 다시 되살릴 수 없습니다.")) return;
 
     if(button) button.disabled = true;
     setStatus(status, "계정을 삭제하는 중…");
 
     try{
+      // The photo can only be removed while signed in, so check the PIN before touching it.
+      const check = await sb.rpc("biteboss_player_login", { p_username:playerSession.username, p_pin:pin });
+      if(check.error) throw check.error;
+      if(!check.data?.ok){
+        setStatus(status, String(check.data?.error || "") === "LOCKED" ? "여러 번 틀렸습니다. 15분 후 다시 시도하세요." : "비밀번호가 올바르지 않습니다.");
+        return;
+      }
       await removeAvatarBeforeAccountDelete();
 
       const { data, error } = await sb.rpc("biteboss_delete_my_account_v625", {
@@ -8166,7 +8263,7 @@
       if(!data?.ok){
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
-          INVALID_PIN:"PIN이 올바르지 않습니다.",
+          INVALID_PIN:"비밀번호가 올바르지 않습니다.",
           MEMBER_NOT_FOUND:"회원 계정을 찾지 못했습니다."
         })[data?.error] || "계정을 삭제하지 못했습니다.";
         setStatus(status, message);

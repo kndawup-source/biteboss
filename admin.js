@@ -1750,17 +1750,28 @@
     box.innerHTML = pageRows.map(row => `
       <article class="admin-user-row">
         <div class="admin-user-copy">
-          <strong>${escapeHtml(row.nickname || row.username || "Member")}</strong>
-          <p>${row.username ? `@${escapeHtml(row.username)} · ` : ""}${escapeHtml(row.status || "active")} · ${escapeHtml(formatDate(row.created_at))}</p>
+          <strong>${escapeHtml(row.nickname || row.username || "회원")}</strong>
+          <p>${row.username ? `@${escapeHtml(row.username)} · ` : ""}${row.status === "active" ? "이용 중" : "차단됨"} · ${escapeHtml(formatDate(row.created_at))}</p>
         </div>
         <div class="admin-user-actions">
-          <button class="text-btn ${row.status === "active" ? "danger-text" : "good"}" data-user-status="${escapeAttr(row.user_id)}" data-next-status="${row.status === "active" ? "blocked" : "active"}" type="button">${row.status === "active" ? "차단" : "해제"}</button>
-          <button class="text-btn danger-text" data-delete-user="${escapeAttr(row.user_id)}" data-user-label="${escapeAttr(row.nickname || row.username || "Member")}" type="button">삭제</button>
+          ${row.username ? `<button class="text-btn" data-reset-pin="${escapeAttr(row.user_id)}" data-user-label="${escapeAttr(row.username)}" type="button">비밀번호 초기화</button>` : ""}
+          <button class="text-btn ${row.status === "active" ? "danger-text" : "good"}" data-user-status="${escapeAttr(row.user_id)}" data-next-status="${row.status === "active" ? "blocked" : "active"}" type="button">${row.status === "active" ? "차단" : "차단 해제"}</button>
+          <button class="text-btn danger-text" data-delete-user="${escapeAttr(row.user_id)}" data-user-label="${escapeAttr(row.nickname || row.username || "회원")}" type="button">삭제</button>
         </div>
       </article>
     `).join("") || `<div class="timeline-item muted">검색 결과가 없습니다.</div>`;
 
+    $$('[data-reset-pin]').forEach(btn => btn.onclick = async () => {
+      if(!await confirm(`${btn.dataset.userLabel} 회원의 비밀번호를 초기화할까요?\n본인이 맞는지 먼저 확인하세요. 모든 기기에서 로그아웃됩니다.`)) return;
+      btn.disabled = true;
+      const { data:resetData, error:resetError } = await adminRpc("biteboss_admin_reset_member_pin_v110", { p_user_id:btn.dataset.resetPin });
+      btn.disabled = false;
+      if(resetError || !resetData?.ok){ console.warn(resetError || resetData); return alert("초기화하지 못했습니다. 잠시 후 다시 시도하세요."); }
+      alert(`${resetData.username} 회원의 임시 비밀번호\n${resetData.temporary_pin}\n\n이 창을 닫으면 다시 볼 수 없습니다. 회원이 로그인하면 새 비밀번호를 정하게 됩니다.`);
+    });
+
     $$('[data-user-status]').forEach(btn => btn.onclick = async () => {
+      if(btn.dataset.nextStatus === "blocked" && !await confirm("이 회원을 차단할까요?\n바로 로그아웃되고 다시 로그인할 수 없습니다. 점령 중인 매장은 게임 운영에서 따로 해제하세요.")) return;
       const { data:updateData, error:updateError } = await adminRpc("biteboss_admin_set_user_status", {
         p_user_id:btn.dataset.userStatus,
         p_status:btn.dataset.nextStatus
@@ -1771,8 +1782,8 @@
 
     $$('[data-delete-user]').forEach(btn => btn.onclick = async () => {
       const label = btn.dataset.userLabel || "회원";
-      const typed = await prompt(`${label} 회원을 완전히 삭제합니다. 계속하려면 DELETE를 입력하세요.`);
-      if(typed !== "DELETE") return;
+      const typed = await prompt(`${label} 회원을 완전히 삭제합니다. 계속하려면 삭제를 입력하세요.`);
+      if(String(typed || "").trim() !== "삭제") return;
       btn.disabled = true;
       try{
         const { data:deleted, error:deleteError } = await adminRpc("biteboss_admin_delete_user", { p_user_id:btn.dataset.deleteUser });
@@ -1920,8 +1931,8 @@
     const storeName = button?.dataset?.storeName || "매장";
     if(!storeId) return;
 
-    const typed = await prompt(`${storeName}의 현재 보스를 강제로 해제합니다.\n방문/XP/Store Bonus는 유지됩니다.\n계속하려면 RELEASE를 입력하세요.`);
-    if(typed !== "RELEASE") return;
+    const typed = await prompt(`${storeName}의 현재 보스를 강제로 해제합니다.\n방문 기록과 경험치는 유지됩니다.\n계속하려면 해제를 입력하세요.`);
+    if(String(typed || "").trim() !== "해제") return;
 
     button.disabled = true;
 

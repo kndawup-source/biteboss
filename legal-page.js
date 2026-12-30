@@ -16,6 +16,9 @@
   };
   document.querySelectorAll("[data-return-profile]").forEach(link => link.addEventListener("click", returnToProfile));
 
+  const asked = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+  if(asked instanceof HTMLDetailsElement){ asked.open = true; asked.scrollIntoView({ block:"center" }); }
+
   // Business information is managed in the admin and served by /brand/company.json.
   const OFFICIAL = "https://biteboss.dasaft.com";
   const LABELS = [["operator", "운영사"], ["representative", "대표"], ["business_number", "사업자등록번호"], ["mail_order_number", "통신판매업"], ["address", "주소"], ["phone", "전화"], ["email", "메일"]];

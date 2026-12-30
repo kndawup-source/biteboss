@@ -1093,3 +1093,4 @@ body.admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .admin-app #businessDashboard .bb-data-summary span:last-child{margin-left:auto}
 .admin-app #businessDashboard .bb-table-note{color:var(--biz-muted);font-size:13px;margin:8px 0 0}
 @container (max-width:440px){.admin-app #businessDashboard .bb-data-table :is(th,td){padding:8px}.admin-app #businessDashboard .bb-chart-plot{gap:4px}.admin-app #businessDashboard .bb-data-summary span:last-child{margin-left:0}}
+@media (max-width:640px){.admin-app .admin-user-row{grid-template-columns:minmax(0,1fr)}.admin-app .admin-user-actions{justify-content:flex-start;margin-left:-6px}}

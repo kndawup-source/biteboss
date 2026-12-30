@@ -1181,3 +1181,14 @@ body.user-app .page .organization-member-list-head span{font-size:16px;color:#11
 .store-map-canvas{bottom:calc(58px + var(--safe-bottom))}
 .store-map-bottom{bottom:calc(92px + var(--safe-bottom))}
 .territory-map{position:relative;isolation:isolate;background:#e9e9ec}.territory-map-legend i{background:#111}
+.store-group{position:relative;display:grid;place-items:center;min-width:38px;height:38px;padding:0 10px;border-radius:19px;background:#fff;color:#111;font:700 15px/1 var(--font);box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.28);cursor:pointer}
+.store-group.has-boss{background:#111;color:#fff}
+.store-group.has-benefit::after{content:"";position:absolute;right:-1px;top:-1px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:var(--accent)}
+.store-group.is-selected{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--accent),0 2px 8px rgba(0,0,0,.28)}
+.store-pin>span:last-child{pointer-events:none}
+.auth-help-link{justify-self:center;padding:4px 8px;color:#66666e;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.player-block-btn{justify-self:center;min-height:44px;margin:4px auto 0;padding:0 16px;border:0;background:none;color:#66666e;font:500 14px/1.4 var(--font);cursor:pointer}
+.blocked-user-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #f0f0f2}
+.blocked-user-row:first-child{border-top:0}
+.blocked-user-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600}
+.blocked-user-row button{min-height:40px;padding:0 14px;border:1px solid #dcdce0;border-radius:10px;background:#fff;color:#111;font:600 14px/1 var(--font);cursor:pointer}

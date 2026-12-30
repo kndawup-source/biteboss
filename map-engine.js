@@ -76,6 +76,7 @@
       center(){ const c = map.getCenter(); return [c.getLat(), c.getLng()]; },
       corner(){ const c = map.getBounds().getNorthEast(); return [c.getLat(), c.getLng()]; },
       contains:point => map.getBounds().contain(at(point)),
+      pixel(point){ const p = map.getProjection().containerPointFromCoords(at(point)); return [p.x, p.y]; },
       pin(point, node, { onClick, title = "", z = 0 } = {}){
         const overlay = new K.CustomOverlay({ map, position:at(point), content:pressable(node, onClick, title), xAnchor:.5, yAnchor:.5, zIndex:z, clickable:Boolean(onClick) });
         return () => overlay.setMap(null);
@@ -108,6 +109,7 @@
       center(){ const c = map.getCenter(); return [c.lat, c.lng]; },
       corner(){ const c = map.getBounds().getNorthEast(); return [c.lat, c.lng]; },
       contains:point => map.getBounds().contains(point),
+      pixel(point){ const p = map.latLngToContainerPoint(point); return [p.x, p.y]; },
       pin(point, node, { onClick, title = "", z = 0 } = {}){
         const holder = document.createElement("div");
         holder.className = "map-pin-holder";

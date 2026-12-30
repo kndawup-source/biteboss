@@ -53,24 +53,66 @@
       return [...all.values()].filter(coords);
     }
 
+    // Stores whose marks would overlap on screen share one mark with their number.
+    // Closest in, stores in the same building are fanned out so each can be pressed.
+    const GROUP_PX = 46, STACK_PX = 24, SINGLE_ZOOM = 18;
+    function groups(list, reach){
+      const open = [];
+      list.forEach(store => {
+        const [x, y] = map.pixel(coords(store));
+        const near = open.find(group => Math.hypot(group.x - x, group.y - y) < reach);
+        if(near) near.stores.push(store);
+        else open.push({ x, y, stores:[store] });
+      });
+      return open.map(group => group.stores);
+    }
+    function fan(index, count){
+      if(count < 2) return "";
+      const radius = Math.max(24, count * 38 / (2 * Math.PI)), angle = 2 * Math.PI * index / count - Math.PI / 2;
+      return `translate(${Math.round(Math.cos(angle) * radius)}px,${Math.round(Math.sin(angle) * radius)}px)`;
+    }
+    function drawGroup(group){
+      const taken = group.some(hasBoss);
+      const node = document.createElement("div");
+      node.className = `store-group${taken ? " has-boss" : ""}${group.some(hasBenefit) ? " has-benefit" : ""}${group.some(store => String(store.id) === selected) ? " is-selected" : ""}`;
+      node.textContent = String(group.length);
+      const points = group.map(coords);
+      pins.push(map.pin(points[0], node, {
+        title:`매장 ${group.length}곳 확대해서 보기`,
+        z:300,
+        onClick:() => {
+          const before = map.zoom();
+          map.fit(points, { padding:70, maxZoom:SINGLE_ZOOM });
+          if(map.zoom() <= before) map.setView(points[0], Math.min(SINGLE_ZOOM, before + 2));
+          drawMarkers();
+        }
+      }));
+    }
+
     function drawMarkers(){
       if(!map) return;
       pins.forEach(remove => remove());
       pins = [];
-      apply(rows()).forEach(store => {
-        const id = String(store.id), boss = bossName(store);
-        const node = document.createElement("div");
-        node.className = `store-pin${hasBoss(store) ? " has-boss" : ""}${isMine(store) ? " is-mine" : ""}${hasBenefit(store) ? " has-benefit" : ""}${id === selected ? " is-selected" : ""}`;
-        node.innerHTML = bossMark(store);
-        const label = document.createElement("span");
-        label.textContent = store.name || "매장";
-        node.append(label);
-        pins.push(map.pin(coords(store), node, {
-          title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : ", 미점령"}`,
-          z:id === selected ? 1000 : hasBenefit(store) ? 200 : hasBoss(store) ? 100 : 1,
-          onClick:() => select(id)
-        }));
+      const close = map.zoom() >= SINGLE_ZOOM;
+      groups(apply(rows()), close ? STACK_PX : GROUP_PX).forEach(group => {
+        if(!close && group.length > 1) return drawGroup(group);
+        group.forEach((store, index) => drawStore(store, fan(index, group.length)));
       });
+    }
+    function drawStore(store, transform){
+      const id = String(store.id), boss = bossName(store);
+      const node = document.createElement("div");
+      node.className = `store-pin${hasBoss(store) ? " has-boss" : ""}${isMine(store) ? " is-mine" : ""}${hasBenefit(store) ? " has-benefit" : ""}${id === selected ? " is-selected" : ""}`;
+      node.innerHTML = bossMark(store);
+      node.style.transform = transform;
+      const label = document.createElement("span");
+      label.textContent = store.name || "매장";
+      node.append(label);
+      pins.push(map.pin(coords(store), node, {
+        title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : ", 미점령"}`,
+        z:id === selected ? 1000 : hasBenefit(store) ? 200 : hasBoss(store) ? 100 : 1,
+        onClick:() => select(id)
+      }));
     }
 
     function drawUser(){
@@ -146,7 +188,13 @@
       document.body.classList.add("store-map-open");
       if(!map){
         const canvas = $("#storeMapCanvas");
-        const names = () => { if(map) canvas.classList.toggle("show-names", map.zoom() >= 17); };
+        let redraw = 0;
+        const names = () => {
+          if(!map) return;
+          canvas.classList.toggle("show-names", map.zoom() >= 17);
+          clearTimeout(redraw);
+          redraw = setTimeout(() => { if(isOpen) drawMarkers(); }, 60);
+        };
         opening ||= window.BiteBossMap.create(canvas, {
           minZoom:10,
           onZoom:names,
