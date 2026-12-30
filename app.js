@@ -6,8 +6,9 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.8";
+  const BITEBOSS_BUILD = "1.0.9";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
+  if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
   window.__BITEBOSS_APP_BOOTED__ = true;
@@ -168,6 +169,8 @@
   let storePage = 1;
   const STORE_PAGE_SIZE = 15;
   let storeViewRows = [];
+  let storeBaseRows = [];
+  let storeMapView = null;
 
 
   let profileActivityRows = [];
@@ -932,7 +935,26 @@
         openNewsPost(post.dataset.newsOpen);
       }
     });
+    storeMapView = window.BiteBossMapView?.create({
+      $, sb, categoryLabel, formatDistance, toast,
+      getStores:() => stores,
+      getPosition:() => lastPosition,
+      onFilter:() => renderStores(storeBaseRows,{resetPage:true}),
+      openStore:store => openStoreDetail(store.id,{storeFallback:store}),
+      mark:bossMarkMarkup,
+      isMine:isMyBossStore,
+      haversine:haversineMeters,
+      ensureLeaflet:async () => Boolean(window.L) || await ensureRuntimeDependency("leaflet")
+    }) || null;
     $("#scanBtn")?.addEventListener("click", scanPrompt);
+    $("#storeSearchOpen")?.addEventListener("click", event => {
+      const box = $("#storeSearchBox"), input = $("#storeSearch");
+      const open = box?.classList.toggle("hidden") === false;
+      event.currentTarget.setAttribute("aria-expanded", String(open));
+      $("#page-stores")?.classList.toggle("is-searching", open);
+      if(open) input?.focus();
+      else if(input?.value){ input.value = ""; void searchStores(); }
+    });
     $("#storeSearch")?.addEventListener("input", () => {
       clearTimeout(storeSearchTimer);
       storeSearchTimer = setTimeout(searchStores, RUNTIME.storeSearchDebounceMs);
@@ -1014,6 +1036,8 @@
     });
     $("#deleteAccountBtn")?.addEventListener("click", openDeleteAccount);
     $("#logoutBtn")?.addEventListener("click", logout);
+    $("#profileLoginBtn")?.addEventListener("click", () => openMemberLogin());
+    $("#profileRegisterBtn")?.addEventListener("click", () => openMemberRegister());
 
     $$("[data-rank]").forEach(btn => {
       btn.addEventListener("click", async () => {
@@ -1181,6 +1205,7 @@
   function openTab(tab, options = {}){
     if(!tab) return;
     const isHome = tab === "home";
+    storeMapView?.close();
     setHomeViewportLocked(isHome);
 
     // Each primary tab is a top-level screen. Never inherit scroll position from the previous screen.
@@ -1528,6 +1553,7 @@
         card.disabled = true;
       }
       if(target) target.textContent = "다음 점령 대기 중";
+      ["#challengeNextDistance","#challengeNextCrown"].forEach(id => $(id)?.classList.add("hidden"));
       if(meta){
         meta.textContent = `${formatRemaining(captureCooldown.cooldown_until)} 후 다음 매장 점령 가능`;
         meta.classList.remove("hidden");
@@ -1541,11 +1567,20 @@
       card.dataset.storeId = next?.id ? String(next.id) : "";
       card.disabled = !next?.id;
     }
-    if(target) target.textContent = next?.name ? String(next.name) : "주변 매장 탐색 중";
+    if(target) target.textContent = next?.name ? String(next.name) : "주변 매장을 찾고 있어요";
     if(meta){
-      const address = next ? String(next.address || [next.city,next.district].filter(Boolean).join(" ") || "").trim() : "";
-      meta.textContent = address;
-      meta.classList.toggle("hidden", !address);
+      const boss = String(next?.current_boss_nickname || "").trim();
+      const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
+      const distance = next && next.distance_m != null && Number.isFinite(Number(next.distance_m)) ? formatDistance(next.distance_m) : "";
+      const summary = next ? [distance ? "" : [next.city,next.district].filter(Boolean).join(" "), categoryLabel(next.category), occupied ? `보스 ${boss}` : "미점령"].filter(Boolean).join(" · ") : "";
+      meta.textContent = summary;
+      meta.classList.toggle("hidden", !summary);
+      $("#challengeNextCrown")?.classList.toggle("hidden", !occupied);
+      const far = $("#challengeNextDistance");
+      if(far){
+        far.innerHTML = distance ? escapeHtml(distance).replace(/^([\d.,]+)(.*)$/, "$1<i>$2</i>") : "";
+        far.classList.toggle("hidden", !distance);
+      }
     }
   }
 
@@ -1625,6 +1660,7 @@
   }
 
   function storeListEmptyMessage(){
+    if(storeMapView?.isFiltered() && storeBaseRows.length) return "조건에 맞는 매장이 없습니다.";
     if(String($("#storeSearch")?.value || "").trim()) return "검색 결과가 없습니다.";
     return storesLoaded ? "주변에 등록된 매장이 없습니다." : "매장을 불러오는 중입니다…";
   }
@@ -1633,7 +1669,9 @@
     const box = $("#storeList");
     if(!box) return;
 
-    storeViewRows = Array.isArray(list) ? list : [];
+    storeBaseRows = Array.isArray(list) ? list : [];
+    storeViewRows = storeMapView ? storeMapView.apply(storeBaseRows) : storeBaseRows;
+    storeMapView?.refresh();
     if(options.resetPage) storePage = 1;
     const view = pageSlice(storeViewRows, storePage, STORE_PAGE_SIZE);
     storePage = view.page;
@@ -1667,14 +1705,15 @@
       bindStoreListAd(listCampaign);
     }
 
-    updateChallengeCommand(storeViewRows);
+    updateChallengeCommand(storeBaseRows);
     renderPagination("#storePagination", storePage, storeViewRows.length, STORE_PAGE_SIZE, nextPage => {
       storePage = nextPage;
-      renderStores(storeViewRows);
+      renderStores(storeBaseRows);
       $("#page-stores")?.scrollTo?.({ top:0, behavior:"smooth" });
       window.scrollTo({ top:0, behavior:"smooth" });
     });
 
+    ["#page-stores","#page-rank"].forEach(id => $(id)?.classList.toggle("is-guest", !playerSession?.authenticated));
     const loginNotice = $("#storesLoginNotice");
     const guestNeedsLogin = !playerSession?.authenticated;
     loginNotice?.classList.toggle("hidden", !guestNeedsLogin);
@@ -1703,6 +1742,30 @@
     image.decoding = "async";
     image.fetchPriority = "high";
     image.src = src;
+  }
+
+  const CROWN_SVG = '<svg viewBox="2 2 20 20" aria-hidden="true"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>';
+
+  // Empty stores show what kind of place they are.
+  const KIND_OF = Object.freeze({ cafe:"cup", dessert:"cup", bakery:"cup", pub:"beer" });
+  const KIND_SVG = Object.freeze({
+    food:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5v17M4.2 3.5V8a2.8 2.8 0 0 0 5.6 0V3.5M17 20.5v-17c-2.4 1-3.5 3.6-3.5 7.5 0 1.7 1 2.5 3.5 2.5"/></svg>',
+    cup:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9h12v6a4.5 4.5 0 0 1-4.5 4.5H9A4.5 4.5 0 0 1 4.5 15zM16.5 10.5h1.3a2.5 2.5 0 0 1 0 5h-1.5M8 3.5v2.3M12.5 3.5v2.3"/></svg>',
+    beer:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h10.5v12H5zM15.5 11h2a1.8 1.8 0 0 1 1.8 1.8v3a1.8 1.8 0 0 1-1.8 1.8h-2M8.5 12v5M12 12v5M5 8.5a2.5 2.5 0 0 1 2-4 3.5 3.5 0 0 1 6-.3 2.5 2.5 0 0 1 2.5 4.3"/></svg>'
+  });
+
+  function storeBossName(store){
+    const name = String(store?.current_boss_nickname || store?.boss_nickname || "").trim();
+    return name === "No Boss" || name === "미점령" ? "" : name;
+  }
+
+  // One sign for "taken" everywhere: black crown = taken, red crown = mine, dashed = empty.
+  function bossMarkMarkup(store){
+    const boss = storeBossName(store);
+    const taken = Boolean(boss || store?.current_boss_user_id || store?.boss_user_id);
+    if(!taken) return `<span class="boss-mark is-empty" aria-hidden="true"><i>${KIND_SVG[KIND_OF[store?.category] || "food"]}</i></span>`;
+    const face = String(store?.current_boss_avatar_url || store?.boss_avatar_url || "").trim();
+    return `<span class="boss-mark${isMyBossStore(store) ? " is-mine" : ""}${face ? " has-face" : ""}" aria-hidden="true">${face ? storeAvatarMarkup(face, boss, "boss-mark-face") : ""}<i>${CROWN_SVG}</i></span>`;
   }
 
   function occupiedStoreAvatarMarkup(store, className = "store-card-photo", { priority = false } = {}){
@@ -1755,7 +1818,7 @@
       const priority = criticalAvatar ? ` fetchpriority="high"` : "";
       return `<img class="${escapeAttr(className)}" src="${escapeAttr(url)}" alt="${escapeAttr(name)} 프로필" loading="eager"${priority} decoding="async" />`;
     }
-    return `<span class="${escapeAttr(className)} boss-avatar-fallback" aria-hidden="true"></span>`;
+    return `<span class="${escapeAttr(className)} boss-avatar-fallback" aria-hidden="true">${escapeHtml(Array.from(name)[0] || "B")}</span>`;
   }
 
 
@@ -1772,10 +1835,11 @@
     const distance = Number.isFinite(Number(store.distance_m)) ? formatDistance(store.distance_m) : "";
     const place = [store.city, store.district].filter(Boolean).join(" ");
     const protectionSummary = protectedNow ? `보호 ${formatRemaining(protectionUntil)} 남음` : "";
-    const details = [categoryLabel(store.category), place, distance, protectionSummary].filter(Boolean).join(" · ");
+    // Near stores share the same district, so the distance replaces it.
+    const details = [categoryLabel(store.category), distance ? "" : place, bossExists ? "" : "미점령", protectionSummary].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
-    const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 120));
+    const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
     const remainingSeconds = Math.max(0, Number(presence?.remaining_seconds ?? requiredSeconds));
     const loginRequired = presenceBlockedReason === "MEMBER_LOGIN_REQUIRED";
 
@@ -1830,17 +1894,17 @@
     return `
       <article class="store-card store-card-open challenge-card mode-${escapeAttr(cardMode)} ${isPartner ? "is-partner-store" : ""}" data-store-detail="${escapeAttr(store.id)}" role="button" tabindex="0" aria-label="${escapeAttr(store.name)} 매장 정보 보기">
         <div class="store-card-main">
-          ${occupiedStoreAvatarMarkup(store, "store-card-photo")}
+          ${bossMarkMarkup(store)}
           <div class="store-card-copy">
             <div class="store-card-title-row">
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${details ? `<div class="store-card-meta">${escapeHtml(details)}</div>` : ""}
+            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${ownedByMe ? "내가 보스" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
             ${status ? `<div class="store-card-status ${protectedNow ? "is-protected" : ""}" ${ownedByMe && reclaimAt && !presence?.status ? `data-store-reclaim-at="${escapeAttr(reclaimAt)}"` : ""}>${escapeHtml(status)}</div>` : ""}
           </div>
         </div>
-        ${action}
+        <div class="store-card-side">${distance ? `<b>${escapeHtml(distance)}</b>` : ""}${action}</div>
       </article>
     `;
   }
@@ -1930,6 +1994,7 @@
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:12})
       ]);
+      const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
         detailPromise,statusPromise,orgPromise,offerPromise,videoPromise,seoPromise,planPromise,socialPromise
       ]);
@@ -1948,6 +2013,8 @@
       data.seo=seoResult?.error ? null : (seoResult.data || null);
       data.plan=planResult?.error ? null : (planResult.data || null);
       if(!socialResult?.error && socialResult?.data) data.store={...(data.store || {}),...socialResult.data};
+      const profileResult=await profilePromise;
+      data.profile=profileResult?.error ? null : (profileResult?.data || null);
       data.partnerRequest=null; data.publicGrowth=null; data.arena=null; data.history=[];
       const cachedReclaim=getCachedStoreReclaimState(storeId);
       data.reclaim=cachedReclaim?.data || deriveOptimisticStoreReclaimState([],String(data.game?.my_role||"visitor")==="boss");
@@ -2098,7 +2165,7 @@
 
     const status = String(state?.status || "");
     const radius = Math.max(1, Number(config.gps_radius_m || 50));
-    const remaining = Math.max(0, Number(state?.remaining_seconds ?? config.gps_dwell_seconds ?? 120));
+    const remaining = Math.max(0, Number(state?.remaining_seconds ?? config.gps_dwell_seconds ?? 30));
 
     if((status === "tracking" || status === "grace") && String(state?.mode || "") === "reclaim"){
       if(label) label.textContent = "재점령 확인";
@@ -2335,14 +2402,6 @@
       && (Date.now() - storeCreatedAt) < NEW_STORE_WINDOW_MS;
     const reclaimAvailable = isBoss && reclaim?.eligible !== false && Number(reclaim?.remaining_seconds || 0) <= 0;
 
-    const occupancyBadge = isBoss
-      ? {label:"내 점령지",cls:"mine"}
-      : protectedNow
-        ? {label:"보호 중",cls:"protected"}
-        : bossExists
-          ? {label:"점령 중",cls:"occupied"}
-          : {label:"점령 가능",cls:"open"};
-
     const relationshipBadge = wasPastBoss
       ? {label:"과거 점령지",cls:"history"}
       : isBoss
@@ -2368,11 +2427,8 @@
     const defaultBossPassEligible = !isPartner && (isBoss || isCrew);
 
     const detailBadges=[
-      occupancyBadge,
       relationshipBadge,
       opportunityBadge,
-      isPartner ? {label:"제휴",cls:"partner"} : null,
-      isProStore ? {label:"PRO",cls:"pro"} : null,
       offers.length ? {label:"혜택",cls:"benefit"} : null
     ].filter(Boolean);
 
@@ -2472,14 +2528,31 @@
     const storeInfoHtml = (store.hours || store.phone || socialChannels.length || (!managerManagedStore && store.notice)) ? `
       <section class="store-detail-section store-detail-info">
         <h4>매장 정보</h4>
-        ${businessInfo.status ? `<div><span>오늘</span><strong>${escapeHtml(businessInfo.status)}</strong></div>` : ""}
         ${businessInfo.schedule ? `<div><span>영업시간</span><strong>${escapeHtml(businessInfo.schedule)}</strong></div>` : ""}
         ${businessInfo.breakSchedule ? `<div><span>브레이크 타임</span><strong>${escapeHtml(businessInfo.breakSchedule)}</strong></div>` : ""}
-        ${businessInfo.closedLabel ? `<div><span>정기휴무</span><strong>${escapeHtml(businessInfo.closedLabel)}요일</strong></div>` : ""}
-        ${store.phone ? `<div><span>전화</span><strong>${escapeHtml(store.phone)}</strong></div>` : ""}
+        ${businessInfo.closedLabel ? `<div><span>정기 휴무</span><strong>매주 ${escapeHtml(businessInfo.closedLabel)}요일</strong></div>` : ""}
+        ${store.phone ? `<div><span>전화번호</span><a class="store-detail-phone" href="tel:${escapeAttr(String(store.phone).replace(/[^0-9+]/g,""))}">${escapeHtml(store.phone)}</a></div>` : ""}
         ${socialHtml}
         ${!managerManagedStore && store.notice ? `<div><span>안내</span><strong>${escapeHtml(store.notice)}</strong></div>` : ""}
       </section>` : "";
+
+    const profile=data.profile || {};
+    const introHtml=profile.intro ? `
+      <section class="store-detail-section store-detail-intro">
+        <h4>매장 소개</h4>
+        <p data-store-intro>${escapeHtml(profile.intro)}</p>
+        <button class="hidden" data-store-intro-toggle type="button" aria-expanded="false">더보기</button>
+      </section>` : "";
+    const facilityLabels=(Array.isArray(profile.facilities) ? profile.facilities : []).map(key=>window.BiteBossStoreProfile?.FACILITIES?.[key]).filter(Boolean);
+    const keywordLabels=(Array.isArray(profile.keywords) ? profile.keywords : []).map(item=>String(item || "").trim()).filter(Boolean);
+    const facilitiesHtml=facilityLabels.length ? `
+      <section class="store-detail-section">
+        <h4>편의시설</h4>
+        <ul class="store-detail-tags">${facilityLabels.map(label=>`<li>${escapeHtml(label)}</li>`).join("")}</ul>
+      </section>` : "";
+    const keywordsHtml=keywordLabels.length ? `<ul class="store-detail-keywords" aria-label="키워드">${keywordLabels.map(label=>`<li>#${escapeHtml(label)}</li>`).join("")}</ul>` : "";
+    // A partner's own page never sends its guests to another store.
+    const nearbyHtml=isPartner || managedByMe ? "" : nearbyStoresMarkup(store);
 
     const arenaCurrentBoss = String(arena.current_boss_nickname || bossName || "아직 없음");
     const arenaCurrentBossAvatar = String(arena.current_boss_avatar_url || bossAvatar || "");
@@ -2493,7 +2566,7 @@
     const historyHtml = history.length ? `
       <section class="store-detail-section conquest-history">
         <h4>점령 히스토리</h4>
-        <div class="conquest-history-list">${history.slice(0,8).map((row,index)=>`<div><span>${index===0 && !row.ended_at ? "NOW" : formatDate(row.started_at)}</span><strong>${escapeHtml(row.boss_nickname||"Boss")}</strong><small>${row.ended_at ? `${Number(row.hours||0).toFixed(1)}h` : "점령 중"}</small></div>`).join("")}</div>
+        <div class="conquest-history-list">${history.slice(0,8).map((row,index)=>`<div><span>${index===0 && !row.ended_at ? "지금" : formatDate(row.started_at)}</span><strong>${escapeHtml(row.boss_nickname||"보스")}</strong><small>${row.ended_at ? `${Number(row.hours||0).toFixed(1)}h` : "점령 중"}</small></div>`).join("")}</div>
       </section>` : "";
 
     const arenaHtml = `
@@ -2616,24 +2689,30 @@
 
     body.innerHTML = `
       <div class="store-detail">
+        <div class="store-bar">
+          <strong aria-hidden="true">${escapeHtml(store.name || "매장")}</strong>
+          ${isPartner ? `<button id="detailShare" type="button" aria-label="매장 공유"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg></button>` : ""}
+          <button id="detailClose" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
         <header class="store-detail-head compact-store-head store-detail-identity">
           <div class="store-detail-primary-identity">
             ${occupiedStoreAvatarMarkup(store, "store-detail-avatar", { priority:true })}
             <div class="store-detail-identity-copy">
               <strong>${escapeHtml(store.name || "매장")}</strong>
               ${detailLine ? `<p>${escapeHtml(detailLine)}</p>` : ""}
-              ${address ? `<p class="store-detail-address">${escapeHtml(address)}</p>` : ""}
+              ${businessInfo.status ? `<p class="store-detail-open${businessInfo.status.startsWith("영업 중") || businessInfo.status === "24시간 영업" ? " is-open" : ""}">${escapeHtml(businessInfo.status)}</p>` : ""}
             </div>
           </div>
+          ${keywordsHtml}
           ${detailBadges.length ? `
             <div class="store-detail-status">
               ${detailBadges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}
             </div>` : ""}
+          <div class="boss-strip${isMyBossStore(store) ? " is-mine" : storeBossName(store) ? "" : " is-empty"}">
+            ${bossMarkMarkup(store)}
+            <span><small>${storeBossName(store) ? "현재 보스" : "미점령"}</small><strong>${isMyBossStore(store) ? "내가 보스예요" : storeBossName(store) ? escapeHtml(storeBossName(store)) : "아직 보스가 없어요"}</strong></span>
+          </div>
         </header>
-
-        <section class="store-detail-map-section" aria-label="매장 위치">
-          <div id="storeDetailMap" class="store-detail-map" aria-label="${escapeAttr(store.name || "매장")} 지도"></div>
-        </section>
 
         ${gallery}
         ${videoHtml}
@@ -2642,11 +2721,20 @@
         ${ownerStatusHtml}
 
         ${noticeHtml}
+        ${offersHtml}
         ${featuredMenuHtml}
         ${menuHtml}
-
-        ${offersHtml}
+        ${introHtml}
         ${storeInfoHtml}
+        ${facilitiesHtml}
+
+        <section class="store-detail-section store-detail-location" aria-label="매장 위치">
+          <h4>위치</h4>
+          ${address ? `<p class="store-detail-address">${escapeHtml(address)}</p>` : ""}
+          <div class="store-detail-map-section"><div id="storeDetailMap" class="store-detail-map" aria-label="${escapeAttr(store.name || "매장")} 지도"></div></div>
+        </section>
+
+        ${nearbyHtml}
 
         <details class="store-more">
           <summary class="store-more-toggle">
@@ -2712,6 +2800,8 @@
           <nav class="list-pagination store-comment-pagination hidden" data-store-comment-pagination aria-label="한마디 페이지"></nav>
         </section>
 
+        ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장인가요? 알려주기</button>`}
+
         ${ownerClaimHtml ? `
           <div class="store-owner-entry">
             <p class="store-owner-entry-copy">이 매장의 관리자이신가요? 매장을 인증하면 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
@@ -2723,9 +2813,11 @@
       </div>
     `;
 
+    bindStoreDetailChrome(body, store);
     void renderStoreDetailMap(store);
     bindStoreDetailPhotoGallery(body);
     bindStoreComments(store.id);
+    $("[data-report-closed]")?.addEventListener("click", event => void reportClosedStore(event.currentTarget, store));
 
     $("#detailManagedStoreAdmin")?.addEventListener("click", () => { location.href = appPageHref("./store-admin.html"); });
     if(ownerClaimHtml){
@@ -2789,6 +2881,85 @@
     });
   }
 
+
+  function nearbyStoresMarkup(store){
+    const lat=Number(store?.latitude), lng=Number(store?.longitude);
+    if(store?.latitude==null || store?.longitude==null || !Number.isFinite(lat) || !Number.isFinite(lng)) return "";
+    const nearby=stores
+      .filter(item=>String(item.id)!==String(store.id) && item.latitude!=null && item.longitude!=null)
+      .map(item=>({item,distance:haversineMeters(lat,lng,Number(item.latitude),Number(item.longitude))}))
+      .filter(row=>Number.isFinite(row.distance) && row.distance<=1000)
+      .sort((a,b)=>Number(b.item.category===store.category)-Number(a.item.category===store.category) || a.distance-b.distance);
+    if(!nearby.length) return "";
+    const withPhoto=nearby.filter(row=>row.item.photo_url);
+    const cards=withPhoto.length>=3;
+    const rows=cards ? withPhoto.slice(0,8) : nearby.slice(0,3);
+    return `
+      <section class="store-detail-nearby" aria-label="가까운 다른 매장">
+        <h4>가까운 다른 매장</h4>
+        <div class="${cards ? "store-nearby-cards" : "store-nearby-rows"}">
+          ${rows.map(({item,distance})=>{
+            const boss=String(item.current_boss_nickname || "").trim();
+            return `<button type="button" data-nearby-store="${escapeAttr(item.id)}">
+              ${cards ? `<img src="${escapeAttr(item.photo_url)}" alt="" loading="lazy" decoding="async"/>` : occupiedStoreAvatarMarkup(item,"store-nearby-avatar")}
+              <span><strong>${escapeHtml(item.name || "매장")}</strong><small>${escapeHtml([categoryLabel(item.category),formatDistance(Math.round(distance))].filter(Boolean).join(" · "))}</small>${boss && boss!=="No Boss" && boss!=="미점령" ? `<small class="store-nearby-boss">보스 ${escapeHtml(boss)}</small>` : ""}</span>
+            </button>`;
+          }).join("")}
+        </div>
+      </section>`;
+  }
+
+  async function shareStoreDetail(store){
+    const url=new URL(partnerStorePath(store),OFFICIAL_SITE_ORIGIN).href;
+    try{
+      if(navigator.share){ await navigator.share({title:`${store.name || "매장"} | BiteBoss`,url}); return; }
+      await navigator.clipboard.writeText(url);
+      toast("매장 주소를 복사했습니다.");
+    }catch(error){
+      if(error?.name!=="AbortError") toast("공유하지 못했습니다. 주소창의 주소를 복사해 주세요.");
+    }
+  }
+
+  let storeBarObserver=null;
+  function bindStoreDetailChrome(body, store){
+    $("#detailClose")?.addEventListener("click",()=>closeModal());
+    $("#detailShare")?.addEventListener("click",()=>void shareStoreDetail(store));
+    storeBarObserver?.disconnect();
+    const bar=body.querySelector(".store-bar"), name=body.querySelector(".store-detail-identity-copy>strong");
+    if(bar && name && "IntersectionObserver" in window){
+      storeBarObserver=new IntersectionObserver(([entry])=>bar.classList.toggle("is-stuck",!entry.isIntersecting),{root:body.closest(".modal-card"),rootMargin:"-52px 0px 0px 0px"});
+      storeBarObserver.observe(name);
+    }
+    const intro=body.querySelector("[data-store-intro]"), toggle=body.querySelector("[data-store-intro-toggle]");
+    if(intro && toggle && intro.scrollHeight>intro.clientHeight+2){
+      toggle.classList.remove("hidden");
+      toggle.addEventListener("click",()=>{
+        const open=intro.classList.toggle("is-open");
+        toggle.textContent=open ? "접기" : "더보기";
+        toggle.setAttribute("aria-expanded",String(open));
+      });
+    }
+    body.querySelectorAll("[data-nearby-store]").forEach(button=>button.addEventListener("click",()=>{
+      const card=body.closest(".modal-card");
+      void openStoreDetail(button.dataset.nearbyStore);
+      if(card) card.scrollTop=0;
+    }));
+  }
+
+  async function reportClosedStore(button, store){
+    if(button.disabled) return;
+    if(!await confirm(`${store.name || "이 매장"}\n폐업한 매장이 맞나요? 운영자가 확인한 뒤 목록에서 내립니다.`)) return;
+    button.disabled = true;
+    let result;
+    try{ result = await sb.rpc("biteboss_store_report_closed_v109",{p_store_id:store.id}); }catch(error){ result = {error}; }
+    const code = String(result.data?.error || "");
+    if(result.data?.ok || code === "ALREADY_REPORTED"){
+      button.textContent = code ? "이미 알려주신 매장입니다" : "알려주셔서 고맙습니다. 확인할게요.";
+      return;
+    }
+    button.disabled = false;
+    toast(code === "RATE_LIMITED" ? "오늘은 더 보낼 수 없습니다. 내일 다시 시도해 주세요." : "보내지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
 
   function bindStoreComments(storeId){
     const root = $(`[data-store-comments="${cssEscape(storeId)}"]`);
@@ -3219,66 +3390,37 @@
     canvas.height=1350;
     const ctx=canvas.getContext("2d");
 
-    const storeName=String(store?.name||"STORE").trim();
+    const storeName=String(store?.name||"매장").trim();
     const place=[store?.city,store?.district].filter(Boolean).join(" ");
-    const statusLine=isBoss ? "내가 현재 보스" : (bossName ? `현재 보스 ${bossName}` : "아직 보스 없음");
-    const timeText=new Intl.DateTimeFormat("en",{month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date()).toUpperCase();
+    const owner=String(bossName||"").trim();
+    const headline=isBoss ? "이제 내가 보스" : owner ? "지금 보스는" : "보스를 기다리는 중";
+    const dateText=new Intl.DateTimeFormat("ko-KR",{year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date());
+    const family='"BiteBoss Sans",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    try{ await document.fonts?.load?.(`800 120px ${family}`, headline+owner+storeName+place+dateText+"BiteBoss"); }catch{}
 
-    ctx.fillStyle="#000";
+    // Shrinks the type until the text fits; very long names end with an ellipsis.
+    const line=(text,y,size,weight=800,min=44)=>{
+      let value=String(text||""), px=size;
+      ctx.font=`${weight} ${px}px ${family}`;
+      while(ctx.measureText(value).width>936 && px>min){ px-=4; ctx.font=`${weight} ${px}px ${family}`; }
+      while(ctx.measureText(value).width>936 && value.length>2) value=`${Array.from(value.replace(/…$/,"")).slice(0,-1).join("")}…`;
+      ctx.fillText(value,72,y);
+    };
+
+    ctx.fillStyle=isBoss ? "#d72f38" : "#0b0b0d";
     ctx.fillRect(0,0,1080,1350);
-
-    ctx.fillStyle="#d5232f";
-    ctx.fillRect(0,0,1080,18);
-    ctx.fillRect(72,102,12,126);
-
     ctx.fillStyle="#fff";
-    ctx.font="900 50px system-ui";
-    ctx.fillText("BITEBOSS",112,150);
-
-    ctx.fillStyle="#777";
-    ctx.font="800 26px system-ui";
-    ctx.fillText("매장 점령",72,286);
-
-    ctx.fillStyle="#fff";
-    ctx.font="900 92px system-ui";
-    const name=storeName.toUpperCase();
-    ctx.fillText(name.slice(0,18),72,410);
-    if(name.length>18) ctx.fillText(name.slice(18,34),72,510);
-
-    // Keep the card factual: ownership state only. No challenge/slogan copy.
-    ctx.fillStyle="#d5232f";
-    ctx.font="900 72px system-ui";
-    ctx.fillText(statusLine.slice(0,24).toUpperCase(),72,690);
-
-    ctx.strokeStyle="#242424";
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.moveTo(72,790);
-    ctx.lineTo(1008,790);
-    ctx.stroke();
-
-    ctx.fillStyle="#777";
-    ctx.font="800 25px system-ui";
-    ctx.fillText("보스 방어력",72,870);
-    ctx.fillText("내 파워",400,870);
-    ctx.fillText("상태",730,870);
-
-    ctx.fillStyle="#fff";
-    ctx.font="900 56px system-ui";
-    ctx.fillText(String(Math.max(0,Number(bossDefense||0))),72,935);
-    ctx.fillText(String(Math.max(0,Number(myPower||0))),400,935);
-
-    ctx.fillStyle=protectedNow ? "#fff" : "#d5232f";
-    ctx.font="900 34px system-ui";
-    ctx.fillText(protectedNow ? "보호 중" : "도전 가능",730,931);
-
-    ctx.fillStyle="#777";
-    ctx.font="700 24px system-ui";
-    if(place) ctx.fillText(place.toUpperCase().slice(0,36),72,1110);
-    ctx.fillText(timeText,72,1157);
-    if(protectedNow&&protectionUntil){
-      ctx.fillText(`보호 ${formatRemaining(protectionUntil)} 남음`,72,1204);
-    }
+    ctx.save();
+    ctx.translate(48,64);
+    ctx.scale(11,11);
+    ctx.fill(new Path2D("M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"));
+    ctx.restore();
+    line(headline,790,150);
+    if(owner) line(owner,892,72,700);
+    ctx.fillRect(72,966,936,2);
+    line(storeName,1068,68,700);
+    if(place) line(place,1128,38,400,32);
+    line(`BiteBoss · ${dateText}`,1262,32,500,28);
 
     const blob=await new Promise((resolve,reject)=>
       canvas.toBlob(b=>b?resolve(b):reject(new Error("CARD_EXPORT_FAILED")),"image/png")
@@ -3363,8 +3505,8 @@
     const role=String(data?.player_role || "").toLowerCase();
     setText("#benefitPassStore", data?.store_name || "매장");
     setText("#benefitPassTitle", isDefaultBossPass
-      ? (role === "crew" ? "BOSS CREW" : "BOSS")
-      : (data?.offer_title || "BENEFIT"));
+      ? (role === "crew" ? "보스 크루" : "보스")
+      : (data?.offer_title || "매장 혜택"));
     const description=isDefaultBossPass ? "" : String(data?.offer_description || data?.description || "").trim();
     const descEl=$("#benefitPassDescription");
     if(descEl){
@@ -3372,7 +3514,7 @@
       descEl.classList.toggle("hidden", !description);
     }
     const nickname=String(data?.player_nickname || profile?.nickname || "").trim();
-    const roleLabel=role === "crew" ? "BOSS CREW" : role === "boss" ? "BOSS" : role.toUpperCase();
+    const roleLabel=role === "crew" ? "보스 크루" : role === "boss" ? "보스" : "방문자";
     setText("#benefitPassIdentity", [nickname, roleLabel].filter(Boolean).join(" · "));
 
     const liveInstruction=isDefaultBossPass
@@ -3418,7 +3560,7 @@
       if(error) throw error;
       const role=String(data?.my_role || "visitor");
       if(role!=="boss" && role!=="crew"){
-        toast("현재 BOSS 또는 BOSS 크루만 패스를 사용할 수 있습니다.");
+        toast("현재 보스와 보스 크루만 패스를 사용할 수 있습니다.");
         return;
       }
       activeDefaultBenefitStoreName=String(storeName || data?.store_name || "매장");
@@ -4640,14 +4782,6 @@
       return;
     }
     newsPublicPosts=Array.isArray(data) ? data : [];
-    syncNewsTab();
-  }
-
-  // An empty news page looks abandoned: the tab appears with the first post.
-  function syncNewsTab(){
-    const hasNews=publicNewsPosts().length>0;
-    $('.nav-btn[data-tab="news"]')?.classList.toggle("hidden",!hasNews);
-    $(".bottom-nav")?.classList.toggle("is-three",!hasNews);
   }
 
   function publicNewsPosts(){
@@ -4969,8 +5103,8 @@
           ALREADY_IN_THIS_CREW:"이미 이 크루의 멤버입니다.",
           ALREADY_IN_CREW:"다른 크루에 소속되어 있습니다. 먼저 현재 크루를 나가야 합니다.",
           CREW_COOLDOWN:data.cooldown_until
-            ? `크루 가입 쿨다운이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
-            : "크루 가입 쿨다운 중입니다.",
+            ? `크루 가입 대기 시간이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
+            : "크루 가입 대기 시간이 남았습니다.",
           CREW_FULL:"크루 최대 인원에 도달했습니다."
         })[reason] || "현재 이 크루에 가입할 수 없습니다.";
         actionHtml = `<p class="crew-join-state">${escapeHtml(label)}</p>`;
@@ -5022,8 +5156,8 @@
           ALREADY_IN_THIS_CREW:"이미 이 크루의 멤버입니다.",
           ALREADY_IN_CREW:"다른 크루에 소속되어 있습니다.",
           CREW_COOLDOWN:data?.cooldown_until
-            ? `크루 가입 쿨다운이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
-            : "크루 가입 쿨다운 중입니다.",
+            ? `크루 가입 대기 시간이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
+            : "크루 가입 대기 시간이 남았습니다.",
           CREW_FULL:"크루 최대 인원에 도달했습니다."
         })[data?.error] || "크루에 가입하지 못했습니다.";
         toast(message);
@@ -5618,11 +5752,11 @@
       if(code.includes("LEADER_REQUIRED")){
         message = "크루 개설자만 프로필 이미지를 변경할 수 있습니다.";
       }else if(code.includes("CREW_AVATAR_STORAGE")){
-        message = "이미지 업로드 권한이 없습니다. 크루 이미지 저장 SQL을 먼저 적용하세요.";
+        message = "이미지를 올리지 못했습니다. 잠시 후 다시 시도해 주세요.";
       }else if(code.includes("CREW_AVATAR_RPC") && code.includes("Could not find the function")){
-        message = "크루 이미지 저장 기능이 서버에 아직 적용되지 않았습니다.";
+        message = "지금은 크루 이미지를 바꿀 수 없습니다. 잠시 후 다시 시도해 주세요.";
       }else if(code.includes("CREW_AVATAR_RPC")){
-        message = "이미지는 업로드됐지만 크루 정보 저장에 실패했습니다.";
+        message = "이미지를 저장하지 못했습니다. 다시 시도해 주세요.";
       }else if(code.includes("CREW_AVATAR_IMAGE") || code.includes("UNSUPPORTED_FILE")){
         message = "이 이미지를 처리하지 못했습니다. JPG, PNG 또는 WEBP 이미지를 사용하세요.";
       }else if(code.includes("CREW_AVATAR_AUTH")){
@@ -5785,7 +5919,7 @@
       hasOrg
         ? (organization.is_leader ? "개설자" : "멤버")
         : cooldownActive && cooldownUntil
-          ? `Affiliation cooldown · ${formatRemaining(cooldownUntil)}`
+          ? `다시 가입하기까지 ${formatRemaining(cooldownUntil)}`
           : ""
     );
     const roleEl = $("#organizationRole");
@@ -5965,7 +6099,7 @@
           ${organizationInvites.map(inviteRow => `
             <article class="organization-invite-row">
               <div>
-                <strong>${escapeHtml(inviteRow.organization_name || "Crew")}</strong>
+                <strong>${escapeHtml(inviteRow.organization_name || "크루")}</strong>
                 <span>${escapeHtml(formatRemaining(inviteRow.expires_at))} 남음</span>
               </div>
               <div class="organization-invite-actions">
@@ -5993,7 +6127,7 @@
     }
 
     if(organizationCooldown?.active){
-      toast(`크루 재가입/창설 쿨다운이 ${formatRemaining(organizationCooldown.cooldown_until)} 남았습니다.`);
+      toast(`크루 가입과 창설 대기 시간이 ${formatRemaining(organizationCooldown.cooldown_until)} 남았습니다.`);
       return;
     }
 
@@ -6033,13 +6167,13 @@
       if(!data?.ok){
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
-          BOSS_REQUIRED:"한 매장의 보스가 된 뒤 조직을 만들 수 있습니다.",
-          ALREADY_IN_CREW:"이미 조직에 소속되어 있습니다.",
-          CREW_COOLDOWN:data?.cooldown_until ? `조직 창설 쿨다운이 ${formatRemaining(data.cooldown_until)} 남았습니다.` : "조직 창설 쿨다운 중입니다.",
-          NAME_TAKEN:"이미 사용 중인 조직명입니다.",
-          NAME_RESERVED:"대소문자·공백만 다른 동일 조직명이 이미 사용 중입니다.",
-          INVALID_NAME:"조직명은 2~30자로 입력하세요."
-        })[data?.error] || "조직을 만들지 못했습니다.";
+          BOSS_REQUIRED:"한 매장의 보스가 된 뒤 크루를 만들 수 있습니다.",
+          ALREADY_IN_CREW:"이미 크루에 소속되어 있습니다.",
+          CREW_COOLDOWN:data?.cooldown_until ? `크루 창설 대기 시간이 ${formatRemaining(data.cooldown_until)} 남았습니다.` : "크루 창설 대기 시간이 남았습니다.",
+          NAME_TAKEN:"이미 사용 중인 크루 이름입니다.",
+          NAME_RESERVED:"대소문자·공백만 다른 동일 크루 이름이 이미 사용 중입니다.",
+          INVALID_NAME:"크루 이름은 2~30자로 입력하세요."
+        })[data?.error] || "크루를 만들지 못했습니다.";
         toast(message);
         return;
       }
@@ -6143,7 +6277,7 @@
       console.warn("BiteBoss kick organization member:", error);
       const message = String(error?.message || "");
       if(message.includes("Could not find the function") || message.includes("PGRST202")){
-        toast("크루원 강퇴 기능이 서버에 아직 적용되지 않았습니다.");
+        toast("지금은 멤버를 내보낼 수 없습니다. 잠시 후 다시 시도해 주세요.");
       }else{
         toast("크루원을 강퇴하지 못했습니다.");
       }
@@ -6167,7 +6301,7 @@
           <p>재가입 대기 <strong>0일</strong></p>
           <p>보스 / 점령지 <strong>유지</strong></p>
         </div>
-        <p class="organization-transfer-note">이전 개설자는 일반 멤버가 됩니다. 이후 조직을 탈퇴하면 일반 멤버 탈퇴 규칙이 적용됩니다.</p>
+        <p class="organization-transfer-note">이전 개설자는 일반 멤버가 됩니다. 이후 크루를 탈퇴하면 일반 멤버 탈퇴 규칙이 적용됩니다.</p>
         <button
           id="organizationTransferConfirm"
           class="primary-btn"
@@ -6338,7 +6472,7 @@
     }catch(error){
       console.warn("BiteBoss player profile:", error);
       const body = $("#modalBody");
-      setRetryState(body, "플레이어 정보를 불러오지 못했습니다.", async () => {
+      setRetryState(body, "이용자 정보를 불러오지 못했습니다.", async () => {
         await openPlayerProfile(userId, avatarHint);
       });
     }
@@ -6397,7 +6531,6 @@
         <section class="player-profile-hero">
           ${bossAvatarMarkup(player.avatar_url || "", player.nickname || "사용자", "player-profile-avatar")}
           <div class="player-profile-hero-copy">
-            <span>사용자</span>
             <strong>${escapeHtml(player.nickname || "사용자")}</strong>
             <p>${escapeHtml(orgLine)}</p>
           </div>
@@ -6758,7 +6891,7 @@
           data-org-territory-store="${escapeAttr(row.store_id)}">
           <span class="crew-territory-store-copy">
             <strong>${escapeHtml(row.store_name || "매장")}</strong>
-            ${row.category ? `<small>${escapeHtml(row.category)}</small>` : ""}
+            ${row.category ? `<small>${escapeHtml(categoryLabel(row.category))}</small>` : ""}
           </span>
           ${isOwnOrganization
             ? `<span class="crew-territory-store-meta"><b>${escapeHtml(row.boss_nickname || "보스")}</b><small>${escapeHtml(privateStatus)}</small></span>`
@@ -6809,10 +6942,9 @@
               : `<span aria-hidden="true">${escapeHtml(Array.from(String(org.name || "C"))[0] || "C")}</span>`}
           </div>
           <div class="player-profile-hero-copy crew-profile-hero-copy">
-            <span>크루</span>
             <strong>${escapeHtml(org.name || "크루")}</strong>
             ${leaderName ? `<p>개설자 ${escapeHtml(leaderName)}</p>` : ""}
-            ${primaryRegion ? `<p>주요 활동 지역 · ${escapeHtml(primaryRegion)}</p>` : ""}
+            ${primaryRegion ? `<p>주로 ${escapeHtml(primaryRegion)}에서 활동</p>` : ""}
           </div>
         </section>
 
@@ -6937,7 +7069,7 @@
     }
 
     if(!organization?.id || organization?.is_leader){
-      toast("현재 조직의 일반 멤버만 독립할 수 있습니다.");
+      toast("현재 크루의 일반 멤버만 독립할 수 있습니다.");
       return;
     }
 
@@ -6952,7 +7084,7 @@
         <div class="independence-summary">
           <span>PROMOTION</span>
           <strong>보스 → 크루 창설자</strong>
-          <p>현재 보스 매장 ${bossCount}곳을 기반으로 자기 조직을 만듭니다.</p>
+          <p>현재 보스 매장 ${bossCount}곳을 기반으로 자기 크루를 만듭니다.</p>
         </div>
         <label>
           Organization name
@@ -6963,7 +7095,7 @@
           <p>Independent founding cooldown <strong>14 days</strong></p>
           <p>현재 보스 매장 <strong>유지</strong></p>
         </div>
-        <p class="organization-create-note">활성 Boss가 있어야 독립할 수 있습니다. 독립 창설 후 14일 동안 다시 독립 창설할 수 없습니다. 현재 Boss 기록은 유지됩니다.</p>
+        <p class="organization-create-note">보스인 매장이 있어야 독립할 수 있습니다. 독립 창설 후 14일 동안 다시 독립 창설할 수 없습니다. 현재 보스 기록은 유지됩니다.</p>
         <button id="independentOrganizationCreateSubmit" class="primary-btn" type="button">Found organization</button>
       </div>
     `);
@@ -6974,7 +7106,7 @@
   async function foundIndependentOrganization(){
     const name = String($("#independentOrganizationNameInput")?.value || "").trim().replace(/\s+/g," ");
     if(name.length < 2 || name.length > 30){
-      toast("조직명은 2~30자로 입력하세요.");
+      toast("크루 이름은 2~30자로 입력하세요.");
       return;
     }
 
@@ -6990,15 +7122,15 @@
       if(!data?.ok){
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
-          INVALID_NAME:"조직명은 2~30자로 입력하세요.",
-          CREW_MEMBERSHIP_REQUIRED:"현재 소속 조직이 없습니다.",
-          ALREADY_CREW_LEADER:"이미 자기 조직의 Founder입니다.",
-          CREW_NOT_FOUND:"현재 조직 정보를 찾지 못했습니다.",
+          INVALID_NAME:"크루 이름은 2~30자로 입력하세요.",
+          CREW_MEMBERSHIP_REQUIRED:"현재 소속 크루가 없습니다.",
+          ALREADY_CREW_LEADER:"이미 자기 크루의 개설자입니다.",
+          CREW_NOT_FOUND:"현재 크루 정보를 찾지 못했습니다.",
           BOSS_REQUIRED:"현재 보스인 매장이 1곳 이상 있어야 독립할 수 있습니다.",
-          INDEPENDENCE_COOLDOWN:data?.cooldown_until ? `다시 독립하려면 ${formatRemaining(data.cooldown_until)} 남았습니다.` : "독립 창설 쿨다운 중입니다.",
-          NAME_TAKEN:"이미 사용 중인 조직명입니다.",
-          NAME_RESERVED:"대소문자·공백만 다른 동일 조직명이 이미 사용 중입니다."
-        })[data?.error] || "독립 조직을 만들지 못했습니다.";
+          INDEPENDENCE_COOLDOWN:data?.cooldown_until ? `다시 독립하려면 ${formatRemaining(data.cooldown_until)} 남았습니다.` : "독립 창설 대기 시간이 남았습니다.",
+          NAME_TAKEN:"이미 사용 중인 크루 이름입니다.",
+          NAME_RESERVED:"대소문자·공백만 다른 동일 크루 이름이 이미 사용 중입니다."
+        })[data?.error] || "독립 크루를 만들지 못했습니다.";
 
         toast(message);
         return;
@@ -7019,7 +7151,7 @@
       toast(`${organization?.name || name} 창설 · 점령 매장 ${Number(data.boss_count || 0)}곳이 새 점령지가 되었습니다.`);
     }catch(error){
       console.warn("BiteBoss independent organization:", error);
-      toast("독립 조직을 만들지 못했습니다.");
+      toast("독립 크루를 만들지 못했습니다.");
     }finally{
       if(button) button.disabled = false;
     }
@@ -7153,8 +7285,8 @@
     }
 
     const payload = {
-      title:`${organization?.name || "BiteBoss Crew"} · BiteBoss`,
-      text:`Join ${organization?.name || "my Crew"} on BiteBoss`,
+      title:`${organization?.name || "크루"} · BiteBoss`,
+      text:`BiteBoss에서 ${organization?.name || "우리"} 크루에 초대합니다.`,
       url:shareValue
     };
 
@@ -7166,7 +7298,7 @@
 
       if(navigator.clipboard?.writeText){
         await navigator.clipboard.writeText(shareValue);
-        toast("Crew 초대 링크를 복사했습니다.");
+        toast("크루 초대 링크를 복사했습니다.");
         return;
       }
 
@@ -7186,7 +7318,7 @@
       await loadCrewInviteQr(true);
     }catch(error){
       console.warn("BiteBoss rotate crew QR:", error);
-      toast("새 Crew QR을 만들지 못했습니다.");
+      toast("새 크루 QR을 만들지 못했습니다.");
     }finally{
       if(button) button.disabled = false;
     }
@@ -7214,7 +7346,7 @@
       }
     }catch(error){
       console.warn("BiteBoss revoke crew QR:", error);
-      toast("Crew QR을 취소하지 못했습니다.");
+      toast("크루 QR을 취소하지 못했습니다.");
     }finally{
       if(button) button.disabled = false;
     }
@@ -7246,20 +7378,20 @@
           ALREADY_IN_CREW:"이미 크루에 소속된 회원입니다.",
           INVITE_ALREADY_PENDING:"이미 초대를 보낸 회원입니다.",
           INVITE_RATE_LIMIT_TARGET:data?.retry_at ? `같은 회원은 ${formatRemaining(data.retry_at)} 뒤 다시 초대할 수 있습니다.` : "같은 회원에게 너무 자주 초대했습니다.",
-          INVITE_RATE_LIMIT_DAILY:"오늘 보낼 수 있는 Crew 초대 한도에 도달했습니다.",
+          INVITE_RATE_LIMIT_DAILY:"오늘 보낼 수 있는 크루 초대 한도에 도달했습니다.",
           CREW_COOLDOWN:data?.cooldown_until
-            ? `상대방의 Crew 쿨다운이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
-            : "상대방이 Crew 쿨다운 중입니다."
+            ? `상대방의 크루 대기 시간이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
+            : "상대방의 크루 가입 대기 시간이 남았습니다."
         })[data?.error] || "초대를 보내지 못했습니다.";
 
         toast(message);
         return;
       }
 
-      toast(`${data.invitee_username || username}에게 Crew 초대를 보냈습니다.`);
+      toast(`${data.invitee_username || username}에게 크루 초대를 보냈습니다.`);
     }catch(error){
       console.warn("BiteBoss crew ID invite:", error);
-      toast("Crew 초대를 보내지 못했습니다.");
+      toast("크루 초대를 보내지 못했습니다.");
     }finally{
       if(button) button.disabled = false;
     }
@@ -7288,11 +7420,11 @@
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
           INVITE_NOT_FOUND:"초대를 찾지 못했습니다.",
           INVITE_NOT_PENDING:"이미 만료되거나 처리된 초대입니다.",
-          ALREADY_IN_CREW:"이미 조직에 소속되어 있습니다.",
-          CREW_NOT_FOUND:"조직이 존재하지 않습니다.",
+          ALREADY_IN_CREW:"이미 크루에 소속되어 있습니다.",
+          CREW_NOT_FOUND:"크루가 존재하지 않습니다.",
           CREW_COOLDOWN:data?.cooldown_until
-            ? `조직 가입 쿨다운이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
-            : "조직 가입 쿨다운 중입니다."
+            ? `크루 가입 대기 시간이 ${formatRemaining(data.cooldown_until)} 남았습니다.`
+            : "크루 가입 대기 시간이 남았습니다."
         })[data?.error] || "초대를 처리하지 못했습니다.";
 
         toast(message);
@@ -7303,9 +7435,9 @@
       if(data.accepted){
         organization = data.organization || null;
         organizationInvites = [];
-        toast(`${organization?.name || "조직"}에 가입했습니다.`);
+        toast(`${organization?.name || "크루"}에 가입했습니다.`);
       }else{
-        toast("Crew 초대를 거절했습니다.");
+        toast("크루 초대를 거절했습니다.");
       }
 
       await loadMyOrganization();
@@ -7342,7 +7474,7 @@
           <strong class="organization-leave-name">${escapeHtml(orgName)}</strong>
           <div class="organization-leave-copy">
             <p>현재 보스 매장은 유지되지만 이 크루의 점령지에서는 제외됩니다.</p>
-            <p>탈퇴 후 XP는 최대 ${penaltyPercent}% 차감되고 ${cooldownDays}일 동안 조직 가입·창설이 제한됩니다.</p>
+            <p>탈퇴 후 XP는 최대 ${penaltyPercent}% 차감되고 ${cooldownDays}일 동안 크루 가입과 창설이 제한됩니다.</p>
           </div>
         </section>
         ${isLeader ? `
@@ -7369,7 +7501,7 @@
       : "";
 
     if(isLeader && confirmation !== String(organization?.name || "").trim().replace(/\s+/g," ")){
-      toast("조직명을 정확히 입력하세요.");
+      toast("크루 이름을 정확히 입력하세요.");
       if(button) button.disabled = false;
       return;
     }
@@ -7384,10 +7516,10 @@
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
           NOT_IN_CREW:"소속된 크루가 없습니다.",
-          CREW_NOT_FOUND:"조직 정보를 찾지 못했습니다.",
+          CREW_NOT_FOUND:"크루 정보를 찾지 못했습니다.",
           LEADER_TRANSFER_REQUIRED:"멤버가 남아 있습니다. 개설자를 먼저 이전해야 합니다.",
-          DISBAND_CONFIRMATION_REQUIRED:"해산하려면 조직명을 정확히 입력해야 합니다."
-        })[data?.error] || "조직을 탈퇴하지 못했습니다.";
+          DISBAND_CONFIRMATION_REQUIRED:"해산하려면 크루 이름을 정확히 입력해야 합니다."
+        })[data?.error] || "크루를 탈퇴하지 못했습니다.";
 
         toast(message);
         return;
@@ -7438,7 +7570,7 @@
     const profileMeta = $("#profileMeta");
     if(profileMeta){
       const metaText = loggedIn
-        ? "개인 프로필"
+        ? ""
         : "로그인하면 점령 기록과 크루를 관리할 수 있습니다.";
       profileMeta.textContent = metaText;
       profileMeta.classList.toggle("hidden", !metaText);
@@ -7514,6 +7646,7 @@
     const customUrl = String(url || "").trim();
     const resolvedUrl = customUrl || defaultProfileImageUrl();
     if(!image) return;
+    if(fallback) fallback.textContent = Array.from(String(profile?.nickname || "").trim())[0] || "";
 
     if(!resolvedUrl){
       stableProfileImageTokens.delete(image);
@@ -7968,7 +8101,7 @@
     openModal("계정 삭제", `
       <div class="account-delete-form">
         <strong>이 작업은 되돌릴 수 없습니다.</strong>
-        <p>프로필, 점령·방문 기록, Crew 소속 등 BiteBoss 계정과 연결된 데이터를 삭제합니다.</p>
+        <p>프로필, 점령·방문 기록, 크루 소속 등 BiteBoss 계정과 연결된 데이터를 삭제합니다.</p>
         <label>
           6-digit PIN
           <input id="deleteAccountPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="000000" />

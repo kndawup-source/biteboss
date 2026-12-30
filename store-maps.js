@@ -182,10 +182,10 @@
         });
 
         L.tileLayer(
-          "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           {
             maxZoom:19,
-            subdomains:"abc",
+           
             attribution:'&copy; OpenStreetMap contributors'
           }
         ).addTo(bridge.storeDetailMap);
@@ -384,10 +384,10 @@
         });
 
         L.tileLayer(
-          "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           {
             maxZoom:19,
-            subdomains:"abc",
+           
             attribution:'&copy; OpenStreetMap contributors'
           }
         ).addTo(bridge.territoryMap);

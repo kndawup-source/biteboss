@@ -115,10 +115,30 @@
       return boss && boss!=="No Boss" && boss!=="미점령" ? "challenge" : "takeover";
     }
 
+    function storeBossLabel(store){
+      const boss=String(store?.current_boss_nickname||store?.boss_nickname||"").trim();
+      return boss==="No Boss" || boss==="미점령" ? "" : boss;
+    }
+
+    function bossFace(url,name,className){
+      const src=String(url||"").trim();
+      const initial=Array.from(String(name||"").trim())[0]||"B";
+      return src
+        ? `<img class="boss-face ${className}" src="${(0, bridge.escapeAttr)(src)}" alt="" decoding="async"/>`
+        : `<span class="boss-face ${className}" aria-hidden="true">${(0, bridge.escapeHtml)(initial)}</span>`;
+    }
+
+    function takeoverRivalMarkup(store,mode){
+      if(mode==="reclaim") return "내 자리를 다시 지키는 중이에요";
+      const boss=storeBossLabel(store);
+      if(!boss) return "아직 보스가 없는 매장이에요";
+      return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
+    }
+
     function takeoverFallbackSeconds(){
       // One authoritative capture clock: presence/dwell time.
       // takeover-session RPC is used for eligibility/cooldown/mode only.
-      return Math.max(30,Number(bridge.config.gps_dwell_seconds||120));
+      return Math.max(30,Number(bridge.config.gps_dwell_seconds||30));
     }
 
     function showTakeoverUi(store,state={}){
@@ -141,8 +161,10 @@
       bridge.takeoverLastServerAt=Date.now();
       (0, bridge.$)("#takeoverEyebrow").textContent=takeoverModeLabel(mode);
       (0, bridge.$)("#takeoverStoreName").textContent=bridge.takeoverUi.storeName;
+      const rival=(0, bridge.$)("#takeoverRival");
+      if(rival) rival.innerHTML=takeoverRivalMarkup(store,mode);
       const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
-      if(cancelButton) cancelButton.textContent=mode==="reclaim" ? "재점령 취소" : "점령 취소";
+      if(cancelButton) cancelButton.textContent="취소";
       updateTakeoverUi(state.status||"tracking",state.reason||"");
       screen.classList.remove("hidden");
       document.body.classList.add("takeover-active");
@@ -172,14 +194,20 @@
       const whole=Math.max(0,Math.ceil(Number(value||0)));
       count.classList.remove("is-word");
       if(!count.querySelector(".takeover-minutes")){
-        count.innerHTML='<span class="takeover-minutes">00</span><span class="takeover-colon" aria-hidden="true">:</span><span class="takeover-seconds">00</span>';
+        count.innerHTML='<span class="takeover-minutes">0</span><span class="takeover-colon" aria-hidden="true">:</span><span class="takeover-seconds">00</span>';
       }
       const minutes=count.querySelector(".takeover-minutes");
       const seconds=count.querySelector(".takeover-seconds");
-      if(minutes) minutes.textContent=String(Math.floor(whole/60)).padStart(2,"0");
-      if(seconds) seconds.textContent=String(whole%60).padStart(2,"0");
+      // The last ten seconds fill the screen with a single number.
+      const final=whole>0 && whole<=10;
+      const secondsText=final ? String(whole) : String(whole%60).padStart(2,"0");
+      if(minutes) minutes.textContent=String(Math.floor(whole/60));
+      if(seconds && seconds.textContent!==secondsText){
+        seconds.textContent=secondsText;
+        if(final){ seconds.classList.remove("is-beat"); void seconds.offsetWidth; seconds.classList.add("is-beat"); }
+      }
       count.setAttribute("aria-label",`${String(Math.floor(whole/60)).padStart(2,"0")}:${String(whole%60).padStart(2,"0")}`);
-      count.classList.toggle("is-final",whole>0&&whole<=5);
+      count.classList.toggle("is-final",final);
     }
 
     function renderTakeoverCount(seconds){
@@ -188,6 +216,7 @@
       if(bar){
         const done=bridge.takeoverRequired>0 ? Math.max(0,Math.min(100,(1-Number(seconds||0)/bridge.takeoverRequired)*100)) : 0;
         bar.style.width=`${done}%`;
+        (0, bridge.$)("#takeoverScreen")?.style.setProperty("--done",String(done));
       }
     }
 
@@ -212,7 +241,7 @@
         count?.classList.remove("is-hold");
         renderTakeoverCount(0);
       }else{
-        if(label) label.textContent="매장 안에서 위치를 유지하세요.";
+        if(label) label.textContent="매장 안에 머물러 주세요.";
         count?.classList.remove("is-hold");
       }
       renderTakeoverCount(bridge.takeoverRemaining);
@@ -254,7 +283,7 @@
       if(state.mode) bridge.takeoverUi.mode=String(state.mode);
       (0, bridge.$)("#takeoverEyebrow").textContent=takeoverModeLabel(bridge.takeoverUi.mode);
       const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
-      if(cancelButton) cancelButton.textContent=bridge.takeoverUi.mode==="reclaim" ? "재점령 취소" : "점령 취소";
+      if(cancelButton) cancelButton.textContent="취소";
       updateTakeoverUi(status,state.reason||"");
     }
 
@@ -365,7 +394,7 @@
       const distance=Number.isFinite(Number(row?.distance))?(0, bridge.formatDistance)(row.distance):(Number.isFinite(Number(store.distance_m))?(0, bridge.formatDistance)(store.distance_m):"");
       const protectionSummary=protectedNow?`보호 ${(0, bridge.formatRemaining)(protectionUntil)} 남음`:"";
       const details=[(0, bridge.categoryLabel)(store.category),place,distance,protectionSummary].filter(Boolean).join(" · ");
-      const status=bossExists?`현재 BOSS · ${boss}`:"미점령";
+      const status=bossExists?`지금 보스 ${boss}`:"미점령";
       const badges=[isPartner?{label:"제휴",cls:"partner"}:null,hasBenefit?{label:"혜택",cls:"benefit"}:null].filter(Boolean);
       const cardMode=takeoverModeFromStore(store);
       return `<div class="takeover-choice-row" data-choice-row="${(0, bridge.escapeAttr)(store.id)}">
@@ -528,8 +557,8 @@
           candidates.forEach(store => bridge.presenceState.set(String(store.id), {
             status:"low_accuracy",
             accuracy_m:accuracy,
-            required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
-            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+            required_seconds:Number(bridge.config.gps_dwell_seconds || 30),
+            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 30)
           }));
           if(bridge.takeoverUi){
             const activeStore=bridge.stores.find(item=>String(item.id)===bridge.takeoverUi.storeId)||null;
@@ -540,8 +569,8 @@
           if(activeOwned){
             (0, bridge.syncOwnerReclaimPresence)(activeOwned.id, {
               status:"low_accuracy",
-              required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
-              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+              required_seconds:Number(bridge.config.gps_dwell_seconds || 30),
+              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 30)
             });
           }
           (0, bridge.renderBaseStoreList)({ patch:true });
@@ -632,16 +661,16 @@
           bridge.presenceState.set(nearestId, {
             status:"outside",
             distance_m:nearest.distance,
-            required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
-            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+            required_seconds:Number(bridge.config.gps_dwell_seconds || 30),
+            remaining_seconds:Number(bridge.config.gps_dwell_seconds || 30)
           });
           if(ownedByMe){
             const outsideState={
               status:"outside",
               mode:"reclaim",
               distance_m:nearest.distance,
-              required_seconds:Number(bridge.config.gps_dwell_seconds || 120),
-              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 120)
+              required_seconds:Number(bridge.config.gps_dwell_seconds || 30),
+              remaining_seconds:Number(bridge.config.gps_dwell_seconds || 30)
             };
             (0, bridge.syncOwnerReclaimPresence)(nearest.store.id, outsideState);
             if(nearest.reclaim?.eligible === true || Number(nearest.reclaim?.remaining_seconds || 0) <= 0){
@@ -711,8 +740,8 @@
           const blockedPresence = {
             status:data?.status || "blocked",
             mode:ownedByMe ? "reclaim" : String(takeoverSession?.mode || takeoverModeFromStore(nearest.store)),
-            required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 120),
-            remaining_seconds:Number(data?.remaining_seconds || bridge.config.gps_dwell_seconds || 120),
+            required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 30),
+            remaining_seconds:Number(data?.remaining_seconds || bridge.config.gps_dwell_seconds || 30),
             distance_m:Number(data?.distance_m || nearest.distance)
           };
           bridge.presenceState.set(String(nearest.store.id), blockedPresence);
@@ -737,8 +766,8 @@
         const presenceClock = {
           status:String(data?.status || "tracking"),
           mode:String(data?.mode || takeoverSession?.mode || (ownedByMe ? "reclaim" : takeoverModeFromStore(nearest.store))),
-          required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 120),
-          remaining_seconds:Number(data?.remaining_seconds ?? data?.required_seconds ?? bridge.config.gps_dwell_seconds ?? 120),
+          required_seconds:Number(data?.required_seconds || bridge.config.gps_dwell_seconds || 30),
+          remaining_seconds:Number(data?.remaining_seconds ?? data?.required_seconds ?? bridge.config.gps_dwell_seconds ?? 30),
           elapsed_seconds:Number(data?.elapsed_seconds || 0),
           distance_m:Number(data?.distance_m || nearest.distance)
         };
@@ -776,10 +805,12 @@
             bridge.presenceLastInRadiusAt = 0;
           }
           if(bridge.takeoverUi?.storeId===String(nearest.store.id)){
-            setTakeoverCountDisplay(String(data?.status||"")==="crew" ? "실패" : "BOSS");
+            const won=String(data?.status||"")!=="crew";
+            setTakeoverCountDisplay(won ? "보스" : "실패");
             const status=(0, bridge.$)("#takeoverStatus");
             if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 재점령 완료` : `${nearest.store.name||"매장"} 점령 완료`);
-            closeTakeoverUi(900);
+            // The full-screen result takes over from the capture screen.
+            closeTakeoverUi(outcomeStatus==="boss_visit" ? 900 : 0);
           }
           showChallengeOutcome({
             ...data,
@@ -1020,6 +1051,54 @@
       ]);
     }
 
+    function victoryMarkup({ title, storeName, copy, power = "", actions, rival = "", me = "" }){
+      return `
+        <div class="boss-victory">
+          <div class="boss-victory-stage">
+            <div class="boss-victory-scene${rival ? " has-rival" : ""}" aria-hidden="true">
+              <span class="boss-seat">${me}<svg class="boss-victory-crown" viewBox="2 4.6 20 15.4"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></span>
+              ${rival}
+            </div>
+            <strong class="boss-victory-title">${(0, bridge.escapeHtml)(title)}</strong>
+            <p class="boss-victory-store">${(0, bridge.escapeHtml)(storeName)}</p>
+            <p class="boss-victory-text">${(0, bridge.escapeHtml)(copy)}</p>
+            ${power}
+          </div>
+          <div class="boss-victory-actions">${actions}</div>
+        </div>`;
+    }
+
+    function myFace(){
+      return bossFace(bridge.profile?.avatar_url,bridge.profile?.nickname||bridge.playerSession?.nickname,"is-me");
+    }
+
+    function defeatMarkup({ storeName, store, myPower, bossPower, needed, copy }){
+      const boss=storeBossLabel(store) || "보스";
+      const top=Math.max(myPower,bossPower,1);
+      const row=(label,value,cls)=>`<div class="${cls}"><span>${(0, bridge.escapeHtml)(label)}</span><i><u style="--w:${Math.round(100*value/top)}%"></u></i><b>${value}</b></div>`;
+      return `
+        <div class="boss-victory is-defeat">
+          <div class="boss-victory-stage">
+            <div class="boss-victory-scene" aria-hidden="true">
+              <span class="boss-seat">${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-me")}<svg class="boss-victory-crown" viewBox="2 4.6 20 15.4"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></span>
+              ${bossFace(bridge.profile?.avatar_url,bridge.profile?.nickname||bridge.playerSession?.nickname,"is-rival")}
+            </div>
+            <strong class="boss-victory-title">${needed > 1 ? `${needed - 1} 차이로 졌어요` : needed ? "아슬아슬했어요" : "이번엔 졌어요"}</strong>
+            <p class="boss-victory-store">${(0, bridge.escapeHtml)(storeName)}</p>
+            <p class="boss-victory-text">${(0, bridge.escapeHtml)(copy)}</p>
+            ${myPower && bossPower ? `<div class="boss-duel">${row(boss,bossPower,"duel-boss")}${row("나",myPower,"duel-me")}</div>` : ""}
+          </div>
+          <div class="boss-victory-actions">
+            <button id="defeatStoreBtn" class="primary-btn" type="button">매장 보기</button>
+            <button id="defeatOkBtn" class="secondary-btn" type="button">닫기</button>
+          </div>
+        </div>`;
+    }
+
+    function celebrateVictory(){
+      try{ navigator.vibrate?.([70, 50, 160]); }catch{}
+    }
+
     function showChallengeOutcome(data){
       const storeName = data?.store_name || "매장";
       const outcome = String(data?.outcome || "boss");
@@ -1029,10 +1108,18 @@
         const bossPower = Number(data?.defender_power || 0);
         const needed = myPower && bossPower && myPower <= bossPower ? bossPower - myPower + 1 : 0;
         const hadOrganizationBefore = Boolean(data?.had_organization_before);
-        const resultCopy = hadOrganizationBefore
-          ? "도전 실패 · 기존 크루 유지 + 상대 정보 공개."
-          : "도전 실패 · 크루 합류 + 상대 정보 공개.";
-        return (0, bridge.toast)(`${storeName} ${resultCopy}${myPower && bossPower ? ` 내 파워 ${myPower} / 보스 방어력 ${bossPower}.` : ""}${needed ? ` 파워 +${needed}이면 다시 도전할 수 있습니다.` : ""}`);
+        const id = String(data?.store_id || "");
+        const rivalStore = bridge.stores.find(item => id ? String(item.id) === id : item.name === storeName) || { id, name:storeName };
+        (0, bridge.openModal)("도전 결과", defeatMarkup({
+          storeName, store:rivalStore, myPower, bossPower, needed,
+          copy:hadOrganizationBefore ? "내 크루는 그대로예요." : "보스의 크루에 들어갔어요."
+        }), { type:"victory" });
+        (0, bridge.$)("#defeatOkBtn")?.addEventListener("click", bridge.closeModal);
+        (0, bridge.$)("#defeatStoreBtn")?.addEventListener("click", async () => {
+          (0, bridge.closeModal)();
+          if(rivalStore.id) await (0, bridge.openStoreDetail)(rivalStore.id);
+        });
+        return;
       }
 
       if(outcome === "boss_visit"){
@@ -1040,18 +1127,14 @@
       }
 
       if(outcome === "boss_reclaim"){
-        (0, bridge.openModal)("재점령 완료", `
-          <div class="boss-victory">
-            <div class="boss-victory-copy">
-              <span>BOSS 유지</span>
-              <strong>${(0, bridge.escapeHtml)(storeName)}</strong>
-              <p>재방문이 확인되어 점령 기록과 보호시간이 갱신되었습니다.</p>
-            </div>
-            <div class="boss-victory-actions">
-              <button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>
-            </div>
-          </div>
-        `, { type:"victory" });
+        (0, bridge.openModal)("재점령 완료", victoryMarkup({
+          title:"자리를 지켰어요",
+          storeName,
+          me:myFace(),
+          copy:"점령 기록과 보호 시간이 새로 시작됐어요.",
+          actions:'<button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>'
+        }), { type:"victory" });
+        celebrateVictory();
         (0, bridge.$)("#reclaimOkBtn")?.addEventListener("click", bridge.closeModal);
         return;
       }
@@ -1064,22 +1147,22 @@
         name:storeName
       };
 
-      (0, bridge.openModal)("점령 완료", `
-        <div class="boss-victory">
-          <div class="boss-victory-copy">
-            <span>새로운 BOSS</span>
-            <strong>${(0, bridge.escapeHtml)(storeName)}</strong>
-            <p>이 매장의 새로운 BOSS가 되었습니다.${myPower ? ` 파워 ${myPower}${bossPower ? ` · 이전 방어력 ${bossPower}` : ""}` : ""}</p>
-          </div>
-          <div class="boss-victory-actions">
-            <button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
+      const myNickname = String(bridge.profile?.nickname || data?.boss_nickname || "").trim();
+      const previousBoss = storeBossLabel(store);
+      (0, bridge.openModal)("점령 완료", victoryMarkup({
+        title:"이제 내가 보스",
+        storeName,
+        me:myFace(),
+        rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : "",
+        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss}의 자리를 빼앗았어요.` : bossPower ? "보스 자리를 빼앗았어요." : "이 매장의 첫 보스가 됐어요.",
+        power:myPower ? `<dl><div><dt>내 파워</dt><dd>${myPower}</dd></div>${bossPower ? `<div><dt>이전 방어력</dt><dd>${bossPower}</dd></div>` : ""}</dl>` : "",
+        actions:`<button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
             <div class="boss-victory-secondary-actions">
               <button id="shareVictoryBtn" class="secondary-btn" type="button">공유하기</button>
               <button id="openVictoryStoreBtn" class="secondary-btn" type="button">매장 보기</button>
-            </div>
-          </div>
-        </div>
-      `, { type:"victory" });
+            </div>`
+      }), { type:"victory" });
+      celebrateVictory();
 
       (0, bridge.$)("#victoryOkBtn")?.addEventListener("click", bridge.closeModal);
 
@@ -1119,7 +1202,7 @@
       if(message.includes("STORE_PROTECTED:")) return `현재 보스 보호시간이 남아 있습니다. ${secondsFromError(message, "STORE_PROTECTED:")}`;
       if(message.includes("ALREADY_BOSS:")) return `이미 이 매장의 보스입니다. ${secondsFromError(message, "ALREADY_BOSS:")}`;
       if(message.includes("CAPTURE_COOLDOWN:")) return `다음 매장 점령 대기 중입니다. ${secondsFromError(message, "CAPTURE_COOLDOWN:")}`;
-      if(message.includes("RECLAIM_COOLDOWN:")) return `이 매장은 재점령 쿨다운 중입니다. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
+      if(message.includes("RECLAIM_COOLDOWN:")) return `이 매장은 아직 다시 점령할 수 없습니다. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
       if(message.includes("DAILY_LIMIT_REACHED")) return "오늘 이 매장에서 가능한 점령 횟수를 모두 사용했습니다.";
       if(message.includes("ACCOUNT_BLOCKED")) return "현재 이 계정에서는 보스 기능을 사용할 수 없습니다.";
       return "점령에 실패했습니다. 잠시 후 다시 시도하세요.";

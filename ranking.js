@@ -350,7 +350,7 @@
         const me=rows[myIndex];
         const myAvatar=String(bridge.profile?.avatar_url || me.avatar_url || "").trim();
         const myCrewName=String(me.organization_name || bridge.organization?.name || "").trim();
-        const myRankMeta=[myCrewName, `BOSS ${Number(me.boss_count || 0)}`].filter(Boolean).join(" · ");
+        const myRankMeta=[myCrewName, `보스 ${Number(me.boss_count || 0)}회`].filter(Boolean).join(" · ");
         myBox.innerHTML=`
           <strong class="my-rank-position">${myIndex+1}</strong>
           ${(0, bridge.bossAvatarMarkup)(myAvatar, rankingPlayerName(me) || "나", "my-rank-avatar")}
@@ -377,7 +377,7 @@
         const rowIsMe = String(row.user_id || "") === myId;
         const playerName=rankingPlayerName(row);
         const crewName=String(row.organization_name || "").trim();
-        const rankMeta=[crewName, `BOSS ${Number(row.boss_count || 0)}`].filter(Boolean).join(" · ");
+        const rankMeta=[crewName, `보스 ${Number(row.boss_count || 0)}회`].filter(Boolean).join(" · ");
         const personalAvatar = rowIsMe
           ? String(bridge.profile?.avatar_url || row.avatar_url || "").trim()
           : String(row.avatar_url || "").trim();

@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.8" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.9" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.8"></script>
-  <script src="/vendor/supabase.js?v=1.0.8" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.8"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.8" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.8" />
+  <script src="./app-config.js?v=1.0.9"></script>
+  <script src="/vendor/supabase.js?v=1.0.9" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.9"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.9" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.9" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -42,94 +42,80 @@
 <div id="storeOnboarding" class="store-onboarding hidden"></div>
 <div id="storeAdminApp" class="store-admin-shell hidden">
   <aside class="store-admin-side">
-    <div class="store-admin-brand"><span>BiteBoss</span><h1>매장</h1><b id="storeSideName">관리자</b></div>
-    <div class="store-selector-row"><select id="storeSelector" class="input store-selector"></select></div>
+    <div class="store-admin-brand"><h1 id="storeSideName">내 매장</h1><button class="store-logout" data-store-logout type="button">로그아웃</button></div>
     <div class="admin-nav-scroll store-nav-scroll">
       <span class="nav-group-label">현황</span>
-      <button class="store-admin-nav active" data-store-admin="overview" type="button">오늘</button>
+      <button class="store-admin-nav active" data-store-admin="overview" type="button">현황</button>
 
       <span class="nav-group-label">관리</span>
       <button class="store-admin-nav" data-store-admin="store" type="button">매장 정보</button>
-      <button class="store-admin-nav" data-store-admin="game" type="button">게임</button>
+      <button class="store-admin-nav" data-store-admin="game" type="button">보스</button>
       <button class="store-admin-nav" data-store-admin="offers" type="button">혜택</button>
+      <button class="store-admin-nav" data-store-admin="promo" type="button">홍보</button>
       <button class="store-admin-nav" data-store-admin="comments" type="button">한마디</button>
       <button class="store-admin-nav" data-store-admin="qr" type="button">QR</button>
     </div>
     <div class="admin-side-actions">
       <a class="secondary-btn store-admin-link" href="./index.html">사용자 앱</a>
       <a id="operatorAdminLink" class="secondary-btn store-admin-link hidden" href="./admin.html">운영자 어드민</a>
-      <button id="storeLogoutBtn" class="text-btn store-admin-link" type="button">로그아웃</button>
+      <button class="text-btn store-admin-link" data-store-logout type="button">로그아웃</button>
     </div>
   </aside>
 
   <main class="store-admin-main">
     <section class="store-admin-page active" id="store-admin-overview">
       <div class="store-admin-head simple-head">
-        <div><span class="eyebrow">오늘</span><h2 id="storeAdminTitle">내 매장</h2><p>지금 확인할 상태와 바로 할 일만 보여줍니다.</p></div>
-        <span id="storeSyncStatus" class="store-chip">동기화</span>
+        <h2>매장 현황</h2>
+        <select id="storeImpactDays" class="input impact-period" aria-label="통계 기간"><option value="7">7일</option><option value="30" selected>30일</option><option value="90">90일</option></select>
       </div>
 
-      <section class="today-status">
-        <div class="today-primary">
-          <span>현재 보스</span>
-          <strong id="storeMetricBoss">-</strong>
-          <p><span id="storeMetricExpire">-</span> 후 도전 가능</p>
-        </div>
-        <div class="today-numbers">
-          <div><strong id="storeMetricCheckins">0</strong><span>방문</span></div>
-          <div><strong id="storeMetricClaims">0</strong><span>점령</span></div>
+      <section class="home-visits" aria-label="방문">
+        <span><b id="impactPeriod">최근 30일</b> 방문</span>
+        <strong id="impactVisits">—</strong>
+        <small id="impactVisitsDelta"></small>
+        <div class="home-pro">
+          <div class="pro-feature" data-pro-feature="unique"><span>방문한 회원</span><strong id="impactUnique">—</strong><small id="impactUniqueDelta"></small></div>
+          <div class="pro-feature" data-pro-feature="repeat"><span>다시 온 회원</span><strong id="impactRepeat">—</strong><small id="impactRepeatDelta"></small></div>
+          <div class="pro-feature" data-pro-feature="benefits"><span>혜택 사용</span><strong id="impactBenefits">—</strong><small id="impactBenefitsDelta"></small></div>
         </div>
       </section>
 
-      <section class="store-plan-card" id="storePlanCard">
-<div><span>현재 플랜</span><strong id="storePlanName">PARTNER</strong><p id="storePlanDescription">매장 운영에 필요한 기본 기능을 사용할 수 있습니다.</p></div>
-<span class="store-plan-badge" id="storePlanBadge">PARTNER</span>
-</section>
-<section class="store-impact">
-        <div class="store-section-head"><div><h3>매장 성과</h3><p>상세 조회와 게임 방문 기록을 구분합니다. 실제 결제·매출을 의미하지 않습니다.</p></div><select id="storeImpactDays" class="input impact-period" aria-label="통계 기간"><option value="7">7일</option><option value="30" selected>30일</option><option value="90">90일</option></select></div>
-        <div class="store-impact-grid">
-          <div class="store-impact-metric"><span>게임 방문 기록</span><strong id="impactVisits">—</strong><small id="impactVisitsDelta">-</small></div>
-          <div class="store-impact-metric pro-feature" data-pro-feature="unique"><div class="pro-feature-head"><span>게임 방문 계정</span><b>PRO</b></div><strong id="impactUnique">—</strong><small id="impactUniqueDelta">PRO에서 사용</small></div>
-          <div class="store-impact-metric pro-feature" data-pro-feature="repeat"><div class="pro-feature-head"><span>게임 재방문 계정</span><b>PRO</b></div><strong id="impactRepeat">—</strong><small id="impactRepeatDelta">PRO에서 사용</small></div>
-          <div class="store-impact-metric pro-feature" data-pro-feature="benefits"><div class="pro-feature-head"><span>직원 확인 기준 혜택 사용</span><b>PRO</b></div><strong id="impactBenefits">—</strong><small id="impactBenefitsDelta">PRO에서 사용</small></div>
+      <button class="home-boss" data-open-store-page="game" type="button">
+        <i aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
+        <span><small>현재 보스</small><strong id="storeMetricBoss">-</strong></span>
+        <em id="storeMetricExpire">-</em>
+      </button>
+
+      <section class="today-actions" aria-label="자주 쓰는 기능">
+        <button class="primary-btn" data-open-store-page="offers" type="button">혜택 코드 확인</button>
+        <button class="secondary-btn" data-open-store-page="qr" type="button">QR 열기</button>
+        <button id="quickPhotoBtn" class="secondary-btn" type="button">사진 추가</button>
+      </section>
+
+      <section class="store-subsection home-views">
+        <div class="store-section-head"><h3 id="impactTrendTitle">매장 정보를 본 회원</h3></div>
+        <div class="home-view-numbers">
+          <div><span>본 회원</span><strong id="impactDetailUsers">—</strong><small id="impactDetailUsersDelta"></small></div>
+          <div><span>다시 본 회원</span><strong id="impactDetailRepeat">—</strong><small id="impactDetailRepeatDelta"></small></div>
+          <div><span>본 횟수</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta"></small></div>
         </div>
-        <div class="store-section-head impact-detail-head"><div><h3>매장 상세 조회 계정</h3><p>제휴 매장 상세를 연 회원 계정 기준(게스트 계정은 제외·별도 표기) · 한국 시간 · 같은 계정의 하루 반복 조회는 1회로 집계</p></div><button id="storeReportOpen" class="text-btn" type="button">월별 보고서</button><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button></div>
-        <div class="store-impact-grid impact-detail-grid">
-          <div class="store-impact-metric"><span>조회 계정·일</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta">—</small></div>
-          <div class="store-impact-metric"><span>고유 조회 계정</span><strong id="impactDetailUsers">—</strong><small id="impactDetailUsersDelta">—</small></div>
-        </div>
-        <div class="impact-detail-grid store-impact-grid impact-repeat-grid">
-          <div class="store-impact-metric"><span>기간 내 재조회 계정</span><strong id="impactDetailRepeat">—</strong><small id="impactDetailRepeatDelta">—</small></div>
-        </div>
-        <section class="impact-trend" aria-labelledby="impactTrendTitle">
-          <div class="impact-trend-head"><h4 id="impactTrendTitle">일별 상세 조회</h4><span id="impactTrendScale">—</span></div>
-          <p id="impactTrendNote" class="impact-trend-note">통계를 불러오는 중입니다.</p>
+        <section class="impact-trend" aria-label="날짜별로 본 횟수">
           <div id="impactTrendChart" class="impact-trend-chart"></div>
           <div id="impactTrendAxis" class="impact-trend-axis"></div>
-          <details id="impactTrendDetails" hidden><summary>날짜별 기록 보기</summary><div class="impact-trend-table-wrap"><table class="impact-trend-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="impactTrendRows"></tbody></table></div></details>
+          <p id="impactTrendNote" class="impact-trend-note">불러오는 중입니다.</p>
+          <details id="impactTrendDetails" hidden><summary>날짜별 숫자 보기</summary><div class="impact-trend-table-wrap"><table class="impact-trend-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">본 횟수</th></tr></thead><tbody id="impactTrendRows"></tbody></table></div></details>
         </section>
-        <p id="storeImpactStatus" class="impact-status" role="status" aria-live="polite">통계를 불러오는 중입니다.</p>
+        <details class="home-basis"><summary>숫자 기준</summary><p id="storeImpactStatus" role="status" aria-live="polite"></p></details>
+        <div class="home-links"><button id="storeReportOpen" class="text-btn" type="button">월별 보고서</button><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button><span id="storeSyncStatus" class="hidden"></span></div>
       </section>
 
-      <section class="today-actions">
-        <button class="primary-btn" data-open-store-page="offers" type="button">혜택 관리</button>
-        <button class="secondary-btn" data-open-store-page="qr" type="button">QR 열기</button>
-        <button class="text-btn" data-open-store-page="game" type="button">게임 상태 보기</button>
+      <section class="store-subsection store-plan-line" id="storePlanCard">
+        <span>이용 중인 플랜</span><strong id="storePlanName">PARTNER</strong><p id="storePlanDescription"></p>
       </section>
-
-      <section class="today-secondary">
-        <div class="store-section-head"><h3>빠른 관리</h3></div>
-        <div class="quick-link-list">
-          <button class="quick-link" data-open-store-page="store" type="button"><span>매장 정보</span><b>→</b></button>
-          <button id="quickPhotoBtn" class="quick-link" type="button"><span>사진 추가</span><b>→</b></button>
-          <button class="quick-link" data-open-store-page="offers" type="button"><span>혜택 만들기</span><b>→</b></button>
-        </div>
-      </section>
-      <span id="storeMetricPartner" class="hidden">비제휴</span>
     </section>
 
     <section class="store-admin-page" id="store-admin-store">
-      <div class="store-admin-head"><div><span class="eyebrow">매장</span><h2>매장 정보</h2><p>고객에게 보이는 매장 정보를 관리합니다.</p></div></div>
+      <div class="store-admin-head"><div><h2>매장 정보</h2></div></div>
 
       <section class="store-subsection">
         <div class="store-section-head"><h3>기본 정보</h3></div>
@@ -236,6 +222,8 @@
 <option value="22:30">22:30</option>
 <option value="23:00">23:00</option>
 <option value="23:30">23:30</option></select></label>
+<label>브레이크 시작<select class="input" name="break_start"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="12:30">12:30</option><option value="13:00">13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label>
+<label>브레이크 종료<select class="input" name="break_end"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="12:30">12:30</option><option value="13:00">13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label>
 <label class="wide store-hours-all-day"><input type="checkbox" name="open_24h" value="1"/><span>24시간 영업</span></label>
 <div class="wide store-closed-days-field"><span>정기 휴무</span><div class="store-day-toggles" role="group" aria-label="정기 휴무 요일"><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="mon"/><span>월</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="tue"/><span>화</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="wed"/><span>수</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="thu"/><span>목</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="fri"/><span>금</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="sat"/><span>토</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="sun"/><span>일</span></label></div></div>
           <label>전화번호<input name="phone" class="input" /></label>
@@ -247,6 +235,11 @@
           <label class="wide">공지<textarea name="notice" class="input store-textarea"></textarea></label>
           <button class="primary-btn wide" type="submit">저장</button>
         </form>
+      </section>
+
+      <section class="store-subsection">
+        <div class="store-section-head"><div><h3>소개와 편의시설</h3><p>매장 상세에 표시됩니다.</p></div></div>
+        <div id="storeProfileEditor"></div>
       </section>
 
       <section class="store-subsection">
@@ -291,7 +284,7 @@
     </section>
 
     <section class="store-admin-page" id="store-admin-game">
-      <div class="store-admin-head simple-head"><div><span class="eyebrow">게임</span><h2>보스 & 크루</h2><p>점령 상태와 최근 변화를 확인합니다.</p></div></div>
+      <div class="store-admin-head simple-head"><div><h2>보스와 활동</h2></div></div>
 
       <section class="store-subsection game-current">
         <div class="store-section-head"><h3>현재 보스</h3><button id="clearBossBtn" class="text-btn" type="button">점령 해제</button></div>
@@ -304,27 +297,51 @@
       </section>
     </section>
 
+    <section class="store-admin-page" id="store-admin-promo">
+      <div class="store-admin-head"><div><h2>점령 화면 홍보</h2><p>손님이 이 매장을 점령하는 동안 보여줄 카드나 배너를 등록합니다.</p></div></div>
+      <section class="store-subsection"><div id="storePromoEditor"></div></section>
+    </section>
+
     <section class="store-admin-page" id="store-admin-comments">
-      <div class="store-admin-head"><div><span class="eyebrow">한마디</span><h2>한마디 관리</h2><p>고정, 숨김, 삭제와 신고 상태를 관리합니다.</p></div></div>
+      <div class="store-admin-head"><div><h2>한마디</h2></div></div>
       <section class="store-subsection">
-        <div class="store-section-head"><div><h3>매장 한마디</h3><p>최신순 · 고정 최대 3개</p></div><span id="storeCommentAdminCount">0개</span></div>
+        <div class="store-section-head"><div><h3>전체</h3><p>3개까지 고정할 수 있습니다.</p></div><span id="storeCommentAdminCount">0개</span></div>
         <div id="storeCommentAdminList" class="store-list"><div class="inline-status">불러오는 중…</div></div>
         <div id="storeCommentAdminPagination" class="store-action-row"></div>
       </section>
     </section>
 
     <section class="store-admin-page" id="store-admin-qr">
-      <div class="store-admin-head"><div><span class="eyebrow">QR</span><h2>점령 QR</h2><p>제휴 매장 방문자가 점령에 사용하는 QR입니다.</p></div></div>
+      <div class="store-admin-head"><div><h2>점령 QR</h2><p>손님이 이 QR을 찍으면 점령이 시작됩니다.</p></div></div>
       <section class="store-panel store-panel-flat">
         <div class="qr-display">
-          <img id="storeQrImage" class="qr-placeholder" width="240" height="240" alt="BiteBoss claim QR" />
+          <img id="storeQrImage" class="qr-placeholder" width="240" height="240" alt="매장 점령 QR" />
           <div class="qr-meta"><strong id="storeQrToken">-</strong><p id="storeQrLink">-</p><div class="store-action-row"><button id="copyQrBtn" class="primary-btn" type="button">링크 복사</button><button id="rotateQrBtn" class="secondary-btn" type="button">QR 재발급</button></div></div>
         </div>
       </section>
     </section>
 
     <section class="store-admin-page" id="store-admin-offers">
-      <div class="store-admin-head"><div><span class="eyebrow">혜택</span><h2>혜택 관리</h2><p>혜택을 등록하면 대상 사용자가 매장 상세에서 현장 인증 화면을 열 수 있습니다.</p></div></div>
+      <div class="store-admin-head"><div><h2>혜택</h2></div></div>
+      <section class="benefit-verify">
+        <div class="store-section-head"><h3>혜택 코드 확인</h3></div>
+        <p class="impact-status">손님이 보여준 8자리 코드를 입력하고, 혜택을 드릴 때 한 번만 처리하세요.</p>
+        <form id="benefitPassForm" class="benefit-pass-form">
+          <input id="benefitPassToken" class="input" type="text" maxlength="8" pattern="[A-Fa-f0-9]{8}" required aria-label="8자리 혜택 사용 코드" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8자리 코드" />
+          <button class="secondary-btn" type="submit">확인 및 사용 처리</button>
+        </form>
+        <div id="benefitPassResult" class="benefit-pass-result" role="status" aria-live="polite"></div>
+        <div class="store-section-head"><h3>최근 사용 처리</h3><span>최근 7일</span></div>
+        <div id="benefitRecentList" class="benefit-recent" aria-live="polite"></div>
+      </section>
+
+      <section class="store-subsection">
+        <div class="store-section-head"><h3>등록한 혜택</h3></div>
+        <div id="offerList" class="store-list"></div>
+      </section>
+
+      <section class="store-subsection">
+        <div class="store-section-head"><h3>혜택 추가</h3></div>
       <form id="offerForm" class="store-form compact">
         <label>혜택 이름<input name="title" class="input" required /></label>
         <label>상태<select name="status" class="input"><option value="active">진행중</option><option value="draft">준비중</option><option value="ended">종료</option></select></label>
@@ -332,20 +349,7 @@
         <label class="wide">설명<input name="description" class="input" /></label>
         <button class="primary-btn wide" type="submit">혜택 추가</button>
       </form>
-
-      <section class="benefit-verify">
-        <div class="store-section-head"><h3>혜택 사용 처리</h3><span>직원 확인</span></div>
-        <p class="impact-status">고객이 제시한 코드를 입력하고 혜택 제공 시 한 번만 사용 처리하세요. 점령 인증 화면은 사용 코드가 없는 별도 기능입니다.</p>
-        <form id="benefitPassForm" class="benefit-pass-form">
-          <input id="benefitPassToken" class="input" type="text" maxlength="8" pattern="[A-Fa-f0-9]{8}" required aria-label="8자리 혜택 사용 코드" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8자리 코드" />
-          <button class="secondary-btn" type="submit">확인 및 사용 처리</button>
-        </form>
-        <div id="benefitPassResult" class="benefit-pass-result" role="status" aria-live="polite"></div>
-        <div class="store-section-head"><h3>최근 사용 처리</h3><span>최근 7일 · 이 매장</span></div>
-        <div id="benefitRecentList" class="benefit-recent" aria-live="polite"></div>
       </section>
-
-      <div id="offerList" class="store-list"></div>
     </section>
   </main>
 </div>
@@ -354,7 +358,10 @@
   <p id="storeReportStatus" role="status" aria-live="polite"></p>
   <article id="storeReportContent" hidden><header><p class="report-brand">DASAFT · BITEBOSS</p><h2 id="storeReportTitle">월별 마케팅 성과 보고서</h2><h3 id="storeReportName"></h3><p id="storeReportPeriod"></p></header><div id="storeReportMetrics" class="report-metrics"></div><h3>일별 매장 상세 조회</h3><div id="storeReportChart" class="report-chart"></div><table class="report-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="storeReportRows"></tbody></table><h3>집계 기준 및 한계</h3><p id="storeReportNotes"></p><p>게임 방문의 달력 월별 원자료, 실제 방문객, 매출 및 혜택 사용률은 이 보고서에서 제공하지 않습니다. 저장 기록은 수집 연속성을 보장하지 않습니다.</p></article>
 </dialog>
-<script src="./dialog.js?v=1.0.8"></script>
-<script src="./store-admin.js?v=1.0.8"></script>
+<script src="./error-report.js?v=1.0.9"></script>
+<script src="./dialog.js?v=1.0.9"></script>
+<script src="./store-promo.js?v=1.0.9"></script>
+<script src="./store-profile.js?v=1.0.9"></script>
+<script src="./store-admin.js?v=1.0.9"></script>
 </body>
 </html>

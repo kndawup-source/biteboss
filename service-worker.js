@@ -1,4 +1,4 @@
-const BUILD = "1.0.8";
+const BUILD = "1.0.9";
 const CACHE_PREFIX = "biteboss-";
 const CACHE_NAME = `${CACHE_PREFIX}v${BUILD}`;
 const versioned = path => `${path}?v=${BUILD}`;
@@ -7,7 +7,12 @@ const SHELL = [
   "./",
   versioned("./index.html"),
   versioned("./styles.css"),
+  "./font-ui-1.woff2",
+  versioned("./error-report.js"),
   versioned("./dialog.js"),
+  versioned("./store-promo.js"),
+  versioned("./store-profile.js"),
+  versioned("./store-map-view.js"),
   versioned("./bootstrap.js"),
   versioned("./core-utils.js"),
   versioned("./runtime-api.js"),

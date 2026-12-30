@@ -6,7 +6,7 @@
 window.ADMIN_APP = Object.freeze({
   id:"biteboss",
   name:"BiteBoss",
-  common:{ dashboard:true, users:true, news:true, comments:true, brand:true, assets:true, maintenance:true },
+  common:{ dashboard:true, issues:true, users:true, news:true, comments:true, brand:true, assets:true, maintenance:true },
   modules:[
     { id:"stores", label:"매장", pages:[
       { id:"stores", label:"매장 관리" },

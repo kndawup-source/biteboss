@@ -21,9 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.8" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.9" } }
       })
     : null;
+
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.9");
 
   let session = null;
   let storeAccount = null;
@@ -217,7 +219,6 @@
     }
     accessibleStores = [currentStore];
 
-    renderStoreSelector();
     applyRoleUi();
     hideAuthGate();
     await refreshStore();
@@ -234,14 +235,6 @@
     $("#storeAdminApp")?.classList.remove("hidden");
   }
 
-  function renderStoreSelector(){
-    const select = $("#storeSelector");
-    if(!select) return;
-    select.innerHTML = `<option value="${escapeAttr(currentStore.id)}">${escapeHtml(currentStore.name)}</option>`;
-    select.value = currentStore.id;
-    select.disabled = true;
-  }
-
   function applyRoleUi(){
     $("#operatorAdminLink")?.classList.add("hidden");
   }
@@ -253,7 +246,11 @@
     $$(".store-admin-page").forEach(item => item.classList.remove("active"));
     page.classList.add("active");
     if(name === "comments") void loadStoreCommentAdmin(commentAdminPage);
+    if(name === "promo") mountStorePromo();
     window.scrollTo({ top:0, behavior:"smooth" });
+  }
+  function mountStorePromo(){
+    if(currentStore) BiteBossStorePromo.mount($("#storePromoEditor"), { client:storeSb, storeId:currentStore.id });
   }
   function bindNav(){
     $$(".store-admin-nav").forEach(btn => {
@@ -273,7 +270,7 @@
   }
 
   function bindActions(){
-    $("#storeLogoutBtn")?.addEventListener("click", async () => {
+    $$("[data-store-logout]").forEach(button => button.addEventListener("click", async () => {
       closeStoreReport();
       clearAllRedeemRequestIds();
       try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
@@ -281,7 +278,7 @@
       session = null;
       storeAccount = null;
       location.reload();
-    });
+    }));
     $("#clearBossBtn")?.addEventListener("click", releaseBoss);
     $("#storeUrlCopy")?.addEventListener("click", copyStoreUrl);
     $("#copyQrBtn")?.addEventListener("click", copyQr);
@@ -356,27 +353,22 @@
     renderOverview();
     void loadStorePerformance();
     renderStoreForm();
+    BiteBossStoreProfile.mount($("#storeProfileEditor"), { client:storeSb, storeId:currentStore.id });
+    if($("#store-admin-promo")?.classList.contains("active")) mountStorePromo();
     renderBoss();
-    setText("#storeSyncStatus", "server");
+    setText("#storeSyncStatus", "최신 상태");
   }
 
   function renderOverview(){
-    setText("#storeAdminTitle", currentStore.name || "내 매장");
-    setText("#storeSideName", currentStore.name || "Manager");
+    setText("#storeSideName", currentStore.name || "내 매장");
     setText("#storeMetricBoss", snapshot.current_boss_nickname || "보스 없음");
-    setText("#storeMetricClaims", snapshot.claims || 0);
-    setText("#storeMetricCheckins", snapshot.checkins || 0);
-    setText("#storeMetricExpire", snapshot.protected_until ? formatRemaining(snapshot.protected_until) : "-");
-    setText("#storeMetricPartner", partnershipLabel(currentStore.partnership_status));
+    setText("#storeMetricExpire", snapshot.protected_until ? `${formatRemaining(snapshot.protected_until)} 후 도전 가능` : snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다려요");
     const plan=String(currentStorePlan?.plan || "partner");
     const isPro=plan==="pro";
     setText("#storePlanName",isPro ? "PRO" : "PARTNER");
-    setText("#storePlanBadge",isPro ? "PRO" : "PARTNER");
     setText("#storePlanDescription",isPro
       ? "추천 노출과 상세 성과 분석을 사용할 수 있습니다."
-      : "매장 관리·혜택·사진·영상·고유주소와 기본 통계를 사용할 수 있습니다.");
-    $("#storePlanBadge")?.classList.toggle("is-pro",isPro);
-    $("#storePlanCard")?.classList.toggle("is-pro",isPro);
+      : "PRO에서는 방문한 회원, 다시 온 회원, 혜택 사용 횟수까지 볼 수 있습니다.");
     $("#storeAdminApp")?.classList.toggle("store-plan-pro",isPro);
     $("#storeAdminApp")?.classList.toggle("store-plan-partner",!isPro);
     $$("[data-pro-feature]").forEach(card=>{
@@ -399,9 +391,10 @@
     if(card){
       card.innerHTML = `
         <div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div>
-        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 보호 종료` : "현재 활성 Boss가 없습니다."}</p></div>
+        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 도전 가능` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다리고 있습니다.")}</p></div>
       `;
     }
+    $("#clearBossBtn")?.classList.toggle("hidden", !snapshot.protected_until);
   }
 
   function impactNumber(value){
@@ -412,12 +405,11 @@
   function showImpactMetric(id, value, previous, note){
     const n=impactNumber(value), p=impactNumber(previous);
     setText(`#${id}`, n===null ? "—" : n.toLocaleString("ko-KR"));
-    let delta=note || "—";
+    let delta=note || "";
     if(n!==null && p!==null){
       const diff=n-p;
       const signed=`${diff>0?"+":""}${diff.toLocaleString("ko-KR")}`;
-      const pct=p>0 ? ` (${diff>0?"+":""}${(100*diff/p).toLocaleString("ko-KR",{maximumFractionDigits:1})}%)` : " (직전 0건)";
-      delta=`직전 기간 대비 ${signed}${pct}`;
+      delta=diff===0 ? "지난 기간과 같음" : `지난 기간보다 ${signed}`;
     }
     setText(`#${id}Delta`,delta);
   }
@@ -425,7 +417,7 @@
     const chart=$("#impactTrendChart"), axis=$("#impactTrendAxis"), rows=$("#impactTrendRows"), details=$("#impactTrendDetails");
     if(!chart || !axis || !rows || !details) return;
     chart.replaceChildren(); axis.replaceChildren(); rows.replaceChildren(); details.hidden=true; details.open=false;
-    setText("#impactTrendScale","—"); setText("#impactTrendNote",note || "통계를 불러오는 중입니다.");
+    setText("#impactTrendNote",note || "불러오는 중입니다.");
     if(!Array.isArray(data?.daily) || data.daily.length!==days) return;
     const daily=data.daily.map(r=>({day:String(r?.day || ""),count:impactNumber(r?.account_days)}));
     if(daily.some(r=>!/^\d{4}-\d{2}-\d{2}$/.test(r.day))) return;
@@ -446,8 +438,7 @@
     chart.append(svg);
     for(const i of [0,Math.floor((days-1)/2),days-1]){const el=document.createElement("span");el.textContent=daily[i].day.slice(5);axis.append(el);}
     details.hidden=false;
-    setText("#impactTrendScale",values.length?`최대 ${Math.max(...values).toLocaleString("ko-KR")} 계정·일`:"기록 없음");
-    setText("#impactTrendNote",values.length?"회색: 기록 이력 이전 미확인 · 0: 저장 기록 없음 · 오늘은 진행 중":"아직 저장된 조회 기록이 없습니다. 미확인을 0으로 표시하지 않습니다.");
+    setText("#impactTrendNote",values.length ? `하루 최대 ${Math.max(...values).toLocaleString("ko-KR")}회${values.length<daily.length ? ". 회색은 기록을 시작하기 전입니다." : ""}` : "아직 본 기록이 없어요.");
   }
   async function loadStorePerformance(){
     if(!currentStore?.id) return;
@@ -460,31 +451,32 @@
     showImpactMetric("impactVisits",null,null,"불러오는 중");
     for(const key of ["impactUnique","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
     for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
-    renderImpactTrend(null,days); setText("#storeImpactStatus","통계를 불러오는 중입니다.");
+    renderImpactTrend(null,days); setText("#impactPeriod",`최근 ${days}일`); setText("#storeImpactStatus","불러오는 중입니다.");
     const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
     const [growth,detail,benefits,proMetrics]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841"),isPro?safeRpc("biteboss_store_benefit_performance_v850"):Promise.resolve(null),isPro?safeRpc("biteboss_store_pro_metrics_v102"):Promise.resolve(null)]);
     if(!stillCurrent()) return;
     const g=!growth?.error && growth?.data?.ok!==false ? growth?.data : null;
-    showImpactMetric("impactVisits",g?.visits,null,g ? "게임 서버 집계 · 비교 데이터 없음" : "집계 불러오기 실패");
+    showImpactMetric("impactVisits",g?.visits,null,g ? "" : "지금은 불러오지 못했어요");
     if(isPro){
       // PRO numbers come only from the PRO RPC (server checks plan and session).
       const p=!proMetrics?.error && proMetrics?.data?.ok===true ? proMetrics.data : null;
-      const proNote=p ? "게임 서버 집계 · 게임 계정 기준" : proMetrics?.data?.error==="PRO_REQUIRED" ? "PRO 이용 기간이 아닙니다" : "집계 불러오기 실패";
+      const proNote=p ? "" : proMetrics?.data?.error==="PRO_REQUIRED" ? "PRO 기간이 아님" : "불러오지 못함";
       showImpactMetric("impactUnique",p?.game_visit_accounts,null,proNote);
       showImpactMetric("impactRepeat",p?.repeat_game_visit_accounts,null,proNote);
       const b=!benefits?.error && benefits?.data?.ok===true ? benefits.data : null;
-      showImpactMetric("impactBenefits",b?.recorded_redemptions,null,b ? "신규 사용 확인 경로 기록 · 이전 기록 제외" : "혜택 집계 불러오기 실패");
+      showImpactMetric("impactBenefits",b?.recorded_redemptions,null,b ? "" : "불러오지 못함");
     }
     const d=!detail?.error && detail?.data?.ok===true ? detail.data : null;
     const comparable=d?.comparison_available===true;
-    const detailNote=d?(d.first_recorded_day?(d.first_recorded_day>d.start_date?"기간 일부 기록만 있음 · 비교 보류":"저장 기록 기준 · 비교 보류"):"아직 저장 기록 없음"):"집계 불러오기 실패";
+    const detailNote=d ? "" : "불러오지 못함";
     showImpactMetric("impactDetailDays",d?.account_days,comparable?d.previous_account_days:null,detailNote);
     showImpactMetric("impactDetailUsers",d?.unique_accounts,comparable?d.previous_unique_accounts:null,detailNote);
     showImpactMetric("impactDetailRepeat",d?.repeat_accounts,comparable?d.previous_repeat_accounts:null,detailNote);
-    renderImpactTrend(d,days,d?"일별 기록 없음":"일별 집계를 사용할 수 없습니다.");
+    renderImpactTrend(d,days,d?"아직 날짜별 기록이 없어요.":"지금은 불러오지 못했어요.");
     const guestDays=impactNumber(d?.anonymous_account_days);
-    const guestText=d?.metric_scope==="members" ? (guestDays===null?" 게스트 조회는 별도 집계되며 이 기간 기록이 없습니다.":` 게스트(익명) 계정 조회 ${guestDays.toLocaleString("ko-KR")}건은 위 수치에서 제외했으며 방문객·고유 인원이 아닙니다.`) : "";
-    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""} · 오늘 포함(미완료). 회원 계정 기준입니다.${guestText} 재조회는 기간 내 서로 다른 날에 2회 이상 조회한 계정입니다. 비교는 직전 동일 일수의 저장 기록 기준이며 수집 연속성을 보장하지 않습니다. 게임 방문은 서버 기간 합계이며 실제 방문·결제와 다릅니다.` : "상세 조회 통계를 사용할 수 없습니다. SQL 적용 여부와 매장 권한을 확인하세요.");
+    const guestText=d?.metric_scope==="members" && guestDays ? ` 로그인하지 않은 게스트가 본 ${guestDays.toLocaleString("ko-KR")}회는 빠져 있으며, 방문객·고유 인원이 아닙니다.` : "";
+    const partial=d?.first_recorded_day && d.first_recorded_day>d.start_date ? ` 기록은 ${d.first_recorded_day}부터 있습니다.` : "";
+    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""}, 오늘까지의 숫자입니다.${partial} 본 횟수는 한 회원이 하루에 여러 번 봐도 1회로 셉니다. 다시 본 회원은 다른 날에 두 번 이상 본 회원입니다.${guestText} 방문은 앱에 남은 기록이며 결제나 매출이 아닙니다.` : "지금은 숫자를 불러오지 못했습니다. 잠시 후 새로고침해 주세요. 계속되면 고객지원에 알려주세요.");
   }
 
   function clearStoreReport(){
@@ -557,7 +549,10 @@
       const index = part.indexOf("=");
       return index > 0 ? [part.slice(0,index).trim(), part.slice(index+1).trim()] : ["", ""];
     }).filter(([key]) => key));
+    const breakMatch = String(meta.break || "").match(/^(\d{2}:\d{2})-(\d{2}:\d{2})$/);
     return {
+      breakStart:breakMatch ? breakMatch[1] : "",
+      breakEnd:breakMatch ? breakMatch[2] : "",
       open:match ? match[1] : "",
       close:match ? match[2] : "",
       open24:meta.open24 === "1",
@@ -571,14 +566,19 @@
     const close = String(form.get("hours_close") || "").trim();
     const closedDays = form.getAll("closed_days").map(String).filter(day => STORE_DAY_KEYS.includes(day));
     const timePart = open24 ? "00:00 - 00:00" : (open && close ? `${open} - ${close}` : "");
-    if(!timePart && !closedDays.length) return "";
-    return [timePart, `open24=${open24 ? "1" : "0"}`, `closed=${closedDays.join(",")}`].filter(Boolean).join("|");
+    const breakStart = String(form.get("break_start") || "").trim();
+    const breakEnd = String(form.get("break_end") || "").trim();
+    const breakPart = breakStart && breakEnd ? `break=${breakStart}-${breakEnd}` : "";
+    if(!timePart && !closedDays.length && !breakPart) return "";
+    return [timePart, `open24=${open24 ? "1" : "0"}`, `closed=${closedDays.join(",")}`, breakPart].filter(Boolean).join("|");
   }
 
   function applyStoreHoursForm(form, value){
     const hours = parseStoreHours(value);
     if(form.elements.hours_open) form.elements.hours_open.value = hours.open;
     if(form.elements.hours_close) form.elements.hours_close.value = hours.close;
+    if(form.elements.break_start) form.elements.break_start.value = hours.breakStart;
+    if(form.elements.break_end) form.elements.break_end.value = hours.breakEnd;
     if(form.elements.hours) form.elements.hours.value = value || "";
     const open24 = form.elements.open_24h;
     if(open24) open24.checked = hours.open24;
@@ -621,6 +621,9 @@
     const form = new FormData(formEl);
     const socialFields = ["website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"];
     const social = {};
+    const breakStart = String(form.get("break_start") || ""), breakEnd = String(form.get("break_end") || "");
+    if(Boolean(breakStart) !== Boolean(breakEnd)) return alert("브레이크 타임의 시작과 종료를 모두 선택하세요.");
+    if(breakStart && breakStart === breakEnd) return alert("브레이크 타임의 시작과 종료를 다르게 선택하세요.");
     for(const key of socialFields){
       const raw = String(form.get(key) || "").trim();
       const normalized = normalizeExternalUrl(raw);
@@ -1107,7 +1110,7 @@
     if(!image) return;
     if(!link){
       image.removeAttribute("src");
-      image.alt = "QR unavailable";
+      image.alt = "QR을 표시할 수 없습니다";
       return;
     }
 
@@ -1158,7 +1161,7 @@
     const box = $("#bossDetail");
     if(!box) return;
     box.innerHTML = `
-      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : "현재 활성 Boss가 없습니다."}</p></div></article>
+      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다리고 있습니다.")}</p></div></article>
     `;
   }
 
@@ -1188,7 +1191,7 @@
 
     box.innerHTML = rows.map(item => {
       const role = String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
-      const audience = role === "boss" ? "Boss only" : role === "crew" ? "Crew + Boss" : "Everyone";
+      const audience = role === "boss" ? "보스만" : role === "crew" ? "크루 + 보스" : "모든 방문자";
 
       return `
         <article class="store-card">
@@ -1392,7 +1395,7 @@
         PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
         PASS_EXPIRED:"만료된 코드입니다.",
         OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
-        ROLE_CHANGED:"플레이어의 현재 보스·크루 상태가 변경되었습니다.",
+        ROLE_CHANGED:"손님의 현재 보스·크루 상태가 변경되었습니다.",
         INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
         NOT_AUTHORIZED:"해당 매장의 관리자 권한이 필요합니다.",
         RATE_LIMITED:"확인 요청이 많습니다. 잠시 후 다시 시도하세요.",

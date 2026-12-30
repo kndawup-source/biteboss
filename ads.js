@@ -174,10 +174,7 @@
       }
 
       bridge.activeBanner = homeCampaign;
-      if(bridge.takeoverUi){
-        if(takeoverCampaign) renderTakeoverAd(takeoverCampaign);
-        else hideTakeoverAd();
-      }
+      if(bridge.takeoverUi) renderTakeoverAd(takeoverCampaign);
       if(!homeCampaign){
         banner.classList.add("hidden");
         banner.removeAttribute("href");
@@ -217,7 +214,49 @@
       trackAdEvent(homeCampaign.id, "impression", bridge.adSessionKey, { store_id:homeCampaign.target_store_id || "", placement:"home", creative_id:homeCampaign.creative_id || `primary:${homeCampaign.id}` });
     }
 
+    // Store promotion: in a partner store the store's own promotion comes first;
+    // paid campaigns fill the slot only when the store has none.
+    const STORE_PROMO_TTL_MS=5*60*1000;
+    const STORE_PROMO_TIMEOUT_MS=2500;
+    const storePromoCache=new Map();
+
+    async function loadStorePromo(storeId){
+      const cached=storePromoCache.get(storeId);
+      if(cached && Date.now()-cached.at<STORE_PROMO_TTL_MS) return cached.promo;
+      let timer=0;
+      try{
+        const result=await Promise.race([
+          sb.rpc("biteboss_store_promo_public_v109",{p_store_id:storeId}),
+          new Promise((_,reject)=>{ timer=setTimeout(()=>reject(new Error("STORE_PROMO_TIMEOUT")),STORE_PROMO_TIMEOUT_MS); })
+        ]);
+        if(result.error) throw result.error;
+        storePromoCache.set(storeId,{at:Date.now(),promo:result.data || null});
+        return result.data || null;
+      }catch(error){
+        console.warn("BiteBoss store promo:",error);
+        return null;
+      }finally{ clearTimeout(timer); }
+    }
+
+    async function renderTakeoverAd(campaign=activeCampaignFor("takeover")){
+      const storeId=String(bridge.takeoverUi?.storeId || "");
+      const store=bridge.stores.find(item=>String(item.id)===storeId);
+      if(storeId && window.sb && String(store?.partnership_status || "partnered")==="partnered"){
+        const promo=await loadStorePromo(storeId);
+        if(String(bridge.takeoverUi?.storeId || "")!==storeId) return;
+        const node=(0, bridge.$)("#takeoverPromo");
+        if(promo && node && window.BiteBossStorePromo?.fill(node,promo)){
+          hideTakeoverAd();
+          (0, bridge.$)("#takeoverPromoSlot")?.classList.remove("hidden");
+          return;
+        }
+      }
+      (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
+      renderTakeoverCampaign(campaign);
+    }
+
     function hideTakeoverAd(){
+      (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
       const slot=(0, bridge.$)("#takeoverAdSlot");
       const link=(0, bridge.$)("#takeoverAdLink");
       const image=(0, bridge.$)("#takeoverAdImage");
@@ -226,7 +265,7 @@
       if(image){ image.removeAttribute("src"); image.onerror=null; }
     }
 
-    function renderTakeoverAd(campaign=activeCampaignFor("takeover")){
+    function renderTakeoverCampaign(campaign){
       const slot=(0, bridge.$)("#takeoverAdSlot");
       const link=(0, bridge.$)("#takeoverAdLink");
       const image=(0, bridge.$)("#takeoverAdImage");

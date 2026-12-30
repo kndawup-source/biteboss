@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.8" />
+  <meta name="biteboss-build" content="1.0.9" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -21,15 +21,13 @@
   <link rel="preconnect" href="https://gxwdnnrrtjvrphxpeiuq.supabase.co" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://unpkg.com" crossorigin />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet" />
+  <link rel="preload" href="/font-ui-1.woff2" as="font" type="font/woff2" crossorigin />
   <meta property="og:image" content="https://biteboss.dasaft.com/brand/share.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.8" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.8" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.9" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.9" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -74,31 +72,30 @@
 
   <main class="page" id="page-stores">
     <section class="inner-page challenge-page">
-      <header class="challenge-head">
-        <div class="challenge-head-title">
-          <h2>도전</h2>
-        </div>
-        <p>가까운 매장을 찾아 점령하세요.</p>
+      <header class="challenge-top">
+        <h2>도전</h2>
+        <button id="storeSearchOpen" class="challenge-icon" type="button" aria-label="매장 검색" aria-expanded="false" aria-controls="storeSearchBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
+        <button id="storeMapOpen" class="challenge-icon" type="button" aria-label="지도로 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg></button>
       </header>
-
-      <section class="takeover-command" aria-label="다음 도전 대상">
-        <button id="challengeNextCard" class="takeover-command-primary" type="button" aria-label="다음 목표 매장 정보 열기">
-          <span>다음 목표</span>
-          <strong id="challengeNextTarget">주변 매장 탐색 중</strong>
-          <small id="challengeNextMeta" class="hidden"></small>
-        </button>
-      </section>
-
-      <aside id="storesLoginNotice" class="challenge-login-note hidden" aria-label="로그인 안내">
-        <div><strong>현장 점령은 로그인 후 시작됩니다.</strong><span>매장 목록은 로그인 없이 둘러볼 수 있어요.</span></div>
-        <button id="storesLoginBtn" class="challenge-login-btn" type="button">로그인</button>
-      </aside>
-
-      <div class="search-box challenge-search">
-        <input id="storeSearch" class="input" type="search" aria-label="매장, 카테고리 또는 지역 검색" autocomplete="off" placeholder="매장 / 카테고리 / 지역 검색" />
+      <div id="storeSearchBox" class="challenge-search hidden">
+        <input id="storeSearch" class="input" type="search" aria-label="매장, 카테고리 또는 지역 검색" autocomplete="off" placeholder="매장이나 지역 이름" />
       </div>
 
+      <button id="challengeNextCard" class="challenge-hero" type="button" aria-label="다음 목표 매장 정보 열기">
+        <span class="challenge-hero-label">다음 목표</span>
+        <strong id="challengeNextTarget">주변 매장을 찾고 있어요</strong>
+        <small id="challengeNextMeta" class="hidden"></small>
+        <b id="challengeNextDistance" class="hidden"></b>
+        <i id="challengeNextCrown" class="challenge-hero-crown hidden" aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
+      </button>
+
+      <aside id="storesLoginNotice" class="challenge-login-line hidden" aria-label="로그인 안내">
+        <span>점령하려면 로그인이 필요해요.</span>
+        <button id="storesLoginBtn" type="button">로그인</button>
+      </aside>
+
       <section id="gamePulse" class="game-pulse hidden" aria-label="지금 할 일"></section>
+      <div class="store-filters" data-store-filters role="group" aria-label="매장 골라 보기"></div>
       <div id="storeList" class="store-list challenge-store-list"></div>
       <nav id="storePagination" class="list-pagination hidden" aria-label="매장 목록 페이지"></nav>
     </section>
@@ -106,7 +103,7 @@
 
   <main class="page" id="page-rank">
     <section class="inner-page">
-      <div class="inner-head rank-head"><h2>순위</h2><p>보스와 크루의 점령 기록을 확인하세요.</p></div>
+      <div class="inner-head rank-head"><h2>순위</h2></div>
       <section class="page-meter" aria-label="다음 레벨 진행">
         <div class="page-meter-row">
           <div><span>다음 레벨까지</span></div>
@@ -147,7 +144,12 @@
 
   <main class="page" id="page-profile">
     <section class="inner-page profile-page">
-      <div class="inner-head profile-page-head"><h2>프로필</h2><p>점령 기록과 크루 활동을 한 화면에서 관리합니다.</p></div>
+      <div class="inner-head profile-page-head"><h2>프로필</h2></div>
+      <section class="profile-guest-card" aria-label="로그인">
+        <h3>로그인하고 보스가 되어 보세요</h3>
+        <p>점령 기록과 레벨이 쌓이고, 크루도 만들 수 있어요.</p>
+        <div><button id="profileLoginBtn" type="button">로그인</button><button id="profileRegisterBtn" type="button">계정 만들기</button></div>
+      </section>
       <section class="profile-identity">
         <button id="profileAvatarButton" class="avatar profile-photo-btn" type="button" aria-label="프로필 사진 변경">
           <img id="profilePhoto" src="" alt="" />
@@ -209,13 +211,16 @@
       <section class="profile-settings" aria-label="설정 및 지원">
         <button id="addStoreBtn" class="profile-setting-row hidden" type="button"><span>매장 추가</span><span aria-hidden="true">›</span></button>
         <a class="profile-setting-row" data-app-page="./partners.html" href="/partners.html"><span>매장 제휴 안내</span><span aria-hidden="true">›</span></a>
-        <a class="profile-setting-row" data-app-page="./terms.html" href="/terms.html"><span>이용약관</span><span aria-hidden="true">›</span></a>
-        <a class="profile-setting-row" data-app-page="./location-terms.html" href="/location-terms.html"><span>위치기반서비스 이용약관</span><span aria-hidden="true">›</span></a>
-        <a id="privacyLink" class="profile-setting-row" href="/privacy-policy.html"><span>개인정보 처리방침</span><span aria-hidden="true">›</span></a>
         <a id="supportLink" class="profile-setting-row" href="/support.html"><span>고객지원</span><span aria-hidden="true">›</span></a>
         <button id="deleteAccountBtn" class="profile-setting-row profile-delete hidden" type="button"><span>계정 삭제</span><span aria-hidden="true">›</span></button>
         <button id="logoutBtn" class="profile-setting-row profile-logout hidden" type="button"><span>로그아웃</span><span aria-hidden="true">›</span></button>
       </section>
+      <footer class="app-footer company-info">
+        <strong class="app-footer-brand">BiteBoss</strong>
+        <dl data-company-info></dl>
+        <nav aria-label="약관 및 안내"><a data-app-page="./terms.html" href="/terms.html">이용약관</a><a id="privacyLink" class="is-strong" href="/privacy-policy.html">개인정보 처리방침</a><a data-app-page="./location-terms.html" href="/location-terms.html">위치기반서비스 이용약관</a></nav>
+        <p>매장 혜택과 상품은 각 매장이 제공합니다.<br>주변 매장 정보: 소상공인시장진흥공단 상가(상권)정보</p>
+      </footer>
     </section>
   </main>
 
@@ -223,7 +228,6 @@
   <section class="inner-page news-page">
     <div class="inner-head news-page-head">
       <h2 id="newsScreenTitle">소식</h2>
-      <p>BiteBoss의 공지와 이벤트, 업데이트를 전합니다.</p>
     </div>
 
     <section id="newsListView" class="news-list-view">
@@ -250,35 +254,44 @@
   </nav>
 </div>
 
-<section id="takeoverScreen" class="takeover-screen hidden" aria-live="polite" aria-atomic="true">
-  <div class="takeover-screen-inner">
-    <div class="takeover-topline">
-      <span>BiteBoss</span>
-      <span>진행 중</span>
+<section id="storeMapView" class="store-map-view hidden" aria-label="매장 지도">
+  <div id="storeMapCanvas" class="store-map-canvas"></div>
+  <div class="store-map-top">
+    <div class="store-filters" data-store-filters role="group" aria-label="지도에서 골라 보기"></div>
+    <button id="storeMapSearch" class="store-map-search hidden" type="button">이 지역에서 찾기</button>
+  </div>
+  <div class="store-map-bottom">
+    <div class="store-map-controls">
+      <button id="storeMapLocate" class="store-map-locate" type="button" aria-label="내 위치로 이동"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2.5V7M12 17v4.5M2.5 12H7M17 12h4.5"/></svg></button>
+      <button id="storeMapClose" class="store-map-toggle" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>목록 보기</button>
     </div>
+    <button id="storeMapCard" class="store-map-card hidden" type="button"></button>
+  </div>
+</section>
+
+<section id="takeoverScreen" class="takeover-screen hidden" aria-live="polite" aria-atomic="true">
+  <div class="takeover-flood" aria-hidden="true"></div>
+  <div class="takeover-screen-inner">
     <div class="takeover-title-block">
       <span id="takeoverEyebrow" class="takeover-eyebrow">점령 중</span>
       <strong id="takeoverStoreName" class="takeover-store-name">매장</strong>
+      <span id="takeoverRival" class="takeover-rival"></span>
     </div>
+    <aside id="takeoverPromoSlot" class="takeover-promo-slot hidden" aria-label="매장 소식"><div id="takeoverPromo"></div></aside>
     <aside id="takeoverAdSlot" class="takeover-ad-slot hidden" aria-label="점령 대기 광고">
-      <div class="takeover-ad-meta">
-        <span class="takeover-ad-brand"><span class="ad-store-profile"><img id="takeoverAdProfileImage" class="hidden" src="" alt=""/><span id="takeoverAdProfileFallback" class="ad-store-profile-fallback">B</span></span><span>AD</span></span>
-        <span id="takeoverAdAdvertiser">광고</span>
-      </div>
-      <a id="takeoverAdLink" class="takeover-ad-link" rel="sponsored noopener noreferrer">
-        <img id="takeoverAdImage" class="takeover-ad-image" src="" alt=""/>
+      <a id="takeoverAdLink" class="takeover-ad-link" target="_blank" rel="sponsored noopener noreferrer">
+        <img id="takeoverAdImage" class="takeover-ad-image" src="" alt=""/><span class="takeover-ad-badge">광고</span>
       </a>
     </aside>
     <div class="takeover-count-wrap">
-      <div id="takeoverCount" class="takeover-count">00:20</div>
-      <div class="takeover-count-rule" aria-hidden="true"></div>
+      <div id="takeoverCount" class="takeover-count" aria-live="off">00:20</div>
     </div>
     <div class="takeover-bottom">
       <div class="takeover-bottom-grid">
-        <p id="takeoverStatus" class="takeover-status">매장 안에서 위치를 유지하세요.</p>
+        <p id="takeoverStatus" class="takeover-status">매장 안에 머물러 주세요.</p>
       </div>
       <div class="takeover-progress" aria-hidden="true"><span id="takeoverProgressBar"></span></div>
-      <button id="takeoverCancelBtn" class="takeover-cancel" type="button">점령 취소</button>
+      <button id="takeoverCancelBtn" class="takeover-cancel" type="button">취소</button>
     </div>
   </div>
 </section>
@@ -314,7 +327,12 @@
   </div>
 </div>
 
-<script src="/dialog.js?v=1.0.8"></script>
-<script src="/bootstrap.js?v=1.0.8"></script>
+<script src="/error-report.js?v=1.0.9"></script>
+<script src="/dialog.js?v=1.0.9"></script>
+<script src="/store-promo.js?v=1.0.9"></script>
+<script src="/store-profile.js?v=1.0.9"></script>
+<script src="/store-map-view.js?v=1.0.9"></script>
+<script src="/legal-page.js?v=1.0.9"></script>
+<script src="/bootstrap.js?v=1.0.9"></script>
 </body>
 </html>

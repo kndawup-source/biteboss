@@ -9,7 +9,7 @@
       capture_cooldown_minutes:60,
       gps_radius_m:50,
       max_location_accuracy_m:100,
-      gps_dwell_seconds:120,
+      gps_dwell_seconds:30,
       gps_presence_ping_seconds:10,
       gps_nearby_refresh_distance_m:80,
       gps_nearby_refresh_min_seconds:12,

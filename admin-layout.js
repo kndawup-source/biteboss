@@ -3,7 +3,7 @@
   "use strict";
   // 공통 메뉴의 이름과 순서는 앱마다 같아야 하므로 여기에서 고정합니다.
   const HEAD = [
-    { id:"overview", label:"현황", pages:[{ id:"dashboard", label:"서비스 현황" }] },
+    { id:"overview", label:"현황", pages:[{ id:"dashboard", label:"서비스 현황" }, { id:"issues", label:"확인할 일" }] },
     { id:"members", label:"회원", pages:[{ id:"users", label:"회원 관리" }] },
     { id:"content", label:"콘텐츠", pages:[{ id:"news", label:"소식" }, { id:"comments", label:"댓글·신고" }] }
   ];

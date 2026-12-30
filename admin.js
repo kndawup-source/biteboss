@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.8" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.9" } }
       })
     : null;
 
@@ -37,6 +37,8 @@
     "biteboss_admin_billing_receipt_v880",
     "biteboss_admin_billing_receipt_adjust_v101",
     "biteboss_admin_store_plans_v102",
+    "biteboss_admin_issues_v109",
+    "biteboss_admin_issue_resolve_v109",
     "biteboss_admin_store_plan_get_v102",
     "biteboss_admin_store_plan_save_v102",
     "biteboss_admin_contract_save_v102",
@@ -551,6 +553,7 @@
     if(page === "ad-performance") await loadAds();
     if(page === "partner-requests") await loadPartnerRequests();
     if(page === "comments") await loadAdminComments();
+    if(page === "issues") await BiteBossIssues.load(adminRpc, () => Promise.all([loadStores(), loadDashboard()]));
   }
 
 
@@ -2538,6 +2541,11 @@
     renderAdminMenu(bundle.menu || []);
     renderAdminOffers(bundle.offers || []);
     renderAdminPartnerPromotion(store);
+    const promoAllowed = Boolean(store.id) && store.partnership_status === "partnered" && String(store.status || "active") === "active";
+    $("#adminStorePromoSection")?.classList.toggle("hidden", !promoAllowed);
+    $("#adminStoreProfileSection")?.classList.toggle("hidden", !promoAllowed);
+    if(promoAllowed) BiteBossStoreProfile.mount($("#adminStoreProfileEditor"), { client:adminSb, storeId:store.id });
+    if(promoAllowed) BiteBossStorePromo.mount($("#adminStorePromoEditor"), { client:adminSb, storeId:store.id });
     $("#adminStoreEditorLoading")?.classList.add("hidden");
     $("#adminStoreEditorBody")?.classList.remove("hidden");
   }
