@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.16";
+  const BITEBOSS_BUILD = "1.0.17";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1039,7 +1039,7 @@
     $("#rankList")?.addEventListener("keydown", openTerritoryStoresFromRank);
 
     $("#organizationPanelOpen")?.addEventListener("click", event => {
-      if(event.target.closest("button,a,input,select,textarea,label")) return;
+      if(event.target.closest("button,a,input,select,textarea,label,summary")) return;
       if(event.target.closest("[data-player-profile],[data-transfer-leader],[data-kick-member]")) return;
       if(!organization?.id) return;
       openCurrentOrganizationDetail();
@@ -1798,8 +1798,8 @@
     const distance = Number.isFinite(Number(store.distance_m)) ? formatDistance(store.distance_m) : "";
     const place = shortPlace(store);
     const protectionSummary = protectedNow ? "보호 중" : "";
-    // Near stores share the same district, so the distance replaces it.
-    const details = [categoryLabel(store.category), distance ? "" : place, protectionSummary].filter(Boolean).join(" · ");
+    // One fact per line: who holds it, or what kind of place it is.
+    const details = [bossExists ? "" : categoryLabel(store.category), protectionSummary].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
     const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
@@ -1827,7 +1827,7 @@
             ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
           </div>
         </div>
-        <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : distance ? `<b>${escapeHtml(distance)}</b>` : ""}</div>
+        <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : `<b>${escapeHtml(distance || place)}</b>`}</div>
       </article>
     `;
   }
@@ -2228,8 +2228,9 @@
     const bossName = storeBossName({ current_boss_nickname:game.boss_nickname
       || (arena.ok ? arena.current_boss_nickname : storeBossName(store) || data.listed_boss?.name) });
     const bossExists = Boolean(game.boss_user_id || bossName);
-    const bossOrganizationAvatar = String(orgStatus.boss_organization_avatar_url || "").trim();
-    const bossAvatar = bossOrganizationAvatar || arena.current_boss_avatar_url || store.current_boss_avatar_url || "";
+    // The boss is a person: their own face and name, with the crew as a small line below.
+    const bossCrewName = String(orgStatus.boss_organization_name || arena.current_crew_name || "").trim();
+    const bossAvatar = arena.current_boss_avatar_url || store.current_boss_avatar_url || "";
     const myRole = String(game.my_role || "visitor");
     const isBoss = myRole === "boss";
     const seat = { ...store, current_boss_nickname:bossName || (bossExists ? "보스" : ""), current_boss_avatar_url:bossExists ? bossAvatar || data.listed_boss?.avatar || "" : "" };
@@ -2593,7 +2594,7 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong></span>
+            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong>${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)} 크루</span>` : ""}</span>
             ${seatState ? `<em>${escapeHtml(seatState)}</em>` : ""}
           </div>
         ${managedStoreHtml}
@@ -5750,7 +5751,7 @@
     setText(
       "#organizationRole",
       hasOrg
-        ? (organization.is_leader ? "개설자" : "멤버")
+        ? [organization.is_leader ? "내가 만든 크루" : "", `멤버 ${Number(organization.member_count || 0)}명`, `점령지 ${Number(organization.territory_count || 0)}곳`].filter(Boolean).join(" · ")
         : cooldownActive && cooldownUntil
           ? `다시 가입하기까지 ${formatRemaining(cooldownUntil)}`
           : ""
@@ -5758,8 +5759,7 @@
     const roleEl = $("#organizationRole");
     if(roleEl) roleEl.classList.toggle("hidden", !hasOrg && !cooldownActive);
 
-    setText("#organizationMembers", hasOrg ? Number(organization.member_count || 0) : 0);
-    setText("#organizationTerritory", hasOrg ? Number(organization.territory_count || 0) : 0);
+    $("#crewManage")?.classList.toggle("hidden", !hasOrg);
 
     const crewAvatarButton = $("#organizationAvatarButton");
     const crewAvatarImage = $("#organizationAvatarImage");
@@ -5907,12 +5907,6 @@
             </article>
           `;
         }).join("");
-        memberBox.insertAdjacentHTML("afterbegin", `
-          <div class="organization-member-list-head">
-            <span>멤버</span>
-            <strong>${organizationMembers.length}명</strong>
-          </div>
-        `);
       }else{
         memberBox.innerHTML = "";
       }

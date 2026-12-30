@@ -6,9 +6,7 @@
     { id:"all", label:"전체", test:() => true },
     { id:"empty", label:"미점령", test:store => !hasBoss(store) },
     { id:"boss", label:"점령 중", test:store => hasBoss(store) },
-    { id:"benefit", label:"혜택", test:store => hasBenefit(store) },
-    { id:"restaurant", label:"음식점", test:store => store.category === "restaurant" },
-    { id:"cafe", label:"카페", test:store => store.category === "cafe" }
+    { id:"benefit", label:"혜택", test:store => hasBenefit(store) }
   ]);
   const MAX_RADIUS_M = 3000;
   const MAX_ROWS = 100;

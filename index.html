@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.16" />
+  <meta name="biteboss-build" content="1.0.17" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.16" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.16" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.17" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.17" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -95,8 +95,7 @@
       </aside>
 
       <section id="gamePulse" class="game-pulse hidden" aria-label="지금 할 일"></section>
-      <section class="panel-card" aria-label="매장 목록">
-      <h3 class="panel-title">매장</h3>
+      <section class="page-sheet" aria-label="매장 목록">
       <div class="store-filters" data-store-filters role="group" aria-label="매장 골라 보기"></div>
       <div id="storeList" class="store-list challenge-store-list"></div>
       <nav id="storePagination" class="list-pagination hidden" aria-label="매장 목록 페이지"></nav>
@@ -115,7 +114,7 @@
         <div class="page-meter-track"><span id="rankMeterBar"></span></div>
       </section>
       <section id="myRankSummary" class="my-rank-summary hidden" aria-label="내 순위"></section>
-      <section class="panel-card" aria-label="순위 목록">
+      <section class="page-sheet" aria-label="순위 목록">
       <div class="rank-tabs rank-type-tabs" role="group" aria-label="순위 종류">
         <button class="chip active" data-rank="players" type="button">사용자</button>
         <button class="chip" data-rank="organizations" type="button">크루</button>
@@ -174,6 +173,7 @@
       </section>
       </section>
 
+      <div class="page-sheet">
       <section id="organizationPanelOpen" class="organization-panel crew-panel" aria-label="크루">
         <h3 class="profile-section-title">크루</h3>
         <div class="organization-panel-head">
@@ -186,17 +186,16 @@
             <small id="organizationRole" class="hidden"></small>
           </div>
         </div>
-        <div class="organization-stats">
-          <div><span>멤버</span><strong id="organizationMembers">0</strong></div>
-          <div><span>점령지</span><strong id="organizationTerritory">0</strong></div>
-        </div>
-        <div id="organizationMemberList" class="organization-member-list hidden"></div>
         <div class="organization-actions crew-actions">
           <button id="createOrganizationBtn" class="crew-primary-action" type="button">보스가 되어 크루 만들기</button>
           <button id="foundIndependentOrganizationBtn" class="crew-secondary-action hidden" type="button">내 크루 만들기</button>
           <button id="inviteOrganizationMemberBtn" class="crew-primary-action hidden" type="button">QR로 초대</button>
-          <button id="leaveOrganizationBtn" class="crew-text-action danger-text hidden" type="button">크루 탈퇴</button>
         </div>
+        <details id="crewManage" class="crew-manage hidden">
+          <summary>멤버 보기</summary>
+          <div id="organizationMemberList" class="organization-member-list"></div>
+          <button id="leaveOrganizationBtn" class="crew-text-action danger-text hidden" type="button">크루 탈퇴</button>
+        </details>
       </section>
 
       <section id="organizationInvites" class="organization-invites hidden" aria-label="받은 크루 초대"></section>
@@ -231,6 +230,7 @@
         <nav aria-label="약관 및 안내"><a data-app-page="./terms.html" href="/terms.html">이용약관</a><a id="privacyLink" class="is-strong" href="/privacy-policy.html">개인정보 처리방침</a><a data-app-page="./location-terms.html" href="/location-terms.html">위치기반서비스 이용약관</a></nav>
         <p>매장 혜택과 상품은 각 매장이 제공합니다.<br>주변 매장 정보: 소상공인시장진흥공단 상가(상권)정보</p>
       </footer>
+      </div>
     </section>
   </main>
 
@@ -240,7 +240,7 @@
       <h2 id="newsScreenTitle">소식</h2>
     </div>
 
-    <section id="newsListView" class="news-list-view panel-card">
+    <section id="newsListView" class="news-list-view page-sheet">
       <nav class="news-filters" aria-label="소식 카테고리">
         <button class="active" type="button" data-news-filter="ALL">전체</button>
         <button type="button" data-news-filter="NOTICE">공지</button>
@@ -252,7 +252,7 @@
       <div id="newsList" class="news-list"></div>
       <nav id="newsPagination" class="list-pagination news-pagination hidden" aria-label="소식 페이지"></nav>
     </section>
-    <section id="newsDetail" class="news-detail hidden"></section>
+    <section id="newsDetail" class="news-detail page-sheet hidden"></section>
   </section>
 </main>
 
@@ -342,13 +342,13 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.0.16"></script>
-<script src="/dialog.js?v=1.0.16"></script>
-<script src="/store-promo.js?v=1.0.16"></script>
-<script src="/store-profile.js?v=1.0.16"></script>
-<script src="/map-engine.js?v=1.0.16"></script>
-<script src="/store-map-view.js?v=1.0.16"></script>
-<script src="/legal-page.js?v=1.0.16"></script>
-<script src="/bootstrap.js?v=1.0.16"></script>
+<script src="/error-report.js?v=1.0.17"></script>
+<script src="/dialog.js?v=1.0.17"></script>
+<script src="/store-promo.js?v=1.0.17"></script>
+<script src="/store-profile.js?v=1.0.17"></script>
+<script src="/map-engine.js?v=1.0.17"></script>
+<script src="/store-map-view.js?v=1.0.17"></script>
+<script src="/legal-page.js?v=1.0.17"></script>
+<script src="/bootstrap.js?v=1.0.17"></script>
 </body>
 </html>

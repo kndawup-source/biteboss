@@ -1525,8 +1525,7 @@ body.user-app .page .organization-panel.is-empty #organizationName{font-size:14p
 
 /* ==== Dasaft look: grey page, white round cards, one dark panel, floating menu ==== */
 body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#f4f4f2;--panel:#16151a;background:#f4f4f2}
-.panel-card,.page .organization-panel,.page :is(.profile-recent-activity-section,.profile-comment-section),.page .profile-settings,.page .profile-guest-card{margin:12px 0 0!important;padding:20px 18px!important;border:0!important;border-radius:24px!important;background:#fff!important;box-shadow:none!important}
-.panel-title{margin:0 0 14px;font-size:16px;line-height:1.35;font-weight:800;letter-spacing:-.03em}
+.page-sheet,.page .organization-panel,.page :is(.profile-recent-activity-section,.profile-comment-section),.page .profile-settings,.page .profile-guest-card{margin:12px 0 0!important;padding:20px 18px!important;border:0!important;border-radius:24px!important;background:#fff!important;box-shadow:none!important}
 /* floating menu */
 .bottom-nav{left:50%;right:auto;bottom:calc(12px + var(--safe-bottom));width:min(calc(100% - 36px),644px);height:62px;padding:0 6px;transform:translateX(-50%);border:0;border-radius:26px;background:rgba(22,21,26,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .bottom-nav .nav-btn{color:#8f8f97}
@@ -1535,18 +1534,18 @@ body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#f4f4f2;--pa
 body.user-app .page{padding-bottom:calc(110px + var(--safe-bottom))}
 .app-note{bottom:calc(88px + var(--safe-bottom))}
 /* one kind of switch: grey track, white pill */
-.panel-card .store-filters,.panel-card .rank-tabs.rank-type-tabs,.panel-card .news-filters,.modal .crew-detail-tabs{position:static;display:flex;gap:0;margin:0 0 8px;padding:4px;border:0;border-radius:16px;background:#f4f4f2;overflow:visible}
-.panel-card .store-filters button,.panel-card .rank-tabs.rank-type-tabs .chip,.panel-card .news-filters button,.modal .crew-detail-tab{flex:1 1 auto;min-height:40px;padding:0 2px;border:0;border-radius:12px;background:none;color:#77777f;font-size:13px;font-weight:600}
-.panel-card .store-filters button[aria-pressed="true"],.panel-card .rank-tabs.rank-type-tabs .chip.active,.panel-card .news-filters button.active,.modal .crew-detail-tab.active{background:#fff;color:#111;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-.panel-card .store-filters button[aria-pressed="true"]::after,.panel-card .rank-tabs.rank-type-tabs .chip.active::after{display:none}
-.panel-card .rank-tabs.rank-period-tabs{display:flex;justify-content:flex-start;gap:16px;width:auto;margin:6px 0 4px;padding:0 4px;background:none}
-.panel-card .rank-tabs.rank-period-tabs .chip{flex:none;min-height:36px;padding:0;background:none;box-shadow:none;color:#8a8a92;font-size:13px;font-weight:500}
-.panel-card .rank-tabs.rank-period-tabs .chip.active{color:#111;font-weight:700}
+.page-sheet .store-filters,.page-sheet .rank-tabs.rank-type-tabs,.page-sheet .news-filters,.modal .crew-detail-tabs{position:static;display:flex;gap:0;margin:0 0 8px;padding:4px;border:0;border-radius:16px;background:#f4f4f2;overflow:visible}
+.page-sheet .store-filters button,.page-sheet .rank-tabs.rank-type-tabs .chip,.page-sheet .news-filters button,.modal .crew-detail-tab{flex:1 1 auto;min-height:40px;padding:0 2px;border:0;border-radius:12px;background:none;color:#77777f;font-size:13px;font-weight:600}
+.page-sheet .store-filters button[aria-pressed="true"],.page-sheet .rank-tabs.rank-type-tabs .chip.active,.page-sheet .news-filters button.active,.modal .crew-detail-tab.active{background:#fff;color:#111;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.page-sheet .store-filters button[aria-pressed="true"]::after,.page-sheet .rank-tabs.rank-type-tabs .chip.active::after{display:none}
+.page-sheet .rank-tabs.rank-period-tabs{display:flex;justify-content:flex-start;gap:16px;width:auto;margin:6px 0 4px;padding:0 4px;background:none}
+.page-sheet .rank-tabs.rank-period-tabs .chip{flex:none;min-height:36px;padding:0;background:none;box-shadow:none;color:#8a8a92;font-size:13px;font-weight:500}
+.page-sheet .rank-tabs.rank-period-tabs .chip.active{color:#111;font-weight:700}
 .store-map-top .store-filters{padding:4px;border-radius:18px}
 .store-map-top .store-filters button{min-height:40px;border-radius:14px;font-size:13px;font-weight:600}
 .store-map-top .store-filters button[aria-pressed="true"]{background:#16151a;color:#fff}
 .store-map-top .store-filters button[aria-pressed="true"]::after{display:none}
-@media(max-width:360px){.panel-card .store-filters button,.panel-card .rank-tabs.rank-type-tabs .chip,.panel-card .news-filters button{font-size:12px;letter-spacing:-.04em}}
+@media(max-width:360px){.page-sheet .store-filters button,.page-sheet .rank-tabs.rank-type-tabs .chip,.page-sheet .news-filters button{font-size:12px;letter-spacing:-.04em}}
 /* next target */
 .challenge-top{margin-bottom:14px}
 .challenge-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto 1fr auto;align-items:start;min-height:214px;padding:20px;border-radius:28px}
@@ -1563,14 +1562,14 @@ body.user-app .page{padding-bottom:calc(110px + var(--safe-bottom))}
 .challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide{border-radius:20px;background:#fff!important}
 .challenge-page .game-pulse-item.is-partner-banner{padding:14px 16px}
 .challenge-search .input{background:#fff}
-.panel-card .challenge-store-list .store-card:last-child,.panel-card .store-list>:last-child{border-bottom:0}
+.page-sheet .challenge-store-list .store-card:last-child,.page-sheet .store-list>:last-child{border-bottom:0}
 /* rank */
 body.user-app #page-rank .my-rank-summary{margin:0;padding:18px;border-radius:24px;background:#16151a!important;color:#fff}
 body.user-app #page-rank .my-rank-copy b,body.user-app #page-rank .my-rank-summary .my-rank-position{color:#fff}
 body.user-app #page-rank .my-rank-copy small,body.user-app #page-rank .my-rank-summary .my-rank-position.is-out{color:#a4a4ac}
 body.user-app #page-rank .my-rank-summary .my-rank-position{font-size:26px}
 #page-rank .my-rank-summary .boss-avatar-fallback{background:#2c2b32;color:#fff}
-#page-rank .panel-card .rank-list{margin:0;padding:0;background:none}
+#page-rank .page-sheet .rank-list{margin:0;padding:0;background:none}
 /* profile: white on top, dark figures below, like one object */
 .profile-top{overflow:hidden;border-radius:24px;background:#fff}
 #page-profile.is-guest .profile-top{display:none}
@@ -1586,7 +1585,7 @@ body.user-app .page .profile-section-title,body.user-app .page .profile-record-s
 .page .app-footer{padding:20px 4px 8px;border-top:0}
 .page .profile-guest-card{margin-top:0!important}
 /* news */
-.news-page .panel-card{margin-top:0!important}
+.news-page .page-sheet{margin-top:0!important}
 .news-page .news-detail:not(.hidden){padding:20px 18px;border-radius:24px;background:#fff}
 /* store sheet */
 .modal.store-detail-modal .modal-card,.store-detail-modal .store-bar{background:#f4f4f2}
@@ -1671,3 +1670,81 @@ body.user-app #page-rank .my-rank-summary .my-rank-position:not(.is-out){color:v
 body.user-app .page .profile-top .profile-game-stats .stat-card span{color:#6b6b73}
 .challenge-hero .challenge-hero-crown,.challenge-hero .challenge-hero-crown svg{width:168px;height:168px}
 .challenge-hero .challenge-hero-crown{right:-12px;top:-16px}
+
+/* ==== Fewer boxes: one highlight card on grey, then one white sheet to the edges ==== */
+:is(#page-stores,#page-rank,#page-profile,#newsScreen).page{padding-bottom:0}
+body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0}
+:is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page>*{flex:none}
+.page .page-sheet,.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){flex:1 0 auto!important;margin:20px -18px 0!important;padding:22px 20px calc(108px + var(--safe-bottom))!important;border-radius:28px 28px 0 0!important;background:#fff!important}
+.news-page .page-sheet{margin-top:0!important}
+.page .page-sheet.hidden{display:none}
+.page-sheet .store-filters,.page-sheet .rank-tabs.rank-type-tabs,.page-sheet .news-filters{margin-bottom:12px}
+.page-sheet :is(.store-filters button,.rank-tabs.rank-type-tabs .chip,.news-filters button){font-size:14px}
+/* rows breathe; faces do the separating, not lines */
+.page-sheet .challenge-store-list .store-card{min-height:72px;padding:12px 0;border:0}
+.page-sheet .challenge-store-list .store-card-main{gap:14px;grid-template-columns:48px minmax(0,1fr)}
+.page-sheet .challenge-store-list .boss-mark{width:48px;height:48px}
+body.user-app .page-sheet .challenge-store-list .store-card-name{font-size:16px}
+body.user-app .page-sheet .challenge-store-list .store-card-meta{margin-top:2px;font-size:13px;color:#77777f}
+body.user-app .page-sheet .challenge-store-list .store-card-boss{color:#77777f;font-weight:400}
+body.user-app .page-sheet .challenge-store-list .store-card-boss.is-mine{color:var(--accent);font-weight:600}
+.page-sheet .store-card-side b{font-size:13px;color:#77777f}
+.page-sheet .rank-list .rank-card,.page-sheet .rank-list .rank-card+.rank-card{min-height:68px;border:0}
+body.user-app .page-sheet .rank-list .rank-card strong{font-size:16px}
+/* next target: shorter, so the red is not empty */
+.challenge-hero{min-height:172px;padding:20px 22px}
+.challenge-hero .challenge-hero-crown,.challenge-hero .challenge-hero-crown svg{width:140px;height:140px}
+.challenge-hero .challenge-hero-crown{right:-8px;top:-14px}
+.challenge-hero:disabled{min-height:0}
+/* profile */
+.page .page-sheet>:is(.organization-panel,.profile-recent-activity-section,.profile-comment-section,.profile-settings){margin:0 0 36px!important;padding:0!important;border-radius:0!important;background:none!important}
+body.user-app .page :is(.profile-section-title,.profile-record-section h3){font-size:18px}
+.page .profile-top .profile-identity{padding:20px 20px 14px}
+body.user-app .page .profile-top .profile-identity h3{font-size:24px}
+.page .profile-top .profile-game-stats{margin:0 20px;padding:14px 0 20px;border-top:0}
+.page .profile-top .profile-game-stats .stat-card{justify-items:start;text-align:left}
+body.user-app .page .organization-panel-head strong{font-size:17px}
+body.user-app .page .organization-panel-head small{font-size:13px;color:#6b6b73}
+.page .crew-actions:not(:has(>:not(.hidden))){display:none}
+.crew-manage{margin-top:4px}
+.crew-manage summary{display:flex;align-items:center;justify-content:center;min-height:48px;color:#6b6b73;font-size:14px;cursor:pointer;list-style:none}
+.crew-manage summary::-webkit-details-marker{display:none}
+.crew-manage summary::after{content:"";width:6px;height:6px;margin:-3px 0 0 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.crew-manage[open] summary::after{margin-top:3px;transform:rotate(225deg)}
+.crew-manage summary:focus-visible{outline:2px solid #111;border-radius:12px}
+.crew-manage .organization-member-list{margin-top:0!important}
+.crew-manage .organization-member-row{border-top:0!important}
+.crew-manage #leaveOrganizationBtn{display:block;width:100%;min-height:44px;margin-top:8px;color:#6b6b73;background:none;font-size:13px;text-align:center}
+.crew-manage #leaveOrganizationBtn.hidden{display:none}
+.page .page-sheet .app-footer{margin-top:0;padding:24px 0 0;border-top:1px solid #f0f0ee}
+/* store sheet: white, no boxes but the boss */
+body.user-app .modal.store-detail-modal:not(.victory-modal,.scanner-modal) .modal-card,.store-detail-modal .store-bar{background:#fff}
+.store-detail-modal .store-detail-head{padding:4px 0 0!important;border-radius:0!important;background:none!important}
+body.user-app .store-detail-modal .store-detail-identity-copy>strong{font-size:24px}
+body.user-app .store-detail-modal .store-detail-identity-copy p{font-size:14px}
+.store-detail-modal .store-quick{margin:20px 0 0;padding:0;border:0}
+.store-detail-modal .store-quick>*,.store-detail-modal .store-quick>*+*{gap:8px;border:0}
+.store-detail-modal .store-quick svg{box-sizing:border-box;width:48px;height:48px;padding:13px;border-radius:50%;background:#f4f4f2}
+.store-detail-modal .boss-strip,.store-detail-modal .boss-strip.is-empty{margin-top:20px;background:#f4f4f2}
+.store-detail-modal .boss-strip.is-mine{margin-top:20px}
+.store-detail-modal .boss-strip.is-empty .boss-mark{background:#fff}
+.boss-strip-crew{font-size:13px;line-height:1.4;color:#6b6b73}
+.boss-strip.is-mine .boss-strip-crew{color:#fff}
+.store-detail-modal .partner-benefits{margin-top:0!important;padding:22px 2px 6px!important;border-radius:0!important;background:none!important}
+.store-detail-modal .owner-store-status{margin:0!important;padding:18px 2px 0!important;border-radius:0!important;background:none!important}
+.store-detail-modal .store-tabs{top:28px;margin:16px -20px 0;padding:6px 20px;background:#fff}
+.store-detail-modal .store-tabs::before{content:"";position:absolute;inset:6px 20px;border-radius:16px;background:#f4f4f2}
+.store-detail-modal .store-tabs button{position:relative;margin:4px 0;min-height:42px;border-radius:12px}
+.store-detail-modal .store-tabs button:first-of-type{margin-left:4px}
+.store-detail-modal .store-tabs button:last-of-type{margin-right:4px}
+.store-detail-modal .store-panel{gap:30px;padding-top:20px}
+.store-detail-modal .store-panel>:is(.store-detail-section,.store-detail-nearby,.store-comments,.store-owner-conversion){padding:0 2px!important;border-radius:0!important;background:none!important}
+.store-detail-modal .store-panel>.store-managed-notice{padding:16px 18px!important;border-radius:18px!important;background:#f4f4f2!important}
+body.user-app .store-detail-modal .store-panel h4{font-size:17px;font-weight:800}
+.store-detail-modal .store-detail-map-section{border-radius:20px!important}
+.store-detail-modal .store-detail-bottom-action{background:linear-gradient(rgba(255,255,255,0),#fff 22%)}
+.store-detail-modal .store-panel>:is(.store-detail-section,.store-detail-nearby,.store-comments,.store-owner-conversion){padding:0!important}
+.store-detail-modal .partner-benefits{padding:22px 0 6px!important}
+.store-detail-modal .owner-store-status{padding:20px 0 0!important}
+.page .crew-actions{margin-top:18px}
+.page .page-sheet>.profile-comment-section:has(.profile-record-empty){display:none}
