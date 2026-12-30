@@ -49,6 +49,7 @@ const PLACE_ENOUGH = 40;            // Fewer usable places than this: search the
 const MAX_NEW_STORES = 80;          // Nearest first; the next cell or day adds more.
 const PLACE_DAILY_CALLS = 9000;     // Provider allows 10,000 a day.
 
+const SAME_SHOP_MAX_M = 300;
 const SYNC_TTL_MINUTES = 1440;
 const CELL_LOCK_SECONDS = 30;
 
@@ -488,6 +489,8 @@ function normalizePlaces(places, origin = null){
     const baseName = String(place?.bizesNm || "").replace(/\s+/g, " ").trim();
     const branch = String(place?.brchNm || "").replace(/\s+/g, " ").trim();
     const latitude = Number(place?.lat), longitude = Number(place?.lon);
+    // The open data hides part of some names ("***과자점"); such a store cannot be shown.
+    if(/[*＊]/.test(baseName)) return;
     if(!id || !baseName || !(latitude > 32 && latitude < 40) || !(longitude > 124 && longitude < 133)) return;
 
     const kind = `${place?.indsMclsNm || ""} ${place?.indsSclsNm || ""}`;
@@ -570,24 +573,42 @@ function hasPublicIdentity(store){
   return String(store?.provider || "") === PROVIDER && Boolean(String(store?.provider_place_id || "").trim());
 }
 
+// The open data spells brand names in Hangul ("메가엠지씨커피"), maps often do not.
+const NAME_ALIASES = Object.freeze([
+  ["엠지씨", "mgc"], ["비에이치씨", "bhc"], ["비비큐", "bbq"], ["케이에프씨", "kfc"], ["지씨브이", "cgv"], ["씨지브이", "cgv"],
+  ["파리바게뜨", "파리바게트"], ["베스킨라빈스", "배스킨라빈스"], ["뚜레주르", "뚜레쥬르"], ["앤드", "앤"]
+]);
+
+function nameKey(value){
+  return NAME_ALIASES.reduce((name, [from, to]) => name.replaceAll(from, to), normalizeMatchText(value));
+}
+
+// "경기 고양시 일산동구 중산로 123, 1층" and "경기 고양시 중산로 123" are the same door.
+function roadKey(value){
+  const text = String(value || "").normalize("NFKC").replace(/(로)\s+(\d+번?길)/g, "$1$2");
+  const match = text.match(/([가-힣0-9]+(?:로|길))\s+(\d+(?:-\d+)?)/);
+  return match ? `${match[1]} ${match[2]}` : "";
+}
+
 // Lower is better, null means "not the same shop". The name must always agree:
-// one building address can hold many restaurants.
+// one building address can hold many restaurants. The same rules are used by
+// sql/biteboss-1.0.9-merge-duplicates.sql.
 function storeMatchScore(incoming, existing){
   if(hasPublicIdentity(existing)) return null;
   const meters = distanceMeters(incoming, existing);
-  if(!Number.isFinite(meters) || meters > 80) return null;
+  if(!Number.isFinite(meters) || meters > SAME_SHOP_MAX_M) return null;
 
-  const incomingName = normalizeMatchText(incoming?.name);
-  const existingName = normalizeMatchText(existing?.name);
+  const incomingName = nameKey(incoming?.name);
+  const existingName = nameKey(existing?.name);
   if(!incomingName || !existingName) return null;
+  // Two entrances or a rough map pin can put one shop a few hundred metres apart.
   if(incomingName === existingName) return meters;
 
-  const incomingAddress = normalizeMatchText(incoming?.address);
-  const existingAddress = normalizeMatchText(existing?.address);
-  const sameAddress = Boolean(incomingAddress && incomingAddress === existingAddress);
+  const incomingRoad = roadKey(incoming?.address);
+  const sameRoad = Boolean(incomingRoad && incomingRoad === roadKey(existing?.address));
   const [shorter, longer] = incomingName.length <= existingName.length ? [incomingName, existingName] : [existingName, incomingName];
-  if(shorter.length >= 2 && longer.includes(shorter) && (sameAddress || (shorter.length >= 3 && meters <= 35))) return 200 + meters;
-  if(commonPrefixLength(incomingName, existingName) >= 3 && (sameAddress || meters <= 15)) return 300 + meters;
+  if(shorter.length >= 2 && longer.includes(shorter) && (sameRoad || (shorter.length >= 3 && meters <= 60))) return 1000 + meters;
+  if(commonPrefixLength(incomingName, existingName) >= 3 && (sameRoad || meters <= 15)) return 2000 + meters;
   return null;
 }
 
@@ -644,8 +665,8 @@ function buildLinkPatch(row, store){
 
 // Includes deactivated stores, which the nearby RPC leaves out.
 async function getStoresInBox(env, lat, lng, radius){
-  const dLat = (radius + 100) / 111000;
-  const dLng = (radius + 100) / (111000 * Math.max(.2, Math.cos(lat * Math.PI / 180)));
+  const dLat = (radius + SAME_SHOP_MAX_M) / 111000;
+  const dLng = (radius + SAME_SHOP_MAX_M) / (111000 * Math.max(.2, Math.cos(lat * Math.PI / 180)));
   const rows = [];
   for(let offset = 0; offset < 10000; offset += 1000){
     const query = new URLSearchParams({
