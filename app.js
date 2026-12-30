@@ -352,7 +352,8 @@
     get loadRank(){ return loadRank; },
     get loadStores(){ return loadStores; },
     get locallyOwnedStoreIds(){ return locallyOwnedStoreIds; },
-    get occupiedStoreAvatarMarkup(){ return occupiedStoreAvatarMarkup; },
+    get bossMarkMarkup(){ return bossMarkMarkup; },
+    get shortPlace(){ return shortPlace; },
     get openMemberLogin(){ return openMemberLogin; },
     get openModal(){ return openModal; },
     get openStoreDetail(){ return openStoreDetail; },
@@ -1789,43 +1790,6 @@
     return `<span class="boss-mark${isMyBossStore(store) ? " is-mine" : ""}${face ? " has-face" : ""}" aria-hidden="true">${face ? storeAvatarMarkup(face, boss, "boss-mark-face") : ""}<i>${CROWN_SVG}</i></span>`;
   }
 
-  function occupiedStoreAvatarMarkup(store, className = "store-card-photo", { priority = false } = {}){
-    const photoUrl = String(store?.photo_url || "").trim();
-    const storeName = String(store?.name || "매장").trim();
-    const occupierCustomUrl = String(
-      store?.current_boss_avatar_url
-      || store?.boss_avatar_url
-      || store?.boss_organization_avatar_url
-      || store?.current_boss_organization_avatar_url
-      || ""
-    ).trim();
-    const occupied = Boolean(
-      occupierCustomUrl
-      || store?.current_boss_user_id
-      || store?.boss_user_id
-      || store?.current_boss_nickname
-      || store?.boss_nickname
-      || store?.boss_organization_id
-      || store?.current_boss_organization_id
-    );
-    const occupierUrl = occupierCustomUrl;
-
-    if(!occupied || !occupierUrl){
-      return storeAvatarMarkup(photoUrl, storeName, className);
-    }
-
-    const imageLoading = priority ? `loading="eager" fetchpriority="high"` : `loading="lazy"`;
-    if(priority) preloadOccupiedAvatar(occupierUrl);
-    const storeSide = photoUrl
-      ? `<img src="${escapeAttr(photoUrl)}" alt="" ${imageLoading} decoding="async" />`
-      : `<span class="occupied-store-initial" aria-hidden="true">${escapeHtml(Array.from(storeName)[0] || "B")}</span>`;
-
-    return `<span class="${escapeAttr(className)} occupied-store-avatar" role="img" aria-label="${escapeAttr(storeName)} 점령 매장">
-      <span class="occupied-store-half occupied-store-half-store">${storeSide}</span>
-      <span class="occupied-store-half occupied-store-half-boss"><img src="${escapeAttr(occupierUrl)}" alt="" ${imageLoading} decoding="async" /></span>
-    </span>`;
-  }
-
   function bossAvatarMarkup(avatarUrl, nickname, className = "boss-avatar"){
     const customUrl = String(avatarUrl || "").trim();
     const defaultUrl = defaultProfileImageUrl();
@@ -2042,6 +2006,7 @@
       if(cached && !formatDistance(data.store.distance_m) && formatDistance(cached.distance_m)){
         data.store.distance_m=Number(cached.distance_m);
       }
+      data.listed_boss={ name:storeBossName(cached), avatar:String(cached?.current_boss_avatar_url || "") };
       const directCoords=cacheStoreCoordinates(String(storeId),data.store)
         || cacheStoreCoordinates(String(storeId),cached)
         || storeDetailCoordinateCache.get(String(storeId)) || null;
@@ -2291,13 +2256,18 @@
     const cooldownUntil = game.challenge_cooldown_until || null;
     const cooldownNow = Boolean(cooldownUntil && new Date(cooldownUntil).getTime() > Date.now());
 
-    const bossExists = Boolean(game.boss_user_id || game.boss_nickname || store.current_boss_nickname);
-    const bossName = game.boss_nickname || arena.current_boss_nickname || store.current_boss_nickname || "";
+    // The detail row itself carries no boss. The game board answers for everyone;
+    // until it arrives, use what the list already showed.
+    const bossName = storeBossName({ current_boss_nickname:game.boss_nickname
+      || (arena.ok ? arena.current_boss_nickname : storeBossName(store) || data.listed_boss?.name) });
+    const bossExists = Boolean(game.boss_user_id || bossName);
     const bossOrganizationName = String(orgStatus.boss_organization_name || "").trim();
     const bossOrganizationAvatar = String(orgStatus.boss_organization_avatar_url || "").trim();
     const bossAvatar = bossOrganizationAvatar || arena.current_boss_avatar_url || store.current_boss_avatar_url || "";
     const myRole = String(game.my_role || "visitor");
     const isBoss = myRole === "boss";
+    const seat = { ...store, current_boss_nickname:bossName || (bossExists ? "보스" : ""), current_boss_avatar_url:bossExists ? bossAvatar || data.listed_boss?.avatar || "" : "" };
+    const seatIsMine = isBoss || (bossExists && isMyBossStore(seat));
     const isCrew = myRole === "crew";
     const managedByMe = isMyManagedStore(store);
     const showStoreManagerCard = shouldShowStoreManagerCard({ isBoss:isBoss && !managedByMe, options });
@@ -2589,33 +2559,6 @@
         <div class="conquest-history-list">${history.slice(0,8).map((row,index)=>`<div><span>${index===0 && !row.ended_at ? "지금" : formatDate(row.started_at)}</span><strong>${escapeHtml(row.boss_nickname||"보스")}</strong><small>${row.ended_at ? `${Number(row.hours||0).toFixed(1)}h` : "점령 중"}</small></div>`).join("")}</div>
       </section>` : "";
 
-    const arenaHtml = `
-      <section class="store-arena" aria-label="Store arena">
-        <div class="store-arena-head">
-          <span>현재 점령</span>
-          <strong>이 매장을 차지하고 있는 보스</strong>
-        </div>
-        <div class="store-arena-grid">
-          <article class="arena-boss-card">
-            <span>보스</span>
-            <div class="arena-boss-identity">
-              ${bossAvatarMarkup(arenaCurrentBossAvatar, arenaCurrentBoss, "arena-boss-avatar")}
-              <strong>${escapeHtml(arenaCurrentBoss)}</strong>
-            </div>
-          </article>
-          <article><span>최장 점령</span><strong>${escapeHtml(arenaLongestBoss)}</strong><small>${arenaLongestHours ? `${arenaLongestHours.toFixed(arenaLongestHours < 10 ? 1 : 0)}h` : "—"}</small></article>
-          <article><span>오늘 도전자</span><strong>${arenaTodayChallengers}</strong></article>
-          <article><span>30일 방문</span><strong>${arenaMonthVisits}</strong></article>
-        </div>
-        ${arenaCrew ? `
-          <div class="store-arena-crew">
-            <span>크루 점령지</span>
-            <strong>${escapeHtml(arenaCrew)}</strong>
-            <b>${arenaCrewTerritory}개 매장</b>
-          </div>` : ""}
-      </section>
-    `;
-
     const impactVisits = Math.max(0, Number(publicGrowth.visits || 0));
     const impactUnique = Math.max(0, Number(publicGrowth.unique_visitors || 0));
     const impactRepeat = Math.max(0, Number(publicGrowth.repeat_visitors || 0));
@@ -2716,7 +2659,7 @@
         </div>
         <header class="store-detail-head compact-store-head store-detail-identity">
           <div class="store-detail-primary-identity">
-            ${occupiedStoreAvatarMarkup(store, "store-detail-avatar", { priority:true })}
+            ${storeAvatarMarkup(store.photo_url || "", store.name || "매장", "store-detail-avatar")}
             <div class="store-detail-identity-copy">
               <strong>${escapeHtml(store.name || "매장")}</strong>
               ${detailLine ? `<p>${escapeHtml(detailLine)}</p>` : ""}
@@ -2728,9 +2671,9 @@
             <div class="store-detail-status">
               ${detailBadges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}
             </div>` : ""}
-          <div class="boss-strip${isMyBossStore(store) ? " is-mine" : storeBossName(store) ? "" : " is-empty"}">
-            ${bossMarkMarkup(store)}
-            <span><small>${storeBossName(store) ? "현재 보스" : "미점령"}</small><strong>${isMyBossStore(store) ? "내가 보스예요" : storeBossName(store) ? escapeHtml(storeBossName(store)) : "아직 보스가 없어요"}</strong></span>
+          <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
+            ${bossMarkMarkup(seat)}
+            <span><small>${bossExists ? "현재 보스" : "미점령"}</small><strong>${seatIsMine ? "내가 보스예요" : bossExists ? escapeHtml(storeBossName(seat)) : "아직 보스가 없어요"}</strong></span>
           </div>
         </header>
 
@@ -2919,10 +2862,11 @@
         <h4>가까운 다른 매장</h4>
         <div class="${cards ? "store-nearby-cards" : "store-nearby-rows"}">
           ${rows.map(({item,distance})=>{
-            const boss=String(item.current_boss_nickname || "").trim();
+            const boss=storeBossName(item), mine=isMyBossStore(item);
+            const meta=escapeHtml([categoryLabel(item.category),formatDistance(Math.round(distance))].filter(Boolean).join(" · "));
             return `<button type="button" data-nearby-store="${escapeAttr(item.id)}">
-              ${cards ? `<img src="${escapeAttr(item.photo_url)}" alt="" loading="lazy" decoding="async"/>` : occupiedStoreAvatarMarkup(item,"store-nearby-avatar")}
-              <span><strong>${escapeHtml(item.name || "매장")}</strong><small>${escapeHtml([categoryLabel(item.category),formatDistance(Math.round(distance))].filter(Boolean).join(" · "))}</small>${boss && boss!=="No Boss" && boss!=="미점령" ? `<small class="store-nearby-boss">보스 ${escapeHtml(boss)}</small>` : ""}</span>
+              ${cards ? `<img src="${escapeAttr(item.photo_url)}" alt="" loading="lazy" decoding="async"/>` : bossMarkMarkup(item)}
+              <span><strong>${escapeHtml(item.name || "매장")}</strong><small>${boss || mine ? `<b class="store-card-boss${mine ? " is-mine" : ""}">${mine ? "내가 보스" : escapeHtml(boss)}</b> · ` : ""}${meta}</small></span>
             </button>`;
           }).join("")}
         </div>
@@ -5104,7 +5048,7 @@
 
       const canJoin = data.can_join === true;
       const reason = String(data.join_error || "");
-      const founder = data.founder_nickname || "Founder";
+      const founder = data.founder_nickname || "개설자";
       const remaining = Math.max(0, Number(data.remaining_uses || 0));
       const memberCount = Number(data.member_count || 0);
       const territoryCount = Number(data.territory_count || 0);
@@ -5341,7 +5285,7 @@
       <div class="form-grid member-auth-form">
         <label class="wide">ID<input id="memberRegisterId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
         <label class="wide">닉네임<input id="memberRegisterNick" class="input" maxlength="40" value="${escapeAttr(suggestedNickname)}" placeholder="${escapeAttr(suggestedNickname)}" /></label>
-        <p class="member-nickname-hint wide">BiteBoss가 만든 기본 별명입니다. 지금 바꾸거나 프로필에서 나중에 변경할 수 있습니다.</p>
+        <p class="member-nickname-hint wide">나중에 프로필에서 바꿀 수 있습니다.</p>
         <label class="wide">숫자 6자리 비밀번호<input id="memberRegisterPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="000000" /></label>
         <p class="member-consent wide">만 14세 이상만 가입할 수 있습니다. 계정을 만들면 <a href="${escapeAttr(appPageHref("./terms.html"))}" target="_blank" rel="noopener">이용약관</a>과 <a href="${escapeAttr(appPageHref("./location-terms.html"))}" target="_blank" rel="noopener">위치기반서비스 이용약관</a>에 동의하고 <a href="${escapeAttr(appPageHref("./privacy-policy.html"))}" target="_blank" rel="noopener">개인정보 처리방침</a>을 확인한 것으로 봅니다.</p>
         <button id="memberRegisterSubmit" class="primary-btn wide" type="button">계정 만들기</button>
@@ -5434,7 +5378,7 @@
       const submit = $("#memberStoreSubmit");
       if(state){
         state.textContent = hasLocation
-          ? `현재 위치 확인됨 · ${lat.toFixed(5)}, ${lng.toFixed(5)}`
+          ? "현재 위치를 함께 보냅니다."
           : "현재 위치를 확인하지 못했습니다. 위치 권한을 허용한 뒤 다시 확인해 주세요.";
       }
       if(submit) submit.disabled = !hasLocation;
@@ -6166,7 +6110,7 @@
       <div class="form-grid organization-create-form">
         <label>
           크루명
-          <input id="organizationNameInput" class="input" maxlength="30" autocomplete="off" placeholder="BLACK FORK" />
+          <input id="organizationNameInput" class="input" maxlength="30" autocomplete="off" placeholder="2~30자" />
         </label>
         <p class="organization-create-note">현재 보스 매장 1곳 이상이 필요합니다. 대소문자·연속 공백만 다른 크루명은 같은 이름으로 처리됩니다.</p>
         <button id="organizationCreateSubmit" class="primary-btn" type="button">만들기</button>
@@ -6253,7 +6197,7 @@
         <span>강퇴할 멤버</span>
         <strong>${escapeHtml(memberName)}</strong>
         <p>${escapeHtml(organization?.name || "크루")}에서 이 멤버를 제외합니다.</p>
-        <p class="organization-kick-note">멤버의 개인 보스 기록과 XP는 유지됩니다. 크루 점령 집계에서는 즉시 제외됩니다.</p>
+        <p class="organization-kick-note">멤버의 보스 기록과 경험치는 유지됩니다. 크루 점령 집계에서는 즉시 제외됩니다.</p>
         <button
           id="organizationKickConfirm"
           class="danger-btn"
@@ -6323,9 +6267,9 @@
         <strong>${escapeHtml(memberName)}</strong>
         <p>${escapeHtml(organization?.name || "크루")}의 개설자 권한을 이 멤버에게 넘깁니다.</p>
         <div class="organization-transfer-rules">
-          <p>XP 차감 <strong>0</strong></p>
-          <p>재가입 대기 <strong>0일</strong></p>
-          <p>보스 / 점령지 <strong>유지</strong></p>
+          <p>경험치 <strong>그대로</strong></p>
+          <p>보스 매장과 점령지 <strong>그대로</strong></p>
+          <p>재가입 대기 <strong>없음</strong></p>
         </div>
         <p class="organization-transfer-note">이전 개설자는 일반 멤버가 됩니다. 이후 크루를 탈퇴하면 일반 멤버 탈퇴 규칙이 적용됩니다.</p>
         <button
@@ -7117,24 +7061,22 @@
       return;
     }
 
-    openModal("Found your organization", `
+    openModal("독립 크루 만들기", `
       <div class="form-grid organization-create-form independence-create-form">
         <div class="independence-summary">
-          <span>PROMOTION</span>
-          <strong>보스 → 크루 창설자</strong>
-          <p>현재 보스 매장 ${bossCount}곳을 기반으로 자기 크루를 만듭니다.</p>
+          <strong>내 크루를 새로 만듭니다</strong>
+          <p>지금 보스인 매장 ${bossCount}곳이 새 크루의 점령지가 됩니다.</p>
         </div>
         <label>
-          Organization name
-          <input id="independentOrganizationNameInput" class="input" maxlength="30" autocomplete="off" placeholder="NIGHT BITE" />
+          크루 이름
+          <input id="independentOrganizationNameInput" class="input" maxlength="30" autocomplete="off" placeholder="2~30자" />
         </label>
         <div class="independence-rules">
-          <p>XP 차감 <strong>0</strong></p>
-          <p>Independent founding cooldown <strong>14 days</strong></p>
-          <p>현재 보스 매장 <strong>유지</strong></p>
+          <p>경험치 <strong>그대로</strong></p>
+          <p>보스 매장 <strong>그대로</strong></p>
+          <p>다시 독립하기 <strong>14일 뒤</strong></p>
         </div>
-        <p class="organization-create-note">보스인 매장이 있어야 독립할 수 있습니다. 독립 창설 후 14일 동안 다시 독립 창설할 수 없습니다. 현재 보스 기록은 유지됩니다.</p>
-        <button id="independentOrganizationCreateSubmit" class="primary-btn" type="button">Found organization</button>
+                <button id="independentOrganizationCreateSubmit" class="primary-btn" type="button">크루 만들기</button>
       </div>
     `);
 
@@ -7981,12 +7923,12 @@
   function notificationToggleRow(key, label, description){
     const value = pushPreferences?.[key] === true;
     return `
-      <button class="notification-pref-row ${value ? "is-on" : ""}" type="button" data-notification-pref="${escapeAttr(key)}">
+      <button class="notification-pref-row ${value ? "is-on" : ""}" type="button" role="switch" aria-checked="${value}" data-notification-pref="${escapeAttr(key)}">
         <span>
           <strong>${escapeHtml(label)}</strong>
           <small>${escapeHtml(description)}</small>
         </span>
-        <b>${value ? "ON" : "OFF"}</b>
+        <b class="notification-switch" aria-hidden="true"></b>
       </button>
     `;
   }
@@ -8002,13 +7944,13 @@
 
     openModal("알림", `
       <div class="notification-settings">
-        <section class="notification-master">
+        ${native ? `<section class="notification-master">
           <div class="notification-master-copy">
             <span>푸시 알림</span>
             <strong>${pushEnabled ? "알림 켜짐" : "알림 꺼짐"}</strong>
-            <p>${native ? "점령, 방어, 크루 변화를 중요한 순간에 알려줍니다." : "알림 내역은 여기서 확인할 수 있고, 푸시는 iOS 앱에서 사용할 수 있습니다."}</p>
+            <p>점령, 방어, 크루 변화를 중요한 순간에 알려줍니다.</p>
           </div>
-          ${native ? `<button id="notificationMasterBtn" class="notification-master-action ${pushEnabled ? "is-on" : ""}" type="button">${pushEnabled ? "끄기" : "알림 켜기"}</button>` : ""}
+          <button id="notificationMasterBtn" class="notification-master-action ${pushEnabled ? "is-on" : ""}" type="button">${pushEnabled ? "끄기" : "알림 켜기"}</button>
         </section>
 
         <section class="notification-preferences" aria-label="알림 종류 설정">
@@ -8019,11 +7961,11 @@
             ${notificationToggleRow("store_offers", "매장 혜택", "제휴 매장의 혜택과 이벤트")}
             ${notificationToggleRow("system_events", "시스템", "계정과 서비스에 필요한 중요 안내")}
           </div>
-        </section>
+        </section>` : ""}
 
         <section class="notification-inbox">
           <div class="notification-inbox-head">
-            <div><span>최근 알림</span><small>${inbox.length ? `총 ${inbox.length}개` : "새 소식이 없습니다."}</small></div>
+            <div><span>최근 알림</span>${inbox.length ? `<small>${inbox.length}개</small>` : ""}</div>
           </div>
           <div class="notification-inbox-list">
             ${pageItems.map(item => {
@@ -8044,7 +7986,6 @@
               `;
             }).join("") || `
               <div class="notification-empty-state">
-                <span class="notification-empty-icon" aria-hidden="true">✓</span>
                 <strong>아직 알림이 없습니다.</strong>
                 <p>점령, 방어, 크루 변화가 생기면 이곳에 표시됩니다.</p>
               </div>`}
@@ -8371,7 +8312,7 @@
 
   function updateAlertMeter(count = 0){
     const unread = Math.max(0, Number(count) || 0);
-    setPageMeter("alerts", unread ? "Store updates" : "No new updates", `${unread}`, unread ? 100 : 0, unread === 0);
+    setPageMeter("alerts", unread ? "새 알림" : "새 알림 없음", `${unread}`, unread ? 100 : 0, unread === 0);
   }
 
   function setPageMeter(prefix, title, value, percent, muted = false){

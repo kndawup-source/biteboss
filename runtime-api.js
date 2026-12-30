@@ -28,7 +28,7 @@
       home_primary_cta:"QR 스캔하기",
       home_secondary_cta:"내 주변 보스 찾기",
       first_capture_guide_enabled:true,
-      first_capture_guide_icon:"💡",
+      first_capture_guide_icon:"",
       first_capture_guide_title:"첫 점령 가이드",
       first_capture_guide_body:"가까운 미점령 매장부터 시작해 보세요.",
       first_capture_guide_link_mode:"none",

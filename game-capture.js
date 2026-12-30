@@ -390,25 +390,22 @@
       const hasBenefit=Boolean(store.has_benefit||Number(store.active_offer_count||0)>0);
       const boss=String(store.current_boss_nickname||"").trim();
       const bossExists=Boolean(boss&&boss!=="No Boss"&&boss!=="미점령");
-      const place=[store.city,store.district].filter(Boolean).join(" ");
       const distance=Number.isFinite(Number(row?.distance))?(0, bridge.formatDistance)(row.distance):(Number.isFinite(Number(store.distance_m))?(0, bridge.formatDistance)(store.distance_m):"");
       const protectionSummary=protectedNow?`보호 ${(0, bridge.formatRemaining)(protectionUntil)} 남음`:"";
-      const details=[(0, bridge.categoryLabel)(store.category),place,distance,protectionSummary].filter(Boolean).join(" · ");
-      const status=bossExists?`지금 보스 ${boss}`:"미점령";
-      const badges=[isPartner?{label:"제휴",cls:"partner"}:null,hasBenefit?{label:"혜택",cls:"benefit"}:null].filter(Boolean);
+      const details=[(0, bridge.categoryLabel)(store.category),distance,protectionSummary].filter(Boolean).join(" · ");
+      const badges=[hasBenefit?{label:"혜택",cls:"benefit"}:null].filter(Boolean);
       const cardMode=takeoverModeFromStore(store);
       return `<div class="takeover-choice-row" data-choice-row="${(0, bridge.escapeAttr)(store.id)}">
         <button class="takeover-choice-store" type="button" data-takeover-choice="${(0, bridge.escapeAttr)(store.id)}" aria-label="${(0, bridge.escapeAttr)(store.name||"매장")} 점령 선택">
           <article class="store-card challenge-card mode-${(0, bridge.escapeAttr)(cardMode)} ${isPartner?"is-partner-store":""}">
             <div class="store-card-main">
-              ${(0, bridge.occupiedStoreAvatarMarkup)(store,"store-card-photo")}
+              ${(0, bridge.bossMarkMarkup)(store)}
               <div class="store-card-copy">
                 <div class="store-card-title-row">
                   <strong class="store-card-name">${(0, bridge.escapeHtml)(store.name||"매장")}</strong>
                   ${badges.length?`<div class="store-status-tags">${badges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>`:""}
                 </div>
-                ${details?`<div class="store-card-meta">${(0, bridge.escapeHtml)(details)}</div>`:""}
-                <div class="store-card-status ${protectedNow?"is-protected":""}">${(0, bridge.escapeHtml)(status)}</div>
+                <div class="store-card-meta">${bossExists?`<b class="store-card-boss">${(0, bridge.escapeHtml)(boss)}</b> · `:""}${(0, bridge.escapeHtml)(details)}</div>
               </div>
             </div>
           </article>
