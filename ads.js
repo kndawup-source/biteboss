@@ -238,6 +238,22 @@
       }finally{ clearTimeout(timer); }
     }
 
+    // Benefit screen: only the store's own promotion, never a paid campaign.
+    let benefitPromoSeq=0;
+    function hideBenefitPromo(){
+      benefitPromoSeq+=1;
+      (0, bridge.$)("#benefitPromoSlot")?.classList.add("hidden");
+    }
+    async function renderBenefitPromo(storeId){
+      hideBenefitPromo();
+      const seq=benefitPromoSeq, id=String(storeId || "").trim();
+      if(!id || !window.sb) return;
+      const promo=await loadStorePromo(id);
+      if(seq!==benefitPromoSeq || !promo) return;
+      const node=(0, bridge.$)("#benefitPromo");
+      if(node && window.BiteBossStorePromo?.fill(node,promo)) (0, bridge.$)("#benefitPromoSlot")?.classList.remove("hidden");
+    }
+
     async function renderTakeoverAd(campaign=activeCampaignFor("takeover")){
       const storeId=String(bridge.takeoverUi?.storeId || "");
       const store=bridge.stores.find(item=>String(item.id)===storeId);
@@ -368,7 +384,7 @@
       }catch{}
     }
 
-    return Object.freeze({ adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion });
+    return Object.freeze({ renderBenefitPromo, hideBenefitPromo, adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion });
   }
 
   window.BiteBossAds = Object.freeze({ createAds });

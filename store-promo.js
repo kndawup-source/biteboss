@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  // Store promotion shown on the capture screen. One editor for the store admin
+  // Store promotion shown on the capture and benefit screens. One editor for the store admin
   // and the operator admin; BiteBossStorePromo.fill() also draws the app card.
   const BUCKET = "biteboss-store-images";
   const SIZES = { banner:[1200,400], card:[600,600] };
@@ -27,7 +27,7 @@
       const img = document.createElement("img");
       img.alt = banner ? "매장 홍보 배너" : "";
       img.addEventListener("error", () => {
-        if(banner) (node.closest(".takeover-promo-slot") || node).classList.add("hidden");
+        if(banner) (node.closest("[data-promo-slot]") || node).classList.add("hidden");
         else { img.remove(); node.classList.add("no-image"); }
       });
       img.src = image;
@@ -80,7 +80,7 @@
         <label>설명<textarea class="input" name="promo_body" maxlength="80" rows="2" placeholder="예: 직원에게 말씀하시면 시식해 보실 수 있어요."></textarea></label>
       </div>
       <label>노출 종료일<input class="input" name="promo_ends" type="date"/><small>비워두면 계속 노출합니다.</small></label>
-      <label class="store-promo-toggle"><input type="checkbox" name="promo_active"/><span>점령 화면에 노출</span></label>
+      <label class="store-promo-toggle"><input type="checkbox" name="promo_active"/><span>손님에게 보여주기</span></label>
       <div class="store-promo-field"><span>미리보기</span><div data-promo="preview"></div><small data-promo="empty">내용을 입력하면 여기에 표시됩니다.</small></div>
       <button class="primary-btn" type="submit">저장</button>
       <p class="asset-status" data-promo="status" role="status" aria-live="polite"></p>
@@ -175,7 +175,7 @@
           return;
         }
         if(data.replaced_path) await bucket.remove([data.replaced_path]).catch(() => null);
-        if(current()){ apply(data.promo); say(data.promo.is_active ? "저장했습니다. 점령 화면에 노출됩니다." : "저장했습니다. 지금은 노출하지 않습니다."); }
+        if(current()){ apply(data.promo); say(data.promo.is_active ? "저장했습니다. 점령 화면과 혜택 화면에 나옵니다." : "저장했습니다. 지금은 노출하지 않습니다."); }
       }catch(error){
         console.warn("BiteBoss store promo:", error);
         if(current()) say(messageFor(error));

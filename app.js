@@ -446,7 +446,7 @@
     get syncTerritoryMapVisibility(){ return syncTerritoryMapVisibility; }
   });
 
-  const { adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion } = window.BiteBossAds.createAds({
+  const { renderBenefitPromo, hideBenefitPromo, adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion } = window.BiteBossAds.createAds({
     get $(){ return $; },
     get activeBanner(){ return activeBanner; },
     set activeBanner(value){ activeBanner = value; },
@@ -3434,6 +3434,7 @@
     screen?.classList.remove("is-expired");
     setText("#benefitPassCode", "");
     $("#benefitPassCodePanel")?.classList.add("hidden");
+    hideBenefitPromo();
     const retry=$("#benefitPassRetry");
     retry?.classList.add("hidden");
     if(options.restoreFocus === false) return;
@@ -3457,19 +3458,19 @@
     const token=isDefaultBossPass ? "" : benefitPassToken(data);
     const expiresAt=new Date(data?.expires_at || "").getTime();
     if(!isDefaultBossPass && (!token || !Number.isFinite(expiresAt) || expiresAt<=Date.now())){
-      toast("서버 사용 코드 또는 유효시간을 확인할 수 없습니다.");
+      toast("혜택을 불러오지 못했습니다. 다시 시도해 주세요.");
       return;
     }
     benefitPassTimer = clearIntervalRef(benefitPassTimer);
     benefitPassReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     activeBenefitOfferId=String(offerId || "");
-    setText("#benefitPassLiveLabel",isDefaultBossPass ? "현재 점령 인증" : "매장 사용 확인 전");
+    setText("#benefitPassLiveLabel",isDefaultBossPass ? "점령 중" : "사용 전");
     setText("#benefitPassCode",token);
     $("#benefitPassCodePanel")?.classList.toggle("hidden",!token);
     const role=String(data?.player_role || "").toLowerCase();
     setText("#benefitPassStore", data?.store_name || "매장");
     setText("#benefitPassTitle", isDefaultBossPass
-      ? (role === "crew" ? "보스 크루" : "보스")
+      ? (String(data?.player_nickname || profile?.nickname || "").trim() || "보스")
       : (data?.offer_title || "매장 혜택"));
     const description=isDefaultBossPass ? "" : String(data?.offer_description || data?.description || "").trim();
     const descEl=$("#benefitPassDescription");
@@ -3479,12 +3480,13 @@
     }
     const nickname=String(data?.player_nickname || profile?.nickname || "").trim();
     const roleLabel=role === "crew" ? "보스 크루" : role === "boss" ? "보스" : "방문자";
-    setText("#benefitPassIdentity", [nickname, roleLabel].filter(Boolean).join(" · "));
+    setText("#benefitPassIdentity", isDefaultBossPass ? `이 매장의 ${roleLabel}` : [nickname, roleLabel].filter(Boolean).join(" · "));
 
     const liveInstruction=isDefaultBossPass
-      ? "직원에게 이 화면을 보여주세요. 혜택 제공 여부는 매장 정책에 따릅니다."
-      : "직원에게 사용 코드를 보여주세요. 직원의 서버 확인 후 사용이 완료됩니다.";
+      ? "직원에게 이 화면을 보여주세요.\n혜택은 매장 사정에 따라 다를 수 있습니다."
+      : "직원에게 이 코드를 보여주세요.\n직원이 확인하면 사용이 완료됩니다.";
     const retry=$("#benefitPassRetry");
+    const fullTime=Math.max(1, expiresAt - Date.now());
     const tick=()=>{
       const now=new Date();
       const clock=$("#benefitPassClock");
@@ -3495,14 +3497,16 @@
       const seconds=totalSeconds%60;
       const countdown=$("#benefitPassCountdown");
       if(countdown) countdown.textContent=`${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
+      const bar=$("#benefitPassBar");
+      if(bar) bar.style.transform=`scaleX(${Math.min(1, remaining/fullTime) || 0})`;
       const expired=remaining <= 0;
       screen.classList.toggle("is-expired", expired);
       retry?.classList.toggle("hidden", !expired);
       if(expired){
-        setText("#benefitPassInstruction", "혜택 화면이 만료되었습니다.");
+        setText("#benefitPassInstruction", "시간이 지났습니다. 다시 인증하면 새로 열립니다.");
         setText("#benefitPassCode", "");
         $("#benefitPassCodePanel")?.classList.add("hidden");
-        setText("#benefitPassLiveLabel", "유효시간 만료");
+        setText("#benefitPassLiveLabel", "만료");
         benefitPassTimer = clearIntervalRef(benefitPassTimer);
       }else{
         setText("#benefitPassInstruction", liveInstruction);
@@ -3510,6 +3514,7 @@
     };
 
     screen.classList.remove("hidden","is-expired");
+    void renderBenefitPromo(isDefaultBossPass ? String(offerId).slice("boss-pass:".length) : data?.store_id || activeStoreDetailId);
     retry?.classList.add("hidden");
     tick();
     if(expiresAt>Date.now()) benefitPassTimer=window.setInterval(tick,1000);

@@ -279,7 +279,7 @@
       <strong id="takeoverStoreName" class="takeover-store-name">매장</strong>
       <span id="takeoverRival" class="takeover-rival"></span>
     </div>
-    <aside id="takeoverPromoSlot" class="takeover-promo-slot hidden" aria-label="매장 소식"><div id="takeoverPromo"></div></aside>
+    <aside id="takeoverPromoSlot" class="takeover-promo-slot hidden" data-promo-slot aria-label="매장 소식"><div id="takeoverPromo"></div></aside>
     <aside id="takeoverAdSlot" class="takeover-ad-slot hidden" aria-label="점령 대기 광고">
       <a id="takeoverAdLink" class="takeover-ad-link" target="_blank" rel="sponsored noopener noreferrer">
         <img id="takeoverAdImage" class="takeover-ad-image" src="" alt=""/><span class="takeover-ad-badge">광고</span>
@@ -300,24 +300,29 @@
 
 
 <section id="benefitPassScreen" class="benefit-pass-screen hidden" role="dialog" aria-modal="true" aria-labelledby="benefitPassTitle" aria-describedby="benefitPassInstruction">
-  <button id="benefitPassClose" class="benefit-pass-close" type="button" aria-label="혜택 화면 닫기">&times;</button>
-  <div class="benefit-pass-live"><span aria-hidden="true"></span><b id="benefitPassLiveLabel">매장 사용 확인 전</b></div>
-  <div class="benefit-pass-stage">
-    <div id="benefitPassStore" class="benefit-pass-store">매장</div>
-    <h2 id="benefitPassTitle" class="benefit-pass-title">혜택</h2>
-    <p id="benefitPassDescription" class="benefit-pass-description hidden"></p>
-    <div id="benefitPassIdentity" class="benefit-pass-identity"></div>
+  <div class="benefit-pass-inner">
+    <header class="benefit-pass-bar"><strong>혜택 사용</strong><button id="benefitPassClose" class="benefit-pass-close" type="button" aria-label="혜택 화면 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div class="benefit-pass-ticket">
+      <div class="benefit-pass-main">
+        <span id="benefitPassStore" class="benefit-pass-store">매장</span>
+        <h2 id="benefitPassTitle" class="benefit-pass-title">혜택</h2>
+        <p id="benefitPassDescription" class="benefit-pass-description hidden"></p>
+      </div>
+      <div class="benefit-pass-foot"><span id="benefitPassIdentity"></span><b id="benefitPassLiveLabel">사용 전</b></div>
+    </div>
     <div id="benefitPassCodePanel" class="benefit-pass-code-panel hidden">
-      <span>매장 직원 확인용 코드</span><strong id="benefitPassCode" translate="no"></strong>
+      <span>직원 확인 코드</span><strong id="benefitPassCode" translate="no"></strong>
     </div>
     <div class="benefit-pass-proof" aria-label="실시간 인증 정보">
-      <div><span>현재 시각</span><strong id="benefitPassClock">--:--:--</strong></div>
+      <div class="benefit-pass-bar-track" aria-hidden="true"><i id="benefitPassBar"></i></div>
       <div><span>남은 시간</span><strong id="benefitPassCountdown">--:--</strong></div>
+      <div><span>현재 시각</span><strong id="benefitPassClock">--:--:--</strong></div>
     </div>
-  </div>
-  <div class="benefit-pass-footer">
-    <p id="benefitPassInstruction">직원에게 이 화면을 보여주세요.</p>
-    <button id="benefitPassRetry" class="benefit-pass-retry hidden" type="button">다시 인증하기</button>
+    <aside id="benefitPromoSlot" class="benefit-promo-slot hidden" data-promo-slot aria-label="매장 소식"><div id="benefitPromo"></div></aside>
+    <footer class="benefit-pass-footer">
+      <p id="benefitPassInstruction">직원에게 이 화면을 보여주세요.</p>
+      <button id="benefitPassRetry" class="primary-btn benefit-pass-retry hidden" type="button">다시 인증하기</button>
+    </footer>
   </div>
 </section>
 
