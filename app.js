@@ -912,7 +912,18 @@
       }
     });
     document.addEventListener("keydown", event => {
-      if(event.key !== "Escape") return;
+      if(event.key !== "Escape" || event.defaultPrevented) return;
+      const modal = $("#modal");
+      if(modal && !modal.classList.contains("hidden")){
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+      if(!$("#storeMapView")?.classList.contains("hidden") && $("#storeMapClose")){
+        event.preventDefault();
+        $("#storeMapClose").click();
+        return;
+      }
       if($("#newsScreen")?.classList.contains("active")){
         event.preventDefault();
         closeNewsScreen();
@@ -1574,7 +1585,7 @@
       const boss = String(next?.current_boss_nickname || "").trim();
       const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
       const distance = next && next.distance_m != null && Number.isFinite(Number(next.distance_m)) ? formatDistance(next.distance_m) : "";
-      const summary = next ? [distance ? "" : [next.city,next.district].filter(Boolean).join(" "), categoryLabel(next.category), occupied ? `보스 ${boss}` : "미점령"].filter(Boolean).join(" · ") : "";
+      const summary = next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : "아직 보스가 없어요"].filter(Boolean).join(" · ") : "";
       meta.textContent = summary;
       meta.classList.toggle("hidden", !summary);
       $("#challengeNextCrown")?.classList.toggle("hidden", !occupied);
@@ -1756,6 +1767,11 @@
     beer:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5h10.5v12H5zM15.5 11h2a1.8 1.8 0 0 1 1.8 1.8v3a1.8 1.8 0 0 1-1.8 1.8h-2M8.5 12v5M12 12v5M5 8.5a2.5 2.5 0 0 1 2-4 3.5 3.5 0 0 1 6-.3 2.5 2.5 0 0 1 2.5 4.3"/></svg>'
   });
 
+  // "경기 고양시 일산동구" reads as "일산동구", "경기 파주시" as "파주시".
+  function shortPlace(store){
+    return String(store?.district || "").trim().split(/\s+/).pop() || String(store?.city || "").trim();
+  }
+
   function storeBossName(store){
     const name = String(store?.current_boss_nickname || store?.boss_nickname || "").trim();
     return name === "No Boss" || name === "미점령" ? "" : name;
@@ -1835,10 +1851,10 @@
     const bossExists = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
 
     const distance = Number.isFinite(Number(store.distance_m)) ? formatDistance(store.distance_m) : "";
-    const place = [store.city, store.district].filter(Boolean).join(" ");
+    const place = shortPlace(store);
     const protectionSummary = protectedNow ? `보호 ${formatRemaining(protectionUntil)} 남음` : "";
     // Near stores share the same district, so the distance replaces it.
-    const details = [categoryLabel(store.category), distance ? "" : place, bossExists ? "" : "미점령", protectionSummary].filter(Boolean).join(" · ");
+    const details = [categoryLabel(store.category), distance ? "" : place, protectionSummary].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
     const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
@@ -1894,7 +1910,7 @@
 
     const cardMode = takeoverModeFromStore(store);
     return `
-      <article class="store-card store-card-open challenge-card mode-${escapeAttr(cardMode)} ${isPartner ? "is-partner-store" : ""}" data-store-detail="${escapeAttr(store.id)}" role="button" tabindex="0" aria-label="${escapeAttr(store.name)} 매장 정보 보기">
+      <article class="store-card store-card-open challenge-card mode-${escapeAttr(cardMode)} ${isPartner ? "is-partner-store" : ""}" data-store-detail="${escapeAttr(store.id)}" role="button" tabindex="0" aria-label="${escapeAttr(store.name)}, ${bossExists ? `보스 ${escapeAttr(boss)}` : "보스 없음"}">
         <div class="store-card-main">
           ${bossMarkMarkup(store)}
           <div class="store-card-copy">
@@ -2354,7 +2370,6 @@
 
     const noticeHtml = managerManagedStore && store.notice ? `
       <section class="store-managed-notice" aria-label="매장 공지">
-        <span aria-hidden="true">📢</span>
         <strong>${escapeHtml(store.notice)}</strong>
       </section>` : "";
 
@@ -3059,7 +3074,7 @@
             <div class="store-comment-identity">
               <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || "")}">${escapeHtml(nickname)}</button>
               
-              ${comment.is_pinned ? `<span class="store-comment-pinned" role="img" aria-label="고정 댓글" title="고정 댓글">📌</span>` : ""}
+              ${comment.is_pinned ? `<span class="store-comment-pinned">고정</span>` : ""}
               <time>${escapeHtml(time + edited)}</time>
             </div>
             <div class="store-comment-actions">
@@ -4651,7 +4666,7 @@
         <div class="store-comment-topline">
           <div class="store-comment-identity">
             <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || '')}">${escapeHtml(nickname)}</button>
-            ${comment.is_pinned ? '<span class="store-comment-pinned" role="img" aria-label="고정 댓글" title="고정 댓글">📌</span>' : ''}
+            ${comment.is_pinned ? '<span class="store-comment-pinned">고정</span>' : ''}
             <time>${escapeHtml(time + edited)}</time>
           </div>
           <div class="store-comment-actions">
@@ -4805,7 +4820,7 @@
   }
 
   function firstCaptureGuideMarkup(){
-    const icon=String(config.first_capture_guide_icon ?? "💡").trim().slice(0,8);
+    const icon=String(config.first_capture_guide_icon ?? "").trim().slice(0,8);
     const title=String(config.first_capture_guide_title ?? "첫 점령 가이드").trim();
     const body=String(config.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.").trim();
     const content=`${icon ? `<span class="guide-bulb" aria-hidden="true">${escapeHtml(icon)}</span>` : ""}<strong>${escapeHtml(title)}</strong>${body ? `<small>${escapeHtml(body)}</small>` : ""}`;
@@ -4945,10 +4960,10 @@
     }
     if(partnerBanner) items.push(partnerBannerMarkup(partnerBanner));
     if(retakes[0]){
-      items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span>RETAKE</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>다시 가져오기</small></button>`);
+      items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span>재도전</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>다시 가져오기</small></button>`);
     }
     if(hot[0]){
-      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><span class="hot-flame" aria-hidden="true">🔥</span><strong>${escapeHtml(hot[0].store_name||"인기 매장")}</strong><small>가장 치열한 점령지</small></button>`);
+      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><strong>${escapeHtml(hot[0].store_name||"인기 매장")}</strong><small>가장 치열한 점령지</small></button>`);
     }
 
     if(!items.length){
@@ -8500,12 +8515,32 @@
     $("#takeoverCancelOk").onclick = closeModal;
   }
 
+  let appNoteTimer = 0;
   function toast(message){
-    openModal("BiteBoss", `
-      <div class="modal-message">${escapeHtml(message)}</div>
-      <button class="primary-btn modal-confirm" id="toastOk" type="button">확인</button>
-    `);
-    $("#toastOk").onclick = closeModal;
+    const text = String(message || "").trim();
+    if(!text) return;
+    const modal = $("#modal");
+    if(modal && !modal.classList.contains("hidden")){
+      // A finished form or scanner closes behind the note. Store and player
+      // sheets stay open, and so does a form when the note reports a problem.
+      const sheet = modal.matches(".modal-detail-sheet,.victory-modal");
+      const problem = /못|없|실패|세요|이미|필요|않/.test(text);
+      if(modal.matches(".scanner-modal") || (!sheet && !problem)) closeModal();
+    }
+    let note = $("#appNote");
+    if(!note){
+      note = document.createElement("div");
+      note.id = "appNote";
+      note.className = "app-note";
+      note.setAttribute("role", "status");
+      document.body.append(note);
+    }
+    note.textContent = text;
+    note.classList.remove("is-on");
+    void note.offsetWidth;
+    note.classList.add("is-on");
+    clearTimeout(appNoteTimer);
+    appNoteTimer = setTimeout(() => note.classList.remove("is-on"), Math.min(6000, 2200 + text.length * 60));
   }
 
   function fatalError(error){
