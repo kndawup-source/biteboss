@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.19: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.20: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -174,3 +174,51 @@ body.store-admin-app{background:#fff}
 .store-plan-line>span{color:#55555d;font-size:15px}.store-plan-line strong{font-size:15px;font-weight:700}.store-plan-line p{grid-column:1/-1;margin:0;color:#66666e;font-size:14px;line-height:1.5}
 @media(max-width:360px){.home-boss{grid-template-columns:44px minmax(0,1fr)}.home-boss em{grid-column:2;text-align:left}}
 .store-admin-side .admin-side-actions .store-admin-link{justify-self:start;text-align:left}
+
+/* ==== 앱과 같은 언어: 방문 숫자 하나를 크게, 나머지는 띠로 나눈다 ==== */
+body.store-admin-app{--console-soft:#f4f4f2}
+.store-admin-app .input{min-height:48px;background-color:#f4f4f2}
+.store-admin-app select.input{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.500 5 5 5-5' fill='none' stroke='%23111' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:12px 8px}
+.store-admin-app :is(.primary-btn,.secondary-btn:not(.store-admin-link)){min-height:52px;border-radius:16px;font-size:15px;font-weight:700}
+.store-admin-app .secondary-btn:not(.store-admin-link){background:#f4f4f2}
+.store-admin-head h2{font-size:26px}
+.store-section-head h3{font-weight:800;letter-spacing:-.02em}
+.store-subsection,.store-panel,.benefit-verify,.store-admin-app .benefit-verify{position:relative;padding:36px 0 28px;border-top:0}
+.store-subsection::before,.store-panel::before,.store-admin-app .benefit-verify::before{content:"";position:absolute;top:0;left:-18px;right:-18px;height:8px;background:#f4f4f2}
+.store-admin-head+:is(.store-subsection,.store-panel,.benefit-verify),.store-admin-app .store-admin-head+.benefit-verify{padding-top:0}
+.store-admin-head+:is(.store-subsection,.store-panel,.benefit-verify)::before,.store-admin-app .store-admin-head+.benefit-verify::before{display:none}
+.home-visits{padding:22px 22px 20px;border-radius:24px;background:var(--accent);color:#fff}
+.home-visits>span,.home-visits small,.home-visits .home-pro span{color:#fff}
+.home-visits>span{font-size:14px}
+.home-visits .home-pro{border-top-color:rgba(255,255,255,.28)}
+.home-boss{grid-template-columns:52px minmax(0,1fr) auto;gap:14px;margin:20px 0;padding:0;border-radius:0;background:none}
+.home-boss i{width:52px;height:52px}.home-boss svg{width:28px;height:28px}
+.home-boss strong{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.home-views .impact-trend-note:first-child{margin-top:0}
+.store-hours-all-day{display:flex!important;align-items:center;gap:10px;min-height:44px}
+.store-hours-all-day input{width:22px;height:22px;accent-color:#111}
+.store-day-toggles{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.store-day-toggles .store-day-toggle span{width:100%;height:44px;border:0;border-radius:12px;background:#f4f4f2;font-size:15px;font-weight:600}
+.store-day-toggles .store-day-toggle input:checked+span{background:#111;color:#fff}
+.qr-display .qr-placeholder{padding:20px;box-sizing:content-box;border-radius:24px;background:#f4f4f2;mix-blend-mode:normal}
+.qr-meta .store-action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+@media(max-width:759px){
+  .store-admin-side{border-bottom:0;background:#fff;backdrop-filter:none}
+  .store-nav-scroll{gap:0;padding:0 8px;border-bottom:1px solid #ececea}
+  .store-admin-nav{flex:1 0 auto;padding:0 6px;font-size:15px;font-weight:500;text-align:center}
+  .store-admin-nav.active{font-weight:700}.store-admin-nav.active::after{left:6px;right:6px;bottom:-1px}
+  .store-admin-brand h1{font-size:20px;font-weight:800;letter-spacing:-.03em}
+}
+@media(min-width:760px){
+  .store-subsection::before,.store-panel::before,.store-admin-app .benefit-verify::before{left:0;right:0;height:1px;background:#ececea}
+  .store-admin-nav.active{background:#f4f4f2;font-weight:700}
+}
+.store-admin-app .benefit-verify .impact-status{margin:0 0 12px;font-size:14px}
+.store-admin-app .store-promo-type{border-radius:16px;background:#f4f4f2}
+.store-admin-app .store-promo-type span{border-radius:12px;font-size:14px}
+.store-admin-app .store-promo-form>label:not(.store-promo-toggle),.store-admin-app .store-promo-copy label,.store-admin-app .store-promo-field,.store-admin-app .store-promo-toggle{font-size:14px}
+.store-admin-app .store-promo-form small{font-size:13px}
+.store-admin-app .store-section-head{margin-bottom:12px}
+.store-admin-app .auth-panel{padding:24px 0;border-radius:0;box-shadow:none}
+.store-admin-app .auth-panel small:empty{display:none}
+.store-admin-app .auth-switch{margin:0;padding:0;font-size:14px}

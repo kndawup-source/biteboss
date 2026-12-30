@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.19" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.19" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.0.19" rel="stylesheet"/>
+<link href="./styles.css?v=1.0.20" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.20" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.20" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.0.19"></script>
-<script src="/vendor/supabase.js?v=1.0.19" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.0.20"></script>
+<script src="/vendor/supabase.js?v=1.0.20" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -43,7 +43,7 @@
 </aside>
 <main class="admin-main">
 <section class="admin-page active" id="admin-dashboard">
-<div class="admin-page-head"><div><span class="eyebrow">현황</span><h2>오늘</h2><p>지금 확인해야 할 서비스 상태와 최근 변화를 먼저 보여줍니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card admin-page-section admin-summary-section"><section class="ops-summary">
+<div class="admin-page-head"><div><h2>오늘</h2></div></div><div class="admin-page-body"><section class="admin-section-card admin-page-section admin-summary-section"><section class="ops-summary">
 <div><span>오늘 방문</span><strong id="statScans">0</strong></div>
 <div><span>오늘 점령</span><strong id="statClaims">0</strong></div>
 <div><span>활성 매장</span><strong id="statStores">0</strong></div>
@@ -172,9 +172,9 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-stores">
-<div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>매장 관리</h2><p>새 매장을 등록하고, 등록된 매장의 정보·사진·메뉴·혜택을 수정합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>매장 관리</h2></div></div><div class="admin-page-body">
 <details class="admin-section-card admin-create-store admin-collapsible">
-<summary class="admin-collapse-summary"><div><h3>새 매장 등록</h3><p>필요할 때만 열어 등록합니다.</p></div><span>열기</span></summary>
+<summary class="admin-collapse-summary"><div><h3>새 매장 등록</h3></div><span>열기</span></summary>
 <form class="form-grid admin-form admin-form-embedded" id="storeForm">
 <label>매장명<input class="input" name="name" required=""/></label>
 <label>브랜드명<input class="input" name="brand_name"/></label>
@@ -196,7 +196,7 @@
 </details>
 <section class="admin-section-card admin-store-requests">
 <div class="admin-section-title admin-section-title-row">
-<div><h3>매장 등록 요청</h3><p>사용자가 현장에서 요청한 매장을 확인한 뒤 승인하거나 반려합니다.</p></div>
+<div><h3>매장 등록 요청</h3></div>
 <span class="admin-count-chip" id="adminStoreRequestCount">0</span>
 </div>
 <div class="partner-request-list" id="adminStoreRequestList"></div>
@@ -204,7 +204,7 @@
 </section>
 <section class="admin-section-card admin-registered-stores">
 <div class="admin-section-title admin-section-title-row">
-<div><h3>등록된 매장</h3><p>매장 정보 및 제휴 상태 관리</p></div>
+<div><h3>등록된 매장</h3></div>
 <span class="admin-count-chip" id="adminStoreCount">0</span>
 </div>
 <div class="admin-store-toolbar">
@@ -221,7 +221,7 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-partner-requests">
-<div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>제휴 신청</h2><p>매장 관리자 인증 신청을 확인합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>제휴 신청</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-page-section partner-request-section">
 <div class="partner-request-counters" id="partnerRequestCounters"><div><span>확인 대기</span><strong id="partnerCountPending">0</strong><small>검토 필요</small></div><div><span>승인 완료</span><strong id="partnerCountApproved">0</strong><small>누적 승인</small></div><div><span>반려</span><strong id="partnerCountRejected">0</strong><small>누적 반려</small></div></div>
 <div class="partner-request-toolbar">
@@ -238,7 +238,7 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-comments">
-<div class="admin-page-head"><div><span class="eyebrow">콘텐츠</span><h2>댓글·신고</h2><p>전체 매장의 신고·고정·숨김 상태를 관리합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>댓글·신고</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-comments-card">
 <div class="bb-comment-toolbar"><div class="admin-compact-toolbar"><span class="admin-count-chip" id="adminCommentCount">0개</span><button class="secondary-btn admin-small-btn" id="refreshAdminComments" type="button">새로고침</button></div>
 <div aria-label="한마디 상태 필터" class="admin-comment-filters" id="adminCommentFilters">
@@ -252,13 +252,13 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-qr">
-<div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>QR 관리</h2><p>제휴 매장의 방문 점령 QR을 관리합니다.</p></div></div><div class="admin-page-body">
-<section class="admin-section-card admin-page-section"><div class="admin-section-title"><div><h3>제휴 매장</h3><p>방문 점령 QR을 확인하고 관리합니다.</p></div></div>
+<div class="admin-page-head"><div><h2>QR 관리</h2></div></div><div class="admin-page-body">
+<section class="admin-section-card admin-page-section"><div class="admin-section-title"><div><h3>제휴 매장</h3></div></div>
 <div class="bb-qr-toolbar"><input class="input" id="qrSearch" type="search" placeholder="제휴 매장 검색" aria-label="제휴 매장 검색"><span id="qrCount" class="admin-count-chip"></span></div><div class="store-list" id="qrList"></div><nav id="qrPagination" class="list-pagination hidden" aria-label="QR 목록 페이지"></nav><p class="bb-qr-note" id="qrNote"></p>
 </section>
 </div></section>
 <section class="admin-page" id="admin-rules">
-<div class="admin-page-head"><div><span class="eyebrow">게임</span><h2>게임 규칙</h2><p>현재 규칙은 유지하고, 변경이 필요할 때만 편집합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>게임 규칙</h2></div></div><div class="admin-page-body">
 <details class="admin-section-card admin-collapsible admin-rules-editor">
 <summary class="admin-collapse-summary"><div><h3>규칙 편집</h3><p>점령 · GPS · 파워 · 크루 설정</p></div><span>열기</span></summary>
 <form class="form-grid admin-form" id="rulesForm">
@@ -302,9 +302,9 @@
 </form>
 </details>
 </div></section>
-<section class="admin-page" id="admin-users"><div class="admin-page-head"><div><span class="eyebrow">회원</span><h2>회원 관리</h2><p>회원 검색과 계정 상태를 확인합니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card"><div class="admin-section-title"><div><h3>회원 목록</h3><p>닉네임으로 회원을 찾고 계정 상태를 확인합니다.</p></div></div><div class="admin-list-toolbar"><input autocomplete="off" class="input" id="userSearch" placeholder="닉네임 검색" type="search"/></div><div class="store-list admin-list-gap" id="userList"></div><nav aria-label="사용자 페이지" class="list-pagination hidden" id="userPagination"></nav></section></div></section>
+<section class="admin-page" id="admin-users"><div class="admin-page-head"><div><h2>회원 관리</h2></div></div><div class="admin-page-body"><section class="admin-section-card"><div class="admin-section-title"><div><h3>회원 목록</h3></div></div><div class="admin-list-toolbar"><input autocomplete="off" class="input" id="userSearch" placeholder="닉네임 검색" type="search"/></div><div class="store-list admin-list-gap" id="userList"></div><nav aria-label="사용자 페이지" class="list-pagination hidden" id="userPagination"></nav></section></div></section>
 <section class="admin-page" id="admin-gameops">
-<div class="admin-page-head"><div><span class="eyebrow">게임</span><h2>게임 운영</h2><p>점령과 크루의 현재 상태를 한 화면에서 확인하고 운영합니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card admin-page-section"><div class="gameops-summary" id="gameOpsSummary"></div></section>
+<div class="admin-page-head"><div><h2>게임 운영</h2></div></div><div class="admin-page-body"><section class="admin-section-card admin-page-section"><div class="gameops-summary" id="gameOpsSummary"></div></section>
 <section class="admin-section-card gameops-section">
 <div class="admin-section-title admin-section-title-row">
 <div><h3>점령 매장</h3><p>현재 보스와 보호 상태를 확인합니다. 강제 해제는 보스 지위만 제거합니다.</p></div>
@@ -315,7 +315,7 @@
 </section>
 <section class="admin-section-card gameops-section">
 <div class="admin-section-title admin-section-title-row">
-<div><h3>크루 현황</h3><p>크루별 멤버와 현재 점령지를 확인합니다.</p></div>
+<div><h3>크루 현황</h3></div>
 <span class="admin-count-chip" id="gameOpsOrganizationCount">0</span>
 </div>
 <div class="gameops-list" id="gameOpsOrganizations"></div>
@@ -323,10 +323,10 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-brand">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>브랜드·회사 정보</h2><p>앱 아이콘, 공유 이미지, 회사 정보를 관리합니다.</p></div></div><div class="admin-page-body" id="adminBrandRoot"></div>
+<div class="admin-page-head"><div><h2>브랜드·회사 정보</h2></div></div><div class="admin-page-body" id="adminBrandRoot"></div>
 </section>
 <section class="admin-page" id="admin-assets">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>화면 설정</h2><p>사용자 앱의 메인 이미지와 첫 화면 문구를 관리합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>화면 설정</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-page-section admin-assets-section">
 <div class="admin-setting-block"><div class="admin-setting-head"><h3>메인 히어로 이미지</h3><p class="admin-helper">사용자 홈 전체에 표시되는 교체형 이미지입니다. 세로 9:16 이미지를 권장합니다.</p></div>
 <div class="asset-preview"><div class="splash-preview" id="splashPreview"><span>등록된 이미지 없음</span></div></div>
@@ -368,10 +368,10 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-ad-performance">
-<div class="admin-page-head"><div><span class="eyebrow">광고</span><h2>광고 성과</h2><p>전체 광고 성과에서 캠페인, 광고 소재 순으로 내려가며 확인합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>광고 성과</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-ad-performance">
 <div class="admin-section-title admin-section-title-row">
-<div><h3 id="adPerformanceScopeTitle">전체 성과</h3><p id="adPerformanceScopeDescription">선택한 기간에 집계된 모든 캠페인의 광고 성과입니다.</p></div>
+<div><h3 id="adPerformanceScopeTitle">전체 성과</h3><p id="adPerformanceScopeDescription"></p></div>
 <div class="admin-ad-performance-controls"><button class="text-btn hidden" id="adPerformanceReset" type="button">전체 광고</button><select aria-label="광고 성과 기간" class="input admin-ad-period" id="adAnalyticsDays">
 <option value="7">7일</option><option selected="" value="30">30일</option><option value="90">90일</option>
 </select></div>
@@ -390,7 +390,7 @@
 <div aria-label="광고 전환 퍼널" class="admin-ad-funnel" id="adAnalyticsFunnel"></div>
 </section>
 <section class="admin-section-card admin-ad-performance-campaigns">
-<div class="admin-section-title admin-section-title-row"><div><h3>캠페인별 성과</h3><p>캠페인을 선택하면 해당 캠페인의 광고 소재별 성과를 확인할 수 있습니다.</p></div><div class="admin-ad-toolbar"><input class="input" id="adPerformanceSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 성과 검색"/><button class="text-btn" id="adPerformanceExportCsv" type="button">CSV 내보내기</button></div></div>
+<div class="admin-section-title admin-section-title-row"><div><h3>캠페인별 성과</h3></div><div class="admin-ad-toolbar"><input class="input" id="adPerformanceSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 성과 검색"/><button class="text-btn" id="adPerformanceExportCsv" type="button">CSV 내보내기</button></div></div>
 <div class="admin-ad-list" id="adPerformanceCampaignList"></div>
 </section>
 <section class="admin-section-card admin-ad-performance-creatives hidden" id="adPerformanceCreativePanel">
@@ -399,9 +399,9 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-ads">
-<div class="admin-page-head"><div><span class="eyebrow">광고</span><h2>광고 관리</h2><p>캠페인과 광고 소재의 노출 조건을 등록하고 수정합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>광고 관리</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-ad-campaigns-section">
-<div class="admin-section-title admin-section-title-row"><div><h3>캠페인</h3><p>광고 운영 단위입니다. 기간·대상·노출 위치를 관리합니다.</p></div><div class="admin-ad-toolbar"><input class="input" id="adCampaignSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 캠페인 검색"/></div></div>
+<div class="admin-section-title admin-section-title-row"><div><h3>캠페인</h3></div><div class="admin-ad-toolbar"><input class="input" id="adCampaignSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 캠페인 검색"/></div></div>
 <div class="admin-ad-list" id="adCampaignList"></div>
 </section>
 <section class="admin-section-card admin-ad-creatives-section hidden" id="adCreativePanel">
@@ -448,17 +448,17 @@
 </div></section>
 
 <section class="admin-page" id="admin-news">
-<div class="admin-page-head"><div><span class="eyebrow">콘텐츠</span><h2>소식</h2><p>공지 배너에서 연결할 공지·이벤트·업데이트·PEOPLE 콘텐츠를 관리합니다.</p></div></div>
+<div class="admin-page-head"><div><h2>소식</h2></div></div>
 <div class="admin-page-body">
 <section class="admin-section-card">
 <div class="admin-section-title admin-section-title-row"><div><h3>게시글</h3><p>공개된 글은 사용자 앱의 소식 목록에 표시됩니다. 히어로 카드는 한 게시글만 지정할 수 있습니다.</p></div><button class="secondary-btn admin-small-btn" id="newsNewBtn" type="button">새 글</button></div>
 <div class="admin-news-list" id="newsAdminList"></div>
 </section>
 <section class="admin-section-card">
-<div class="admin-section-title"><div><h3 id="newsEditorTitle">새 글 작성</h3><p>본문은 줄바꿈을 유지해 표시합니다.</p></div></div>
+<div class="admin-section-title"><div><h3 id="newsEditorTitle">새 글 작성</h3></div></div>
 <form class="form-grid" id="newsForm">
 <input id="newsPostId" type="hidden"/>
-<label>카테고리<select class="input" id="newsCategory"><option value="NOTICE">NOTICE</option><option value="EVENT">EVENT</option><option value="UPDATE">UPDATE</option><option value="PEOPLE">PEOPLE</option></select></label>
+<label>카테고리<select class="input" id="newsCategory"><option value="NOTICE">공지</option><option value="EVENT">이벤트</option><option value="UPDATE">업데이트</option><option value="PEOPLE">사람들</option></select></label>
 <label>공개 상태<select class="input" id="newsPublished"><option value="true">공개</option><option value="false">비공개</option></select></label>
 <label>상단 고정<select class="input" id="newsPinned"><option value="false">일반</option><option value="true">고정</option></select></label>
 <label>히어로 카드<select class="input" id="newsFeatured"><option value="false">일반 게시글</option><option value="true">히어로로 지정</option></select><small class="field-help">히어로는 전체 소식에서 한 게시글만 지정됩니다.</small></label>
@@ -475,12 +475,12 @@
 </div>
 </section>
 <section class="admin-page" id="admin-issues">
-<div class="admin-page-head"><div><span class="eyebrow">현황</span><h2>확인할 일</h2><p>손님이 보낸 폐업 신고와 이용 중에 생긴 오류를 확인합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>확인할 일</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card"><div class="admin-section-title"><div><h3>폐업 신고</h3><p>폐업 처리하면 매장을 비활성화합니다. 기록은 지워지지 않습니다.</p></div></div><div class="issue-list" id="issueClosedList"></div></section>
 <section class="admin-section-card"><div class="admin-section-title"><div><h3>화면 오류</h3><p>같은 오류는 한 줄로 묶어 표시합니다. 확인한 오류가 다시 생기면 목록에 돌아옵니다.</p></div></div><div class="issue-list" id="issueErrorList"></div></section>
 </div></section>
 <section class="admin-page" id="admin-maintenance">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>유지보수</h2><p>초기화처럼 위험도가 높은 작업만 모아둡니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>유지보수</h2><p>초기화처럼 위험도가 높은 작업만 모아둡니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-danger-zone">
 <div class="admin-maintenance-row"><div><strong>점령 기록 초기화</strong><p>보스 점령과 보호 상태만 삭제합니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="claims" type="button">점령 초기화</button></div>
 <div class="admin-maintenance-row"><div><strong>방문 기록 초기화</strong><p>방문/체크인 기록만 삭제합니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="checkins" type="button">방문 초기화</button></div>
@@ -766,13 +766,13 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.0.19"></script>
-<script src="./store-promo.js?v=1.0.19"></script>
-<script src="./store-profile.js?v=1.0.19"></script>
-<script src="./admin-issues.js?v=1.0.19"></script>
-<script src="./admin-app.config.js?v=1.0.19"></script>
-<script src="./admin-layout.js?v=1.0.19"></script>
-<script src="./admin-brand.js?v=1.0.19"></script>
-<script src="./admin.js?v=1.0.19"></script>
+<script src="./dialog.js?v=1.0.20"></script>
+<script src="./store-promo.js?v=1.0.20"></script>
+<script src="./store-profile.js?v=1.0.20"></script>
+<script src="./admin-issues.js?v=1.0.20"></script>
+<script src="./admin-app.config.js?v=1.0.20"></script>
+<script src="./admin-layout.js?v=1.0.20"></script>
+<script src="./admin-brand.js?v=1.0.20"></script>
+<script src="./admin.js?v=1.0.20"></script>
 </body>
 </html>

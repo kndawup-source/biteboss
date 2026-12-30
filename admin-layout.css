@@ -52,3 +52,128 @@
 .issue-actions .text-btn{margin-right:4px}
 .issue-empty{margin:0;padding:18px 0 6px;color:#60606a;font-size:14px}
 @media(min-width:900px){.issue-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
+
+/* ==== 앱과 같은 언어: 흰 바탕, 상자 대신 띠, 버튼과 입력칸은 한 종류 ==== */
+body.admin-app{background:#fff;--console-soft:#f4f4f2;--console-line:#ececea;--console-dim:#66666e}
+body.admin-app .admin-main{background:#fff}
+/* 휴대폰 상단: 큰 메뉴는 글자, 세부 메뉴는 알약 */
+body.admin-app .admin-mobile-head{height:56px;border-bottom:0}
+body.admin-app .admin-mobile-head .admin-brand{display:flex;align-items:center;gap:0}
+body.admin-app .admin-brand span{display:none}
+body.admin-app .admin-brand strong{font-size:20px;font-weight:800;letter-spacing:-.03em}
+body.admin-app .admin-role{font-size:13px;font-weight:400;color:var(--console-dim)}
+@media(max-width:899px){
+  body.admin-app .admin-side{border-bottom:0;background:#fff;backdrop-filter:none}
+  body.admin-app .admin-primary-nav{gap:0;height:44px;padding:0 8px;border-bottom:1px solid var(--console-line)}
+  body.admin-app .admin-primary-nav-btn{flex:1 0 auto;min-width:0;padding:0 8px;font-size:15px;font-weight:500}
+  body.admin-app .admin-primary-nav-btn.active{font-weight:700}
+  body.admin-app .admin-primary-nav-btn.active::after{left:8px;right:8px;bottom:-1px;height:2px;background:#111}
+  body.admin-app .admin-secondary-nav{gap:0;margin:12px 18px 0;padding:4px;min-height:48px;border-radius:16px;background:var(--console-soft)}
+  body.admin-app .admin-secondary-nav:not(:has(.admin-section-nav:not(.hidden,.role-hidden) ~ .admin-section-nav:not(.hidden,.role-hidden))){display:none}
+  body.admin-app .admin-section-nav{flex:1 1 auto;min-height:40px;padding:0 8px;border-radius:12px;font-size:14px;font-weight:600;text-align:center;white-space:nowrap}
+  body.admin-app .admin-section-nav.active{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  body.admin-app .admin-section-nav::after{display:none!important}
+}
+@media(min-width:900px){
+  body.admin-app .admin-side{border-right:1px solid var(--console-line)}
+  body.admin-app .admin-side .admin-mobile-head{height:72px;padding:0 22px}
+  body.admin-app .admin-section-nav{min-height:36px;border-radius:12px;font-size:14px;font-weight:500}
+  body.admin-app .admin-section-nav.active{background:var(--console-soft);color:#111;font-weight:700}
+  body.admin-app .admin-nav-label{color:#8a8a92;font-weight:500}
+}
+/* 제목 */
+body.admin-app #adminApp .admin-main{padding-top:24px}
+body.admin-app #adminApp .admin-page-head{margin:0 0 20px}
+body.admin-app #adminApp .admin-page-head h2{font-size:26px;line-height:1.3;font-weight:800;letter-spacing:-.03em}
+/* 묶음: 상자가 아니라 띠로 나눈다 */
+body.admin-app #adminApp .admin-page .admin-section-card,body.admin-app #adminApp .admin-page .brand-card,body.admin-app #adminApp .admin-page>.admin-access-panel{margin:0!important;padding:0 0 28px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+body.admin-app #adminApp .admin-page :is(.admin-section-card,.brand-card)~:is(.admin-section-card,.brand-card):not(.hidden){position:relative;padding-top:36px!important}
+body.admin-app #adminApp .admin-page :is(.admin-section-card,.brand-card)~:is(.admin-section-card,.brand-card):not(.hidden)::before{content:"";position:absolute;top:0;left:-18px;right:-18px;height:8px;background:var(--console-soft)}
+body.admin-app #adminApp .admin-section-card .admin-section-card{padding:0 0 18px!important}
+body.admin-app #adminApp .brand-grid{gap:0 32px}
+@media(min-width:900px){
+  body.admin-app #adminApp .admin-page :is(.admin-section-card,.brand-card)~:is(.admin-section-card,.brand-card):not(.hidden)::before{left:0;right:0;height:1px;background:var(--console-line)}
+  body.admin-app #adminApp .admin-page .admin-section-card{padding-bottom:36px!important}
+}
+body.admin-app #adminApp :is(.section-head h3,.brand-card h3,.admin-section-card>header h3){font-size:18px;line-height:1.4;font-weight:800;letter-spacing:-.02em}
+body.admin-app #adminApp :is(.section-head span,.section-head p,.brand-card>p){font-size:13px;line-height:1.5;color:var(--console-dim)}
+/* 숫자: 상자 없이 크게 */
+body.admin-app #adminApp :is(.gameops-summary,.partner-request-counters,.admin-ad-performance-summary,.metric-strip,.ops-summary)>*{padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;min-height:0!important}
+body.admin-app #adminApp :is(.gameops-summary,.partner-request-counters){gap:20px 16px}
+body.admin-app #adminApp :is(.gameops-summary,.partner-request-counters) strong{font-size:26px;font-weight:800;letter-spacing:-.03em}
+body.admin-app #adminApp #businessDashboard :is(.bb-finance,.bb-contracts,.bb-store-summary,.bb-expiry-summary){border:0;border-radius:20px;background:var(--console-soft)}
+body.admin-app #adminApp #businessDashboard :is(.bb-issue-head,.bb-data-empty,.bb-data-summary,.bb-data-table th){border-radius:0;background:none;border-bottom:1px solid var(--console-line)}
+/* 접힌 편집 묶음 */
+body.admin-app #adminApp details.admin-collapsible>summary,body.admin-app #adminApp .admin-collapsible>summary{min-height:56px;padding:0!important;border-radius:0;background:none}
+/* 입력칸 */
+body.admin-app .input,body.admin-app select.input,body.admin-app #adminApp #businessDashboard .input{min-height:48px;border:0;border-radius:14px;background-color:var(--console-soft);box-shadow:none;color:#111;font-size:16px;font-weight:400}
+body.admin-app .input:focus-visible{outline:2px solid #111;outline-offset:0}
+body.admin-app #adminApp label{font-size:14px;font-weight:600;color:#111}
+body.admin-app #adminApp #businessDashboard .bb-month .input{height:44px;min-height:44px;width:170px}
+body.admin-app #adminApp .impact-period{width:auto}
+/* 버튼 */
+body.admin-app :is(.primary-btn,.secondary-btn){min-height:48px;padding:0 18px;border:0;border-radius:14px;font-size:15px;font-weight:700}
+body.admin-app .secondary-btn{background:var(--console-soft);color:#111}
+body.admin-app #adminApp :is(.section-head,.partner-request-toolbar,.issue-actions,.analytics-custom,.bb-comment-toolbar,.bb-month,.admin-compact-toolbar) :is(.primary-btn,.secondary-btn),body.admin-app #adminApp :is(.admin-store-actions,.admin-comment-actions,.admin-qr-actions,.gameops-store-action,.admin-data-actions,.admin-user-actions,.admin-compact-toolbar,.store-more,.bb-comment-toolbar) :is(button,a,summary){min-height:40px;padding:0 14px;border:0;border-radius:12px;font-size:14px;font-weight:600;white-space:nowrap}
+body.admin-app #adminApp :is(.admin-store-actions,.admin-comment-actions,.admin-qr-actions,.gameops-store-action,.admin-data-actions,.admin-user-actions,.admin-compact-toolbar) :is(button,a){background:var(--console-soft)}
+body.admin-app #adminApp :is(.admin-store-actions,.admin-comment-actions,.admin-user-actions,.admin-data-actions) :is(.danger,.danger-text,.is-danger){background:none;color:#c5222a}
+body.admin-app #adminApp .danger-btn,body.admin-app #adminApp .admin-danger-zone .secondary-btn{border:0;background:#fbecec;color:#c5222a}
+/* 고르는 메뉴 */
+body.admin-app #adminApp :is(.admin-store-filters,.admin-comment-filters,.partner-request-filters,.analytics-presets,.analytics-compare-tabs){gap:6px}
+body.admin-app #adminApp :is(.admin-store-filters,.admin-comment-filters,.partner-request-filters,.analytics-presets,.analytics-compare-tabs) button{min-height:40px;padding:0 14px;border-radius:12px;background:var(--console-soft);color:var(--console-dim);font-size:14px;font-weight:600}
+body.admin-app #adminApp :is(.admin-store-filters,.admin-comment-filters,.partner-request-filters,.analytics-presets,.analytics-compare-tabs) button.active{background:#111;color:#fff}
+body.admin-app #adminApp .partner-request-toolbar{border:0;padding:0}
+body.admin-app #adminApp .admin-maintenance-row{padding:18px 0;border:0;border-radius:0;background:none;border-top:1px solid var(--console-line)}
+body.admin-app #adminApp .admin-maintenance-row:first-child{border-top:0;padding-top:0}
+body.admin-app #adminApp .admin-user-row{padding-left:0;padding-right:0}
+body.admin-app #adminApp .admin-user-actions{margin-left:0}
+body.admin-app .auth-gate{background:#fff}
+/* 파일 고르기 */
+.admin-app input[type=file],.store-admin-app input[type=file]{padding:0;border:0;background:none;color:#66666e;font-size:14px}
+.admin-app input[type=file]::file-selector-button{min-height:44px;margin-right:12px;padding:0 16px;border:0;border-radius:12px;background:#f4f4f2;color:#111;font:600 14px/1 var(--font);cursor:pointer}
+.admin-app select.input{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.500 5 5 5-5' fill='none' stroke='%23111' stroke-width='1.600' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:12px 8px}
+/* 마감 */
+@media(max-width:899px){body.admin-app #adminApp .admin-main{padding-left:18px;padding-right:18px}}
+body.admin-app #adminApp :is(.admin-page-body,.admin-section-card){overflow:visible}
+body.admin-app #adminApp :is(input[type=search],.input[type=text],.input[type=search]){min-height:48px;padding:0 16px;border:0;border-radius:14px;background-color:var(--console-soft);font-size:16px}
+body.admin-app #adminApp :is(.admin-section-title,.section-head) button{flex:none;width:auto;max-width:none;min-width:max-content;min-height:44px;padding:0 16px;border-radius:12px;white-space:nowrap}
+body.admin-app #adminApp .admin-section-title h3{font-size:18px;line-height:1.4;font-weight:800;letter-spacing:-.02em}
+body.admin-app #adminApp .admin-section-title p:empty{display:none}
+body.admin-app #adminApp .admin-count-chip{padding:0;background:none;font-size:14px;font-weight:600;color:var(--console-dim)}
+body.admin-app #adminApp .partner-request-toolbar{flex-wrap:wrap;gap:8px}
+body.admin-app #adminApp .partner-request-filters{flex:1 1 100%;overflow:visible}
+body.admin-app #adminApp .partner-request-filters button{flex:1 1 auto}
+body.admin-app #adminApp .admin-ad-kpis{gap:22px 16px;margin-bottom:28px}
+body.admin-app #adminApp .admin-ad-kpis article{min-height:0;padding:0;border:0;border-radius:0;background:none}
+body.admin-app #adminApp .admin-ad-kpis strong{font-size:26px;font-weight:800;line-height:1.3;margin:2px 0}
+body.admin-app #adminApp .admin-ad-kpis :is(span,small){font-size:13px;color:var(--console-dim)}
+body.admin-app #adminApp .admin-ad-chart-panel{padding:20px 18px;border:0;border-radius:20px;background:var(--console-soft)}
+body.admin-app #adminApp .danger-outline{border:0!important;box-shadow:none;background:#fbecec;color:#c5222a}
+body.admin-app #adminApp .admin-maintenance-critical{border:0;border-top:1px solid var(--console-line);box-shadow:none}
+body.admin-app #adminApp .admin-maintenance-row strong{font-size:15px;font-weight:700}
+body.admin-app #adminApp .admin-maintenance-row p{font-size:13px}
+body.admin-app #adminApp .admin-store-row,body.admin-app #adminApp .admin-qr-row,body.admin-app #adminApp #qrList>*,body.admin-app #adminApp #adminStoreList>*{padding-left:0!important;padding-right:0!important}
+@media(max-width:560px){body.admin-app #adminApp .admin-section-title-row:has(.admin-ad-toolbar){flex-direction:column;align-items:stretch;gap:12px}body.admin-app #adminApp .admin-section-title-row .admin-ad-toolbar{width:100%}}
+@media(min-width:900px){body.admin-app .admin-side .admin-secondary-nav .admin-section-nav,body.admin-app .admin-side .admin-secondary-nav .admin-section-nav.hidden{min-height:30px;height:30px;flex:none}}
+body.admin-app #adminApp .admin-ad-chart-panel~* article,body.admin-app #adminApp .admin-ad-funnel>*{border:0;border-radius:16px;background:var(--console-soft)}
+body.admin-app #adminApp :is(.admin-store-actions,.store-more) :is(button,a,summary){min-height:40px;height:40px;background:var(--console-soft)}
+.admin-app .auth-panel{padding:24px 0;border-radius:0;box-shadow:none}
+body.admin-app .auth-panel :is(.primary-btn,.secondary-btn){min-height:52px;border-radius:16px}
+body.admin-app #adminApp .store-more-actions{padding:6px;border:0;border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.14)}
+body.admin-app #adminApp .store-more-actions :is(button,a){background:none}
+/* 편집 창 */
+body.admin-app .modal .modal-card{background:#fff}
+body.admin-app .modal .modal-card :is(.admin-editor-panel,.admin-section-card,.store-subsection,.store-panel){margin:0;padding:0 0 28px;border:0;border-radius:0;background:none;box-shadow:none}
+body.admin-app .modal .modal-card label{font-size:14px;color:#111}
+body.admin-app .admin-editor .admin-editor-panel{background:#fff}
+body.admin-app .admin-editor .admin-editor-head{border-bottom:0;background:#fff}
+body.admin-app .admin-editor .admin-editor-head :is(.eyebrow,span:first-child){display:none}
+body.admin-app .admin-editor .admin-editor-head h2{font-size:24px;font-weight:800}
+body.admin-app .admin-editor .admin-edit-section{margin:0;padding:28px 18px;border:0;border-top:8px solid var(--console-soft);border-radius:0;background:none;box-shadow:none}
+body.admin-app .admin-editor .admin-edit-section:first-child{padding-top:4px;border-top:0}
+body.admin-app .admin-editor #adminStoreEditorBody{padding-left:0;padding-right:0}
+body.admin-app .admin-editor .admin-edit-section h3{font-size:18px;font-weight:800;letter-spacing:-.02em}
+body.admin-app .admin-editor label{font-size:14px;font-weight:600;color:#111}
+body.admin-app .admin-editor .x-btn{width:44px;height:44px;font-size:0;background:none;box-shadow:none}
+body.admin-app .admin-editor .x-btn::before{content:"";width:22px;height:22px;background:linear-gradient(#111,#111) center/20px 1.8px no-repeat,linear-gradient(#111,#111) center/1.8px 20px no-repeat;transform:rotate(45deg)}
+body.admin-app .admin-editor .admin-editor-head{padding-left:18px;padding-right:18px}

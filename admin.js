@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.19" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.20" } }
       })
     : null;
 
@@ -982,7 +982,7 @@
         ${code ? `<div class="partner-activation-code"><span>활성화 코드</span><code>${escapeHtml(code)}</code><button class="text-btn" data-copy-partner-code="${escapeAttr(code)}" type="button">복사</button></div>` : ""}
         ${canReview ? `<div class="partner-request-actions"><button class="primary-btn" data-partner-approve="${escapeAttr(row.id)}" type="button">제휴 승인</button><button class="secondary-btn" data-partner-reject="${escapeAttr(row.id)}" type="button">거절</button></div>` : ""}
       </article>`;
-    }).join("") : `<div class="partner-request-empty"><strong>제휴 신청이 없습니다.</strong><span>선택한 상태에 해당하는 신청이 없습니다.</span></div>`;
+    }).join("") : `<div class="partner-request-empty"><strong>제휴 신청이 없습니다.</strong></div>`;
 
     $$('[data-partner-approve]').forEach(btn => btn.onclick = () => reviewPartnerRequest(btn.dataset.partnerApprove, "approve", btn));
     $$('[data-partner-reject]').forEach(btn => btn.onclick = () => reviewPartnerRequest(btn.dataset.partnerReject, "reject", btn));
@@ -3034,9 +3034,9 @@
   }
 
   function bannerOperationalState(store = {}, enabled = false){
-    if(!enabled) return { label:"배너 OFF", className:"" };
-    if(String(store.status || "active") !== "active") return { label:"배너 ON · 매장 비활성", className:"is-warning" };
-    return { label:"배너 ON · 노출 가능", className:"is-on" };
+    if(!enabled) return { label:"", className:"" };
+    if(String(store.status || "active") !== "active") return { label:"배너 · 매장 꺼짐", className:"is-warning" };
+    return { label:"배너 노출", className:"is-on" };
   }
 
 
@@ -3897,7 +3897,7 @@
       return;
     }
     setText("#adPerformanceScopeTitle","전체 성과");
-    setText("#adPerformanceScopeDescription","선택한 기간에 집계된 모든 캠페인의 광고 성과입니다.");
+    setText("#adPerformanceScopeDescription","");
     reset?.classList.add("hidden");
   }
 
