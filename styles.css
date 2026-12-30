@@ -1749,7 +1749,6 @@ body.user-app .store-detail-modal .store-panel h4{font-size:17px;font-weight:800
 .page .crew-actions{margin-top:18px}
 .page .page-sheet>.profile-comment-section:has(.profile-record-empty){display:none}
 /* an empty seat: the crown is only an outline */
-.challenge-hero .challenge-hero-crown.is-vacant svg{fill:none;stroke:rgba(255,255,255,.38);stroke-width:.5;stroke-dasharray:1.1 .8;stroke-linecap:round}
 /* ==== Page frame: grey page, one white card per subject, one strong card per screen ==== */
 body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#f1f1ef;--panel:#17161b;--row-line:#f0f0ee;background:#f1f1ef}
 body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page{padding-left:16px;padding-right:16px;padding-bottom:calc(98px + var(--safe-bottom))}
@@ -1759,6 +1758,7 @@ body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page
 .challenge-hero{padding:22px 20px;border-radius:24px}
 .challenge-login-line{min-height:56px;margin:12px 0 0!important;padding:0 18px;border-radius:20px;background:#fff}
 .challenge-page .game-pulse{gap:12px;margin:12px 0 0!important}
+.challenge-page .game-pulse .game-pulse-item+.game-pulse-item{margin-top:0}
 .challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding:16px 18px;border-radius:20px;background:#fff!important}
 .challenge-page .game-pulse-item.is-guide.is-linked{padding-right:40px}
 .challenge-page .game-pulse-item.is-guide.is-linked::after{right:20px}
