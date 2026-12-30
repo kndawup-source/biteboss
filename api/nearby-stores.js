@@ -28,6 +28,10 @@
 //   import fails closed instead of calling Kakao without limits.
 
 const crypto = require("node:crypto");
+// New-format keys (sb_publishable_/sb_secret_) are not JWTs and go in "apikey"
+// only. Legacy JWT keys keep the Authorization header.
+const keyHeaders = key => /^sb_/.test(String(key || "")) ? { apikey:key } : { apikey:key, Authorization:`Bearer ${key}` };
+
 
 const KAKAO_CATEGORY_CODES = ["FD6", "CE7"]; // restaurant, cafe
 
@@ -753,8 +757,7 @@ async function markSynced(env, row){
 
 async function supabaseFetch(env, path, options = {}){
   const headers = {
-    "apikey":env.serviceRoleKey,
-    "Authorization":`Bearer ${env.serviceRoleKey}`,
+    ...keyHeaders(env.serviceRoleKey),
     ...(options.headers || {})
   };
 

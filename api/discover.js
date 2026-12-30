@@ -6,8 +6,12 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ORIGIN = 'https://biteboss.dasaft.com';
-const SUPABASE = process.env.SUPABASE_URL || 'https://imumpyumchvctrpmfngr.supabase.co';
+const SUPABASE = process.env.SUPABASE_URL || 'https://gxwdnnrrtjvrphxpeiuq.supabase.co';
 const KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+// New-format keys (sb_publishable_/sb_secret_) are not JWTs and go in "apikey"
+// only. Legacy JWT keys keep the Authorization header.
+const keyHeaders = key => /^sb_/.test(String(key || "")) ? { apikey:key } : { apikey:key, Authorization:`Bearer ${key}` };
+
 const PAGE = 24;
 const MAX_PAGE = 1000;
 const categories = new Map([['restaurant','음식점'],['cafe','카페'],['dessert','디저트'],['bakery','베이커리'],['fastfood','패스트푸드'],['pub','펍']]);
@@ -89,7 +93,7 @@ export async function fetchSlugs(ids, fetchImpl = fetch){
   try{
     const response = await fetchImpl(`${SUPABASE}/rest/v1/rpc/biteboss_store_slugs_v101`,{
       method:'POST',
-      headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,'Content-Type':'application/json'},
+      headers:{...keyHeaders(KEY),'Content-Type':'application/json'},
       body:JSON.stringify({p_ids:list}),
       signal:AbortSignal.timeout(3000)
     });
@@ -114,7 +118,7 @@ export default async function handler(req,res){
   try{
     if(!KEY) throw new Error('Missing public API key');
     const [response, version]=await Promise.all([
-      fetch(`${SUPABASE}/rest/v1/biteboss_stores?${queryFor(f)}`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`},signal:AbortSignal.timeout(5000)}),
+      fetch(`${SUPABASE}/rest/v1/biteboss_stores?${queryFor(f)}`,{headers:keyHeaders(KEY),signal:AbortSignal.timeout(5000)}),
       loadBuildVersion()
     ]);
     if(!response.ok) throw new Error('Directory unavailable');

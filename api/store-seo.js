@@ -11,8 +11,12 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://imumpyumchvctrpmfngr.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://gxwdnnrrtjvrphxpeiuq.supabase.co";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+// New-format keys (sb_publishable_/sb_secret_) are not JWTs and go in "apikey"
+// only. Legacy JWT keys keep the Authorization header.
+const keyHeaders = key => /^sb_/.test(String(key || "")) ? { apikey:key } : { apikey:key, Authorization:`Bearer ${key}` };
+
 export const OFFICIAL_ORIGIN = "https://biteboss.dasaft.com";
 const RPC_TIMEOUT_MS = 4000;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -41,7 +45,7 @@ async function rpc(name, body){
   try{
     const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`,{
       method:"POST",
-      headers:{"apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${SUPABASE_ANON_KEY}`,"Content-Type":"application/json"},
+      headers:{...keyHeaders(SUPABASE_ANON_KEY),"Content-Type":"application/json"},
       body:JSON.stringify(body),
       signal:controller.signal
     });

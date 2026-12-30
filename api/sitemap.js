@@ -6,8 +6,12 @@
 // If the migration has not been applied yet, a bounded-concurrency legacy
 // path keeps the sitemap working.
 
-const SUPABASE_URL = process.env.SUPABASE_URL || "https://imumpyumchvctrpmfngr.supabase.co";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://gxwdnnrrtjvrphxpeiuq.supabase.co";
 const KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || "";
+// New-format keys (sb_publishable_/sb_secret_) are not JWTs and go in "apikey"
+// only. Legacy JWT keys keep the Authorization header.
+const keyHeaders = key => /^sb_/.test(String(key || "")) ? { apikey:key } : { apikey:key, Authorization:`Bearer ${key}` };
+
 const OFFICIAL_ORIGIN = "https://biteboss.dasaft.com";
 export const DB_PAGE_SIZE = 1000;
 export const URLS_PER_SITEMAP = 45000;
@@ -23,7 +27,7 @@ async function supabase(path, options = {}){
   try{
     return await fetch(`${SUPABASE_URL}${path}`,{
       ...options,
-      headers:{ apikey:KEY, Authorization:`Bearer ${KEY}`, ...(options.headers || {}) },
+      headers:{ ...keyHeaders(KEY), ...(options.headers || {}) },
       signal:controller.signal
     });
   }finally{
