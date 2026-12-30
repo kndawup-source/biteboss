@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.20";
+  const BITEBOSS_BUILD = "1.0.21";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -977,6 +977,7 @@
     $("#homeEditProfile")?.addEventListener("click", openProfileEditor);
     $("#homeAvatarButton")?.addEventListener("click", openProfileEditor);
     $("#profileAvatarButton")?.addEventListener("click", openProfileEditor);
+    $("#profileEditBtn")?.addEventListener("click", openProfileEditor);
     $$("[data-profile-action]").forEach(button => {
       button.addEventListener("click", () => {
         const action = button.dataset.profileAction;
@@ -1040,7 +1041,7 @@
 
     $("#organizationPanelOpen")?.addEventListener("click", event => {
       if(event.target.closest("button,a,input,select,textarea,label,summary")) return;
-      if(event.target.closest("[data-player-profile],[data-transfer-leader],[data-kick-member]")) return;
+      if(event.target.closest("[data-player-profile],[data-manage-member]")) return;
       if(!organization?.id) return;
       openCurrentOrganizationDetail();
     });
@@ -3875,6 +3876,13 @@
     }
   }
 
+  function paintLevelProgress(progress){
+    const left = Math.max(0, progress.target - progress.current);
+    setText("#profileNextLevel", `다음 레벨까지 ${left.toLocaleString("ko-KR")} XP`);
+    const fill = $("#profileLevelFill");
+    if(fill) fill.style.width = `${Math.min(100, Math.round(progress.current / Math.max(1, progress.target) * 100))}%`;
+  }
+
   function paintMemberSummary(data, { cache = false } = {}){
     if(!data || typeof data !== "object") return false;
     summary = data;
@@ -3883,12 +3891,14 @@
     const checkins = Number(data.checkin_count || 0);
     const claims = Number(data.claim_count || 0);
     const xp = Math.max(0, Number(data.xp || 0));
-    const level = levelProgressFromXp(xp).level;
+    const progress = levelProgressFromXp(xp);
+    const level = progress.level;
 
     setText("#homeBossCount", bossCount);
     setText("#myBossCount", bossCount);
     setText("#myCrewCount", crewCount);
-    setText("#myLevel", `Lv ${level}`);
+    setText("#myLevel", level);
+    paintLevelProgress(progress);
     setText("#homeCheckinCount", checkins);
     setText("#myCheckinCount", checkins);
     setText("#homeStreakCount", claims);
@@ -5736,6 +5746,23 @@
     return organization;
   }
 
+  function crewMemberName(member){
+    return String(member?.nickname || member?.username || "사용자").trim();
+  }
+
+  function crewMemberAvatar(member){
+    const isMe = Boolean(profile?.nickname && crewMemberName(member) === String(profile.nickname).trim());
+    return String(
+      member?.avatar_url ||
+      member?.profile_avatar_url ||
+      member?.profile_image_url ||
+      member?.photo_url ||
+      member?.image_url ||
+      (isMe ? profile?.avatar_url : "") ||
+      ""
+    ).trim();
+  }
+
   function renderOrganizationUi(){
     const hasOrg = Boolean(organization?.id);
     const name = String(organization?.name || "").trim();
@@ -5747,7 +5774,7 @@
     setText(
       "#organizationRole",
       hasOrg
-        ? [organization.is_leader ? "내가 만든 크루" : "", `멤버 ${Number(organization.member_count || 0)}명`, `점령지 ${Number(organization.territory_count || 0)}곳`].filter(Boolean).join(" · ")
+        ? `점령지 ${Number(organization.territory_count || 0)}곳`
         : cooldownActive && cooldownUntil
           ? `다시 가입하기까지 ${formatRemaining(cooldownUntil)}`
           : ""
@@ -5816,7 +5843,6 @@
       const canInvite = isCrewLeader;
       invite.classList.toggle("hidden", !canInvite);
       invite.disabled = !canInvite;
-      invite.textContent = "QR 초대";
     }
 
     const independence = $("#foundIndependentOrganizationBtn");
@@ -5842,70 +5868,30 @@
 
       if(hasOrg && organizationMembers.length){
         memberBox.innerHTML = organizationMembers.map(member => {
-          const canTransfer = Boolean(
-            organization?.is_leader &&
-            member.role !== "leader" &&
-            member.user_id
-          );
-          const canKick = Boolean(
-            organization?.is_leader &&
-            member.role !== "leader" &&
-            member.user_id
-          );
-
-          const memberName = String(member.nickname || member.username || "사용자").trim();
-          const isCurrentProfile = Boolean(
-            profile?.nickname &&
-            memberName &&
-            memberName === String(profile.nickname).trim()
-          );
-          const memberAvatar = String(
-            member.avatar_url ||
-            member.profile_avatar_url ||
-            member.profile_image_url ||
-            member.photo_url ||
-            member.image_url ||
-            (isCurrentProfile ? profile?.avatar_url : "") ||
-            ""
-          ).trim();
+          const memberName = crewMemberName(member);
+          const memberAvatar = crewMemberAvatar(member);
+          const isLeader = member.role === "leader";
+          const canManage = Boolean(organization?.is_leader && !isLeader && member.user_id);
 
           return `
-            <article
-              class="organization-member-row"
-              data-player-profile="${escapeAttr(member.user_id || "")}"
-              data-player-avatar="${escapeAttr(memberAvatar)}">
-              ${bossAvatarMarkup(memberAvatar, memberName, "organization-member-avatar")}
-              <div class="organization-member-copy">
-                <strong>${escapeHtml(member.nickname || member.username || "사용자")}</strong>
-                <span>${escapeHtml(member.role === "leader" ? "개설자" : "멤버")}</span>
-              </div>
-              <div class="organization-member-side">
-                ${(canTransfer || canKick) ? `
-                  <div class="organization-member-actions">
-                    ${canTransfer ? `
-                      <button
-                        class="text-btn organization-transfer-btn"
-                        type="button"
-                        data-transfer-leader="${escapeAttr(member.user_id)}"
-                        data-member-name="${escapeAttr(member.nickname || member.username || "멤버")}">
-                        리더 변경
-                      </button>` : ""}
-                    ${canKick ? `
-                      <button
-                        class="text-btn organization-kick-btn"
-                        type="button"
-                        data-kick-member="${escapeAttr(member.user_id)}"
-                        data-member-name="${escapeAttr(member.nickname || member.username || "멤버")}">
-                        강퇴
-                      </button>` : ""}
-                  </div>` : ""}
-              </div>
+            <article class="crew-member" data-player-profile="${escapeAttr(member.user_id || "")}" data-player-avatar="${escapeAttr(memberAvatar)}">
+              ${bossAvatarMarkup(memberAvatar, memberName, "crew-member-avatar")}
+              <strong>${escapeHtml(memberName)}</strong>
+              ${isLeader ? `<span class="crew-member-role">개설자</span>` : ""}
+              ${canManage ? `<button class="crew-member-more" type="button" data-manage-member="${escapeAttr(member.user_id)}" data-member-name="${escapeAttr(memberName)}" aria-label="${escapeAttr(memberName)} 관리"><i></i></button>` : ""}
             </article>
           `;
         }).join("");
       }else{
         memberBox.innerHTML = "";
       }
+    }
+    setText("#crewMemberCount", organizationMembers.length || Number(organization?.member_count || 0));
+    const faces = $("#crewFaces");
+    if(faces){
+      faces.innerHTML = organizationMembers.slice(0, 4)
+        .map(member => bossAvatarMarkup(crewMemberAvatar(member), crewMemberName(member), "crew-face"))
+        .join("");
     }
 
     const invitesBox = $("#organizationInvites");
@@ -6018,36 +6004,34 @@
   }
 
   function handleOrganizationMemberAction(event){
-    const actionButton = event.target.closest("[data-kick-member],[data-transfer-leader]");
-    if(!actionButton)return;
+    const button = event.target.closest("[data-manage-member]");
+    if(!button) return;
     event.preventDefault();
     event.stopPropagation();
-
-    const kickButton = actionButton.matches("[data-kick-member]") ? actionButton : null;
-    if(kickButton){const userId=String(kickButton.dataset.kickMember||"").trim();
-      const memberName=String(kickButton.dataset.memberName||"멤버").trim();
-      if(userId) openOrganizationKickConfirm(userId, memberName);
-      return;
-    }
-
-    const transferButton = actionButton.matches("[data-transfer-leader]") ? actionButton : null;
-    if(!transferButton) return;
-
-    const userId=String(transferButton.dataset.transferLeader||"").trim();
-    const memberName = String(transferButton.dataset.memberName || "멤버").trim();
-    if(!userId) return;
-
-    openLeadershipTransferConfirm(userId, memberName);
+    const userId = String(button.dataset.manageMember || "").trim();
+    if(userId) openCrewMemberActions(userId, String(button.dataset.memberName || "멤버").trim());
   }
+
+  function openCrewMemberActions(userId, memberName){
+    openModal(memberName, `
+      <div class="crew-member-actions">
+        <button type="button" data-transfer-leader>리더 넘기기</button>
+        <button type="button" class="is-danger" data-kick-member>크루에서 내보내기</button>
+      </div>
+    `);
+    $("[data-transfer-leader]")?.addEventListener("click", () => openLeadershipTransferConfirm(userId, memberName));
+    $("[data-kick-member]")?.addEventListener("click", () => openOrganizationKickConfirm(userId, memberName));
+  }
+
   function openOrganizationKickConfirm(userId, memberName){
     if(!organization?.is_leader){
-      toast("크루 개설자만 멤버를 강퇴할 수 있습니다.");
+      toast("크루 개설자만 멤버를 내보낼 수 있습니다.");
       return;
     }
 
-    openModal("크루원 강퇴", `
+    openModal("멤버 내보내기", `
       <div class="organization-kick-confirm">
-        <span>강퇴할 멤버</span>
+        <span>내보낼 멤버</span>
         <strong>${escapeHtml(memberName)}</strong>
         <p>${escapeHtml(organization?.name || "크루")}에서 이 멤버를 제외합니다.</p>
         <p class="organization-kick-note">멤버의 보스 기록과 경험치는 유지됩니다. 크루 점령 집계에서는 즉시 제외됩니다.</p>
@@ -6056,7 +6040,7 @@
           class="danger-btn"
           type="button"
           data-kick-user="${escapeAttr(userId)}">
-          강퇴
+          내보내기
         </button>
       </div>
     `);
@@ -6078,12 +6062,12 @@
       if(!data?.ok){
         const message = ({
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
-          LEADER_REQUIRED:"크루 개설자만 멤버를 강퇴할 수 있습니다.",
-          TARGET_REQUIRED:"강퇴할 멤버를 선택하세요.",
-          CANNOT_KICK_SELF:"본인은 강퇴할 수 없습니다. 크루 해산 또는 리더 변경을 이용하세요.",
+          LEADER_REQUIRED:"크루 개설자만 멤버를 내보낼 수 있습니다.",
+          TARGET_REQUIRED:"내보낼 멤버를 선택하세요.",
+          CANNOT_KICK_SELF:"본인은 내보낼 수 없습니다. 크루 해산 또는 리더 넘기기를 이용하세요.",
           TARGET_NOT_MEMBER:"현재 크루 멤버가 아닙니다.",
-          CANNOT_KICK_LEADER:"개설자는 강퇴할 수 없습니다."
-        })[data?.error] || "크루원을 강퇴하지 못했습니다.";
+          CANNOT_KICK_LEADER:"개설자는 내보낼 수 없습니다."
+        })[data?.error] || "멤버를 내보내지 못했습니다.";
         toast(message);
         return;
       }
@@ -6102,7 +6086,7 @@
       if(message.includes("Could not find the function") || message.includes("PGRST202")){
         toast("지금은 멤버를 내보낼 수 없습니다. 잠시 후 다시 시도해 주세요.");
       }else{
-        toast("크루원을 강퇴하지 못했습니다.");
+        toast("멤버를 내보내지 못했습니다.");
       }
     }finally{
       if(button) button.disabled = false;
@@ -6110,11 +6094,11 @@
   }
   function openLeadershipTransferConfirm(userId, memberName){
     if(!organization?.is_leader){
-      toast("현재 개설자만 리더를 변경할 수 있습니다.");
+      toast("현재 개설자만 리더를 넘길 수 있습니다.");
       return;
     }
 
-    openModal("리더 변경", `
+    openModal("리더 넘기기", `
       <div class="organization-transfer-confirm">
         <span>새 개설자</span>
         <strong>${escapeHtml(memberName)}</strong>
@@ -6130,7 +6114,7 @@
           class="primary-btn"
           type="button"
           data-new-leader="${escapeAttr(userId)}">
-          리더 변경
+          리더 넘기기
         </button>
       </div>
     `);
@@ -6155,9 +6139,9 @@
           MEMBER_LOGIN_REQUIRED:"회원 로그인이 필요합니다.",
           TARGET_REQUIRED:"새 개설자를 선택하세요.",
           ALREADY_LEADER:"이미 현재 개설자입니다.",
-          LEADER_REQUIRED:"현재 개설자만 리더를 변경할 수 있습니다.",
+          LEADER_REQUIRED:"현재 개설자만 리더를 넘길 수 있습니다.",
           TARGET_NOT_MEMBER:"같은 크루의 멤버만 개설자로 지정할 수 있습니다."
-        })[data?.error] || "리더 변경에 실패했습니다.";
+        })[data?.error] || "리더를 넘기지 못했습니다.";
 
         toast(message);
         return;
@@ -6168,7 +6152,7 @@
       toast(`${data.new_leader_name || "멤버"}에게 개설자 권한을 넘겼습니다.`);
     }catch(error){
       console.warn("BiteBoss transfer organization leadership:", error);
-      toast("리더 변경에 실패했습니다.");
+      toast("리더를 넘기지 못했습니다.");
     }finally{
       button.disabled = false;
     }
@@ -6322,7 +6306,7 @@
       else if(result === "crew") title = row.as_challenger ? "점령 실패" : "방어 성공";
       else if(result === "boss_visit") title = "보스 활동";
       else if(result === "boss_reclaim") title = "재점령";
-      else if(result === "crew_kicked") title = "크루 강퇴";
+      else if(result === "crew_kicked") title = "크루에서 나옴";
       else if(result === "crew_left") title = "크루 탈퇴";
       else if(result === "crew_joined") title = "크루 합류";
       else if(result === "crew_disbanded") title = "크루 해산";
@@ -7435,7 +7419,8 @@
     setText("#homeBossCount", 0);
     setText("#myBossCount", 0);
     setText("#myCrewCount", 0);
-    setText("#myLevel", "Lv 1");
+    setText("#myLevel", 1);
+    paintLevelProgress(levelProgressFromXp(0));
     setText("#homeCheckinCount", 0);
     setText("#myCheckinCount", 0);
     setText("#homeStreakCount", 0);

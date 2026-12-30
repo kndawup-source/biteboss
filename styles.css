@@ -1706,16 +1706,6 @@ body.user-app .page .profile-top .profile-identity h3{font-size:24px}
 body.user-app .page .organization-panel-head strong{font-size:17px}
 body.user-app .page .organization-panel-head small{font-size:13px;color:#6b6b73}
 .page .crew-actions:not(:has(>:not(.hidden))){display:none}
-.crew-manage{margin-top:4px}
-.crew-manage summary{display:flex;align-items:center;justify-content:center;min-height:48px;color:#6b6b73;font-size:14px;cursor:pointer;list-style:none}
-.crew-manage summary::-webkit-details-marker{display:none}
-.crew-manage summary::after{content:"";width:6px;height:6px;margin:-3px 0 0 8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
-.crew-manage[open] summary::after{margin-top:3px;transform:rotate(225deg)}
-.crew-manage summary:focus-visible{outline:2px solid #111;border-radius:12px}
-.crew-manage .organization-member-list{margin-top:0!important}
-.crew-manage .organization-member-row{border-top:0!important}
-.crew-manage #leaveOrganizationBtn{display:block;width:100%;min-height:44px;margin-top:8px;color:#6b6b73;background:none;font-size:13px;text-align:center}
-.crew-manage #leaveOrganizationBtn.hidden{display:none}
 .page .page-sheet .app-footer{margin-top:0;padding:24px 0 0;border-top:1px solid #f0f0ee}
 /* store sheet: white, no boxes but the boss */
 body.user-app .modal.store-detail-modal:not(.victory-modal,.scanner-modal) .modal-card,.store-detail-modal .store-bar{background:#fff}
@@ -1830,4 +1820,48 @@ body.user-app .takeover-choice-store .store-card-name{font-size:16px;font-weight
 body.user-app .takeover-choice-store .store-card-meta{font-size:13px;color:#77777f}
 .modal .takeover-choice-row{border:0!important}
 .seat-state.is-swords svg{width:34px;height:34px}
-.page .page-sheet .organization-panel:has(#crewManage:not([open])){padding-bottom:8px!important}
+/* ==== Profile: me, my figures, my crew ==== */
+.soft-pill{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 14px;border-radius:12px;background:#f4f4f2;color:#111;font-size:13px;font-weight:700;cursor:pointer}
+.soft-pill.hidden{display:none}
+.soft-pill:focus-visible,.crew-manage summary:focus-visible,.crew-member-more:focus-visible,.crew-leave:focus-visible{outline:2px solid #111;outline-offset:2px}
+.page .profile-top .profile-identity{grid-template-columns:64px minmax(0,1fr) auto;gap:0 14px;padding:20px}
+.page .profile-identity .profile-next-level{margin:3px 0 0;font-size:13px;color:#6b6b73}
+.profile-level-bar{grid-column:1/-1;height:6px;margin-top:18px;border-radius:3px;background:#ececea;overflow:hidden}
+.profile-level-bar i{display:block;width:0;height:100%;border-radius:3px;background:var(--accent)}
+.page .profile-top .profile-game-stats{padding:16px 0 18px}
+.page .profile-top .profile-game-stats .stat-card{justify-items:center;gap:3px;text-align:center}
+.page .profile-top .profile-game-stats .stat-card b{font-size:22px}
+.page .profile-top .profile-game-stats .stat-card+.stat-card{border-left:1px solid #323138!important}
+.crew-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:14px}
+body.user-app .page .crew-head .profile-section-title{margin:0}
+.page .organization-panel-head .crew-profile-avatar{width:56px;height:56px;min-width:56px}
+.page .organization-panel-head{grid-template-columns:auto minmax(0,1fr);gap:14px}
+.page .organization-panel.is-empty .organization-panel-head{display:block}
+.page .page-sheet>.organization-panel:has(>#crewManage:not(.hidden)){padding-bottom:6px!important}
+.crew-manage{margin-top:18px;border-top:1px solid var(--row-line)}
+.crew-manage summary{display:flex;align-items:center;gap:10px;min-height:60px;color:#111;font-size:15px;font-weight:600;cursor:pointer;list-style:none}
+.crew-manage summary::-webkit-details-marker{display:none}
+.crew-manage summary b{margin-left:2px;color:#6b6b73;font-weight:600}
+.crew-manage summary::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid #8a8a92;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.crew-manage[open] summary::after{margin-top:4px;transform:rotate(225deg)}
+.crew-faces{display:flex;margin-left:auto}
+.crew-faces .crew-face{width:30px;height:30px;min-width:30px;border-radius:50%;box-shadow:0 0 0 2px #fff;font-size:11px}
+.crew-faces .crew-face+.crew-face{margin-left:-8px}
+.crew-manage[open] .crew-faces{visibility:hidden}
+.crew-member{display:flex;align-items:center;gap:12px;min-height:60px;cursor:pointer}
+.crew-member .crew-member-avatar{width:40px;height:40px;min-width:40px;border-radius:50%;font-size:13px}
+.crew-member strong{min-width:0;font-size:15px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.crew-member-role{flex:none;margin-left:auto;color:#6b6b73;font-size:13px}
+.crew-member-more{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -10px 0 auto;border-radius:12px;background:none;cursor:pointer}
+.crew-member-more i{width:4px;height:4px;border-radius:50%;background:#77777f;box-shadow:-7px 0 #77777f,7px 0 #77777f}
+.crew-leave{display:block;width:100%;min-height:52px;margin-top:6px;border-top:1px solid var(--row-line);background:none;color:#6b6b73;font-size:14px;text-align:left;cursor:pointer}
+.crew-leave.hidden{display:none}
+.crew-member-actions{display:grid}
+.crew-member-actions button{min-height:56px;background:none;color:#111;font-size:16px;font-weight:600;text-align:left;cursor:pointer}
+.crew-member-actions button+button{border-top:1px solid #f0f0ee}
+.crew-member-actions .is-danger{color:#c5222a}
+.crew-face,.crew-member-avatar{overflow:hidden;object-fit:cover}
+:is(.crew-face,.crew-member-avatar) img{width:100%!important;height:100%!important;object-fit:cover!important}
+.page .crew-actions .crew-secondary-action{width:100%;min-height:48px;border-radius:14px;background:#f4f4f2;font-size:14px}
+.page .crew-actions .crew-secondary-action.hidden{display:none}
+.page .profile-recent-activity-section :is(.activity-empty,.profile-record-empty){margin:0;padding:8px 0 2px;min-height:0;font-size:13px;text-align:left}

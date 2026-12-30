@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.20" />
+  <meta name="biteboss-build" content="1.0.21" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.20" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.20" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.21" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.21" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -163,19 +163,25 @@
         <div class="profile-identity-copy">
           <h3 id="profileName">보스</h3>
           <p id="profileMeta" class="profile-subline hidden"></p>
+          <p id="profileNextLevel" class="profile-next-level"></p>
         </div>
+        <button id="profileEditBtn" class="soft-pill" type="button">편집</button>
+        <span class="profile-level-bar" aria-hidden="true"><i id="profileLevelFill"></i></span>
         <small id="memberSessionLabel" class="member-session-label hidden" aria-hidden="true"></small>
       </section>
       <section id="profileGameStats" class="profile-game-stats" aria-label="내 기록">
-        <button class="stat-card stat-action" type="button" data-profile-action="level" aria-label="레벨 및 순위 보기"><b id="myLevel">Lv 1</b><span>레벨</span><i aria-hidden="true">›</i></button>
-        <button class="stat-card stat-action" type="button" data-profile-action="boss" aria-label="내 점령 기록 보기"><b id="myBossCount">0</b><span>보스</span><i aria-hidden="true">›</i></button>
-        <button class="stat-card stat-action" type="button" data-profile-action="visits" aria-label="유효 방문 기록 보기"><b id="myCheckinCount">0</b><span>방문</span><i aria-hidden="true">›</i></button>
+        <button class="stat-card stat-action" type="button" data-profile-action="level" aria-label="레벨 및 순위 보기"><span>레벨</span><b id="myLevel">1</b></button>
+        <button class="stat-card stat-action" type="button" data-profile-action="boss" aria-label="내 점령 기록 보기"><span>보스</span><b id="myBossCount">0</b></button>
+        <button class="stat-card stat-action" type="button" data-profile-action="visits" aria-label="유효 방문 기록 보기"><span>방문</span><b id="myCheckinCount">0</b></button>
       </section>
       </section>
 
       <div class="page-sheet">
       <section id="organizationPanelOpen" class="organization-panel crew-panel" aria-label="크루">
-        <h3 class="profile-section-title">크루</h3>
+        <header class="crew-head">
+          <h3 class="profile-section-title">크루</h3>
+          <button id="inviteOrganizationMemberBtn" class="soft-pill hidden" type="button">초대</button>
+        </header>
         <div class="organization-panel-head">
           <button id="organizationAvatarButton" class="crew-profile-avatar hidden" type="button" aria-label="크루 프로필 이미지">
             <img id="organizationAvatarImage" class="hidden" src="" alt="" />
@@ -189,12 +195,11 @@
         <div class="organization-actions crew-actions">
           <button id="createOrganizationBtn" class="crew-primary-action" type="button">보스가 되어 크루 만들기</button>
           <button id="foundIndependentOrganizationBtn" class="crew-secondary-action hidden" type="button">내 크루 만들기</button>
-          <button id="inviteOrganizationMemberBtn" class="crew-primary-action hidden" type="button">QR로 초대</button>
         </div>
         <details id="crewManage" class="crew-manage hidden">
-          <summary>멤버 보기</summary>
-          <div id="organizationMemberList" class="organization-member-list"></div>
-          <button id="leaveOrganizationBtn" class="crew-text-action danger-text hidden" type="button">크루 탈퇴</button>
+          <summary><span>멤버 <b id="crewMemberCount">0</b></span><span id="crewFaces" class="crew-faces" aria-hidden="true"></span></summary>
+          <div id="organizationMemberList" class="crew-members"></div>
+          <button id="leaveOrganizationBtn" class="crew-leave hidden" type="button">크루 탈퇴</button>
         </details>
       </section>
 
@@ -342,13 +347,13 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.0.20"></script>
-<script src="/dialog.js?v=1.0.20"></script>
-<script src="/store-promo.js?v=1.0.20"></script>
-<script src="/store-profile.js?v=1.0.20"></script>
-<script src="/map-engine.js?v=1.0.20"></script>
-<script src="/store-map-view.js?v=1.0.20"></script>
-<script src="/legal-page.js?v=1.0.20"></script>
-<script src="/bootstrap.js?v=1.0.20"></script>
+<script src="/error-report.js?v=1.0.21"></script>
+<script src="/dialog.js?v=1.0.21"></script>
+<script src="/store-promo.js?v=1.0.21"></script>
+<script src="/store-profile.js?v=1.0.21"></script>
+<script src="/map-engine.js?v=1.0.21"></script>
+<script src="/store-map-view.js?v=1.0.21"></script>
+<script src="/legal-page.js?v=1.0.21"></script>
+<script src="/bootstrap.js?v=1.0.21"></script>
 </body>
 </html>
