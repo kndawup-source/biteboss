@@ -199,3 +199,5 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .sheriff-aside{margin:14px 0 0;color:var(--console-dim);font-size:13px;line-height:1.5}
 .sheriff-aside.hidden{display:none}
 #sheriffRoles{display:flex;margin:12px 0 4px}
+#waitGameCharacter .guide-mark-preview:not(.is-default){border-radius:16px}
+#waitGameCharacter .guide-mark-preview img{object-fit:contain;border-radius:0}

@@ -334,8 +334,6 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}body.mo
 .takeover-count-meta span:first-child{justify-self:start}
 .takeover-count-meta span:last-child{justify-self:end}
 .takeover-count{justify-self:center;display:grid;grid-template-columns:2ch .54ch 2ch;align-items:baseline;justify-content:center;width:4.54ch;max-width:none;font-size:clamp(76px,21vw,108px);line-height:1;font-weight:800;letter-spacing:-.04em;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1,"kern" 0;font-kerning:none}
-.takeover-minutes,.takeover-seconds{display:block;width:2ch;text-align:center}
-.takeover-colon{display:block;width:.58ch;text-align:center}
 .takeover-count.is-word{display:block;width:auto;min-width:4.58ch}
 .takeover-word{display:block;text-align:center}
 .takeover-ad-slot{width:100%;min-width:0;margin:0 0 16px}
@@ -1004,11 +1002,7 @@ body.user-app .takeover-store-name{font-size:clamp(34px,9.6vw,48px);line-height:
 .takeover-rival b{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .takeover-count-wrap{align-content:center;justify-items:center;padding:16px 0}
 .takeover-count{justify-self:center;display:flex;justify-content:center;width:auto;font-size:clamp(120px,38vw,200px)!important;line-height:.95;font-weight:700;letter-spacing:-.06em;text-align:center;text-indent:0;margin-left:-.06em}
-.takeover-count :is(.takeover-minutes,.takeover-seconds,.takeover-colon){width:auto}
-.takeover-colon{margin:-.06em .02em 0;font-weight:600}
-.takeover-count.is-final{font-size:clamp(210px,66vw,330px)!important;line-height:.82}
-.takeover-count.is-final :is(.takeover-minutes,.takeover-colon){display:none}
-.takeover-count.is-final .takeover-seconds{font-variant-numeric:normal}
+.takeover-seconds{display:block}
 .takeover-seconds.is-beat{animation:takeoverBeat .4s ease-out}
 @keyframes takeoverBeat{from{opacity:.25;transform:translateY(.05em)}}
 .takeover-count.is-hold{opacity:.45}
@@ -1020,7 +1014,7 @@ body.user-app .takeover-store-name{font-size:clamp(34px,9.6vw,48px);line-height:
 .takeover-promo-slot .store-promo.is-card{background:#fff;color:#111}
 .takeover-screen:not(.hidden) .takeover-title-block{animation:riseIn .5s ease-out}
 @keyframes riseIn{from{transform:translateY(14px);opacity:0}}
-@media(max-height:700px){.takeover-title-block{padding-top:4px}.takeover-count{font-size:100px!important}.takeover-count.is-final{font-size:180px!important}body.user-app .takeover-store-name{font-size:22px}.takeover-ad-slot,.takeover-promo-slot{margin-top:12px}.takeover-count-wrap{padding:8px 0}.takeover-rival:has(.boss-face){margin-top:10px}}
+@media(max-height:700px){.takeover-title-block{padding-top:4px}.takeover-count{font-size:100px!important}body.user-app .takeover-store-name{font-size:22px}.takeover-ad-slot,.takeover-promo-slot{margin-top:12px}.takeover-count-wrap{padding:8px 0}.takeover-rival:has(.boss-face){margin-top:10px}}
 .boss-face{display:grid;place-items:center;flex:none;border-radius:50%;object-fit:cover;background:#fff;color:#111;font-weight:700}
 .boss-face.is-small{width:44px;height:44px;font-size:15px}
 /* Result: full screen, set left, one quiet movement */
@@ -1892,19 +1886,19 @@ body.user-app #page-rank .rank-title{display:block;overflow:hidden;text-overflow
 .crew-start-mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .crew-start-btn{grid-column:3;grid-row:1;min-height:40px;padding:0 16px;border-radius:12px;background:#fff;color:#111;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
 .crew-start-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-/* wait game */
-.wait-game-start{min-height:44px;margin-top:18px;padding:0 18px;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
-.takeover-screen:is(.is-playing,[data-status="ready"],[data-status="cancelled"]) .wait-game-start,.takeover-count-wrap:has(.is-final) .wait-game-start{display:none}
+/* capture: the seconds, and a game that is ready to run under them */
+.takeover-screen .takeover-count{font-size:clamp(140px,44vw,210px)!important;line-height:.9}
+.takeover-screen:has(.wait-game:not([hidden])){touch-action:none;user-select:none;-webkit-user-select:none}
+.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:18px;padding:10px 0}
+.takeover-screen[data-status="cancelled"] .wait-game{display:none}
 .wait-game{width:100%}
 .wait-game[hidden]{display:none}
-.wait-game canvas{display:block;width:100%;height:170px}
-.wait-game-score{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px;color:#fff;font-size:13px}
-.wait-game-score b{font-size:22px;font-weight:800;letter-spacing:-.03em}
-.wait-game-hint{margin:10px 0 0;color:#fff;font-size:13px;text-align:center;opacity:.8}
-.takeover-screen.is-playing{touch-action:none;user-select:none;-webkit-user-select:none}
-.takeover-screen.is-playing .takeover-count-wrap{align-content:center;gap:14px}
-.takeover-screen.is-playing .takeover-count,.takeover-screen.is-playing .takeover-count.is-final{font-size:64px!important;line-height:1}
-@media(max-height:700px){.wait-game canvas{height:100px}.wait-game-start{margin-top:10px}.takeover-screen.is-playing :is(.takeover-count,.takeover-count.is-final){font-size:40px!important}.takeover-screen.is-playing .takeover-count-wrap{gap:4px;padding:6px 0}.takeover-screen.is-playing .takeover-rival{display:none}.wait-game-hint{margin-top:4px}}
+.wait-game canvas{display:block;width:100%;height:150px}
+.wait-game-score{display:flex;align-items:baseline;justify-content:space-between;margin:0;color:#fff;font-size:13px}
+.wait-game-score b{font-size:20px;font-weight:800;letter-spacing:-.03em}
+.wait-game-hint{min-height:20px;margin:8px 0 0;color:#fff;font-size:13px;line-height:20px;text-align:center;opacity:.85}
+@media(max-height:760px){.takeover-screen .takeover-count{font-size:112px!important}.wait-game canvas{height:120px}.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:10px}}
+@media(max-height:620px){.takeover-screen .takeover-count{font-size:72px!important}.wait-game canvas{height:96px}.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:4px;padding:4px 0}.takeover-screen:has(.wait-game:not([hidden])) .takeover-rival{display:none}.wait-game-hint{margin-top:2px}}
 /* sheriff: a game character, drawn as a star badge so it never looks like a person */
 .boss-mark.is-sheriff{background:#fff;color:#111;box-shadow:inset 0 0 0 2px #111}
 .boss-mark.is-sheriff svg,.boss-face.is-sheriff svg{fill:currentColor;stroke:none}
@@ -1912,3 +1906,10 @@ body.user-app #page-rank .rank-title{display:block;overflow:hidden;text-overflow
 .store-detail-modal .boss-strip:not(.is-mine) .boss-mark.is-sheriff{background:#fff;color:#111}
 .boss-face.is-sheriff{display:grid;place-items:center;background:#fff;color:#111}
 .boss-face.is-sheriff svg{width:58%;height:58%}
+/* the seat card says it in one line */
+.store-detail-modal .boss-strip .boss-strip-copy{min-width:0}
+body.user-app .store-detail-modal .boss-strip.has-sheriff strong{font-size:17px;line-height:1.35}
+.store-detail-modal .boss-strip.has-sheriff .boss-strip-crew{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.store-detail-modal .boss-strip.is-empty:not(.has-sheriff) strong{white-space:nowrap}
+@media(max-width:360px){body.user-app .store-detail-modal .boss-strip.has-sheriff strong{font-size:15px;letter-spacing:-.04em}}
+body.user-app .store-detail-modal .boss-strip.has-sheriff strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

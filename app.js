@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.23";
+  const BITEBOSS_BUILD = "1.0.24";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2614,9 +2614,9 @@
           ${keywordsHtml}
           <nav class="store-quick" aria-label="매장 바로가기">${quick.join("")}</nav>
         </header>
-          <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
+          <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}${sheriff ? " has-sheriff" : ""}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy">${seatIsMine ? "<small>내 점령지</small>" : ""}<strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? escapeHtml(sheriff.name) : "첫 보스가 되어 보세요"}</strong>${sheriff ? `<span class="boss-strip-crew">게임 캐릭터 · 이기면 내가 보스</span>` : ""}${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)}</span>` : ""}</span>
+            <span class="boss-strip-copy">${seatIsMine ? "<small>내 점령지</small>" : ""}<strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? escapeHtml(sheriff.name) : "첫 보스에 도전"}</strong>${sheriff ? `<span class="boss-strip-crew">게임 캐릭터 · 이기면 내가 보스</span>` : ""}${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
           </div>
         ${managedStoreHtml}

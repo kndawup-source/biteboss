@@ -34,6 +34,8 @@
       first_capture_guide_link_mode:"none",
       first_capture_guide_post_id:"",
       first_capture_guide_link_url:"",
+      wait_game_enabled:true,
+      wait_game_character:"",
       partner_banners:[],
       ad_public_campaigns:[],
       crew_qr_invite_hours:72,

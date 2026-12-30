@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.23" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.24" } }
       })
     : null;
 
@@ -429,10 +429,7 @@
     $("#rulesForm")?.addEventListener("submit", saveRules);
     $("#splashForm")?.addEventListener("submit", saveSplash);
     $("#defaultProfileForm")?.addEventListener("submit", saveDefaultProfileImage);
-    $("#firstCaptureGuideIcon")?.addEventListener("input", event => setGuideMark(event.currentTarget.value));
-    $("#firstCaptureGuideFile")?.addEventListener("change", previewGuideFile);
-    $("#firstCaptureGuideMarkReset")?.addEventListener("click", () => setGuideMark(""));
-    $$("[data-guide-emoji]").forEach(button => button.addEventListener("click", () => setGuideMark(button.dataset.guideEmoji)));
+    $("#waitGameForm")?.addEventListener("submit", saveWaitGame);
     $("#homeCopyForm")?.addEventListener("submit", saveHomeCopy);
     $("#firstCaptureGuideForm")?.addEventListener("submit", saveFirstCaptureGuide);
     $("#firstCaptureGuideLinkMode")?.addEventListener("change", syncFirstCaptureGuideLinkFields);
@@ -2002,7 +1999,9 @@
     if($("#homeSecondaryCta")) $("#homeSecondaryCta").value = secondary;
 
     if($("#firstCaptureGuideEnabled")) $("#firstCaptureGuideEnabled").value = String(appConfig.first_capture_guide_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
-    setGuideMark(String(appConfig.first_capture_guide_icon ?? ""));
+    guideMark.set(appConfig.first_capture_guide_icon);
+    gameCharacter.set(appConfig.wait_game_character);
+    if($("#waitGameEnabled")) $("#waitGameEnabled").value=String(appConfig.wait_game_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
     if($("#firstCaptureGuideTitle")) $("#firstCaptureGuideTitle").value = String(appConfig.first_capture_guide_title ?? "첫 점령 가이드");
     if($("#firstCaptureGuideBody")) $("#firstCaptureGuideBody").value = String(appConfig.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.");
     if($("#firstCaptureGuideLinkUrl")) $("#firstCaptureGuideLinkUrl").value = String(appConfig.first_capture_guide_link_url ?? "");
@@ -2371,43 +2370,71 @@
     }catch(error){ console.warn(error); setStatusText($("#newsStatus"),"삭제에 실패했습니다."); }
   }
 
-  // The mark in front of the notice: "" (crown), an emoji, or the address of an uploaded picture.
-  let guideMark="";
-  let guideMarkPreviewUrl="";
-
-  function paintGuideMark(source){
-    const box=$("#firstCaptureGuideMark");
-    if(!box) return;
-    box.classList.toggle("is-default",!source);
-    box.innerHTML=!source
-      ? '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'
-      : /^(https:|blob:)/.test(source) ? `<img src="${escapeAttr(source)}" alt="" />` : escapeHtml(source);
+  // One picker for small pictures: "" (crown), an emoji, or the address of an uploaded picture.
+  function createMarkField({ root, file:fileName }){
+    const box=$(root);
+    const preview=box?.querySelector("[data-mark-preview]"), input=box?.querySelector("[data-mark-emoji]"), picker=box?.querySelector("[data-mark-file]");
+    let value="", previewUrl="";
+    const paint=source=>{
+      if(!preview) return;
+      preview.classList.toggle("is-default",!source);
+      preview.innerHTML=!source
+        ? '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'
+        : /^(https:|blob:)/.test(source) ? `<img src="${escapeAttr(source)}" alt="" />` : escapeHtml(source);
+    };
+    const set=next=>{
+      value=String(next || "").trim();
+      if(input) input.value=/^https:\/\//.test(value) ? "" : value;
+      if(picker) picker.value="";
+      paint(value);
+    };
+    // Returns the value to save; uploads first when a new picture was chosen.
+    const commit=async()=>{
+      const chosen=picker?.files?.[0];
+      if(!chosen) return value;
+      const blob=await imageFileToBlob(chosen,360,360,"image/png");
+      const path=`public/${fileName}-${Date.now()}.png`;
+      const { error }=await adminSb.storage.from("biteboss-assets").upload(path,blob,{ upsert:false, contentType:"image/png", cacheControl:"31536000" });
+      if(error) throw error;
+      const url=String(adminSb.storage.from("biteboss-assets").getPublicUrl(path).data?.publicUrl || "").trim();
+      if(!url) throw new Error("MARK_URL_MISSING");
+      return url;
+    };
+    input?.addEventListener("input",()=>set(input.value));
+    picker?.addEventListener("change",()=>{
+      const chosen=picker.files?.[0];
+      if(previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl=chosen ? URL.createObjectURL(chosen) : "";
+      if(chosen && input) input.value="";
+      paint(previewUrl || value);
+    });
+    box?.querySelector("[data-mark-reset]")?.addEventListener("click",()=>set(""));
+    box?.querySelectorAll("[data-mark-pick]").forEach(button=>button.addEventListener("click",()=>set(button.dataset.markPick)));
+    return { set, commit };
   }
+  const guideMark=createMarkField({ root:"#firstCaptureGuideMark", file:"guide-mark" });
+  const gameCharacter=createMarkField({ root:"#waitGameCharacter", file:"game-character" });
 
-  function setGuideMark(value){
-    guideMark=String(value || "").trim();
-    const isPicture=/^https:\/\//.test(guideMark);
-    if($("#firstCaptureGuideIcon")) $("#firstCaptureGuideIcon").value=isPicture ? "" : guideMark;
-    if($("#firstCaptureGuideFile")) $("#firstCaptureGuideFile").value="";
-    paintGuideMark(guideMark);
-  }
-
-  function previewGuideFile(event){
-    const file=event.currentTarget?.files?.[0];
-    if(guideMarkPreviewUrl) URL.revokeObjectURL(guideMarkPreviewUrl);
-    guideMarkPreviewUrl=file ? URL.createObjectURL(file) : "";
-    if(file && $("#firstCaptureGuideIcon")) $("#firstCaptureGuideIcon").value="";
-    paintGuideMark(guideMarkPreviewUrl || guideMark);
-  }
-
-  async function uploadGuideMark(file){
-    const blob=await imageFileToJpegBlob(file,360,360,0.9);
-    const path=`public/guide-mark-${Date.now()}.jpg`;
-    const { error }=await adminSb.storage.from("biteboss-assets").upload(path,blob,{ upsert:false, contentType:"image/jpeg", cacheControl:"31536000" });
-    if(error) throw error;
-    const url=String(adminSb.storage.from("biteboss-assets").getPublicUrl(path).data?.publicUrl || "").trim();
-    if(!url) throw new Error("GUIDE_MARK_URL_MISSING");
-    return url;
+  async function saveWaitGame(event){
+    event.preventDefault();
+    const status=$("#waitGameStatus"), button=event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled=true;
+    status.textContent="저장 중…";
+    try{
+      const rows=[
+        { key:"wait_game_enabled", value:$("#waitGameEnabled").value !== "false" },
+        { key:"wait_game_character", value:await gameCharacter.commit() }
+      ];
+      await secureAdminConfigUpsert(rows);
+      rows.forEach(row=>{ appConfig[row.key]=row.value; });
+      gameCharacter.set(rows[1].value);
+      status.textContent="저장되었습니다.";
+    }catch(error){
+      console.warn(error);
+      status.textContent="저장에 실패했습니다.";
+    }finally{
+      button.disabled=false;
+    }
   }
 
   async function saveFirstCaptureGuide(event){
@@ -2415,7 +2442,6 @@
     const status=$("#firstCaptureGuideStatus");
     const button=event.currentTarget?.querySelector('button[type="submit"]');
     const enabled=$("#firstCaptureGuideEnabled")?.value !== "false";
-    const guideFile=$("#firstCaptureGuideFile")?.files?.[0] || null;
     const title=String($("#firstCaptureGuideTitle")?.value ?? "").trim().slice(0,40);
     const body=String($("#firstCaptureGuideBody")?.value ?? "").trim().slice(0,100);
     const linkMode=String($("#firstCaptureGuideLinkMode")?.value || "none");
@@ -2455,11 +2481,11 @@
     ];
 
     try{
-      if(guideFile) guideMark=await uploadGuideMark(guideFile);
-      rows.push({ key:"first_capture_guide_icon", value:guideMark, updated_by:session.user.id, updated_at:now });
+      const mark=await guideMark.commit();
+      rows.push({ key:"first_capture_guide_icon", value:mark, updated_by:session.user.id, updated_at:now });
       await secureAdminConfigUpsert(rows);
       rows.forEach(row=>{ appConfig[row.key]=row.value; });
-      setGuideMark(guideMark);
+      guideMark.set(mark);
       if(status) status.textContent="저장되었습니다.";
     }catch(error){
       console.warn(error);
@@ -4713,6 +4739,11 @@
   }
 
   function imageFileToJpegBlob(file, maxWidth, maxHeight, quality){
+    return imageFileToBlob(file, maxWidth, maxHeight, "image/jpeg", quality);
+  }
+
+  // PNG keeps a transparent background; JPEG keeps photos small.
+  function imageFileToBlob(file, maxWidth, maxHeight, type, quality){
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = reject;
@@ -4727,7 +4758,7 @@
           const context = canvas.getContext("2d");
           context.imageSmoothingQuality = "high";
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image conversion failed")), "image/jpeg", quality);
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image conversion failed")), type, quality);
         };
         image.src = reader.result;
       };

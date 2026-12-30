@@ -172,6 +172,9 @@
       document.body.classList.add("takeover-active");
       (0, bridge.renderTakeoverAd)((0, bridge.activeCampaignFor)("takeover"));
       startTakeoverUiTicker();
+      if(String(bridge.config.wait_game_enabled ?? "true").toLowerCase()!=="false"){
+        window.BiteBossWaitGame?.start((0, bridge.$)("#waitGame"),{ character:String(bridge.config.wait_game_character||"").trim() });
+      }
     }
 
     function startTakeoverUiTicker(){
@@ -195,20 +198,14 @@
       }
       const whole=Math.max(0,Math.ceil(Number(value||0)));
       count.classList.remove("is-word");
-      if(!count.querySelector(".takeover-minutes")){
-        count.innerHTML='<span class="takeover-minutes">0</span><span class="takeover-colon" aria-hidden="true">:</span><span class="takeover-seconds">00</span>';
-      }
-      const minutes=count.querySelector(".takeover-minutes");
+      if(!count.querySelector(".takeover-seconds")) count.innerHTML='<span class="takeover-seconds"></span>';
       const seconds=count.querySelector(".takeover-seconds");
-      // The last ten seconds fill the screen with a single number.
       const final=whole>0 && whole<=10;
-      const secondsText=final ? String(whole) : String(whole%60).padStart(2,"0");
-      if(minutes) minutes.textContent=String(Math.floor(whole/60));
-      if(seconds && seconds.textContent!==secondsText){
-        seconds.textContent=secondsText;
+      if(seconds.textContent!==String(whole)){
+        seconds.textContent=String(whole);
         if(final){ seconds.classList.remove("is-beat"); void seconds.offsetWidth; seconds.classList.add("is-beat"); }
       }
-      count.setAttribute("aria-label",`${String(Math.floor(whole/60)).padStart(2,"0")}:${String(whole%60).padStart(2,"0")}`);
+      count.setAttribute("aria-label",`${whole}초`);
       count.classList.toggle("is-final",final);
     }
 
@@ -842,11 +839,7 @@
     }
 
     function formatPresenceSeconds(value){
-      const seconds = Math.max(0, Math.ceil(Number(value || 0)));
-      const minutes = Math.floor(seconds / 60);
-      const rest = seconds % 60;
-      if(minutes <= 0) return `${rest}초`;
-      return `${minutes}:${String(rest).padStart(2, "0")}`;
+      return `${Math.max(0, Math.ceil(Number(value || 0)))}초`;
     }
 
     async function scanPrompt(){
