@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.7" />
+  <meta name="biteboss-build" content="1.0.8" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -24,8 +24,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet" />
-  <link rel="manifest" href="/manifest.webmanifest?v=1.0.7" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.7" />
+  <meta property="og:image" content="https://biteboss.dasaft.com/brand/share.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/brand/icon-192.png" />
+  <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.8" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.8" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -60,7 +64,7 @@
           <span class="home-ad-label">AD</span><img id="homeAdImage" src="" alt="" />
         </a>
         <div id="homeNearbyBosses"></div>
-        <b id="homeMeterTitle">No active Boss</b><strong id="homeMeterValue">-</strong><span id="homeMeterBar"></span>
+        <b id="homeMeterTitle">보스 기록 없음</b><strong id="homeMeterValue">-</strong><span id="homeMeterBar"></span>
         <b id="homeBossCount">0</b><b id="homeCheckinCount">0</b><b id="homeStreakCount">0</b>
         <div id="homeActivity"></div>
       </div>
@@ -72,7 +76,6 @@
     <section class="inner-page challenge-page">
       <header class="challenge-head">
         <div class="challenge-head-title">
-          <span class="challenge-kicker">BITEBOSS / LIVE TERRITORY</span>
           <h2>도전</h2>
         </div>
         <p>가까운 매장을 찾아 점령하세요.</p>
@@ -103,7 +106,7 @@
 
   <main class="page" id="page-rank">
     <section class="inner-page">
-      <div class="inner-head rank-head"><span class="page-kicker">BITEBOSS / RANKING</span><h2>순위</h2><p>보스와 크루의 점령 기록을 확인하세요.</p></div>
+      <div class="inner-head rank-head"><h2>순위</h2><p>보스와 크루의 점령 기록을 확인하세요.</p></div>
       <section class="page-meter" aria-label="다음 레벨 진행">
         <div class="page-meter-row">
           <div><span>다음 레벨까지</span></div>
@@ -144,7 +147,7 @@
 
   <main class="page" id="page-profile">
     <section class="inner-page profile-page">
-      <div class="inner-head profile-page-head"><span class="page-kicker">BITEBOSS / PLAYER</span><h2>프로필</h2><p>점령 기록과 크루 활동을 한 화면에서 관리합니다.</p></div>
+      <div class="inner-head profile-page-head"><h2>프로필</h2><p>점령 기록과 크루 활동을 한 화면에서 관리합니다.</p></div>
       <section class="profile-identity">
         <button id="profileAvatarButton" class="avatar profile-photo-btn" type="button" aria-label="프로필 사진 변경">
           <img id="profilePhoto" src="" alt="" />
@@ -187,7 +190,7 @@
         </div>
       </section>
 
-      <section id="organizationInvites" class="organization-invites hidden" aria-label="Crew invitations"></section>
+      <section id="organizationInvites" class="organization-invites hidden" aria-label="받은 크루 초대"></section>
 
       <section id="profileRecentActivitySection" class="section profile-record-section profile-recent-activity-section">
         <div class="section-head visit-head">
@@ -205,6 +208,9 @@
       </section>
       <section class="profile-settings" aria-label="설정 및 지원">
         <button id="addStoreBtn" class="profile-setting-row hidden" type="button"><span>매장 추가</span><span aria-hidden="true">›</span></button>
+        <a class="profile-setting-row" data-app-page="./partners.html" href="/partners.html"><span>매장 제휴 안내</span><span aria-hidden="true">›</span></a>
+        <a class="profile-setting-row" data-app-page="./terms.html" href="/terms.html"><span>이용약관</span><span aria-hidden="true">›</span></a>
+        <a class="profile-setting-row" data-app-page="./location-terms.html" href="/location-terms.html"><span>위치기반서비스 이용약관</span><span aria-hidden="true">›</span></a>
         <a id="privacyLink" class="profile-setting-row" href="/privacy-policy.html"><span>개인정보 처리방침</span><span aria-hidden="true">›</span></a>
         <a id="supportLink" class="profile-setting-row" href="/support.html"><span>고객지원</span><span aria-hidden="true">›</span></a>
         <button id="deleteAccountBtn" class="profile-setting-row profile-delete hidden" type="button"><span>계정 삭제</span><span aria-hidden="true">›</span></button>
@@ -216,7 +222,6 @@
 <main class="page" id="newsScreen" aria-labelledby="newsScreenTitle">
   <section class="inner-page news-page">
     <div class="inner-head news-page-head">
-      <span class="page-kicker">BITEBOSS / NEWS</span>
       <h2 id="newsScreenTitle">소식</h2>
       <p>BiteBoss의 공지와 이벤트, 업데이트를 전합니다.</p>
     </div>
@@ -248,11 +253,11 @@
 <section id="takeoverScreen" class="takeover-screen hidden" aria-live="polite" aria-atomic="true">
   <div class="takeover-screen-inner">
     <div class="takeover-topline">
-      <span>BITEBOSS</span>
-      <span>LIVE</span>
+      <span>BiteBoss</span>
+      <span>진행 중</span>
     </div>
     <div class="takeover-title-block">
-      <span id="takeoverEyebrow" class="takeover-eyebrow">TAKING OVER</span>
+      <span id="takeoverEyebrow" class="takeover-eyebrow">점령 중</span>
       <strong id="takeoverStoreName" class="takeover-store-name">매장</strong>
     </div>
     <aside id="takeoverAdSlot" class="takeover-ad-slot hidden" aria-label="점령 대기 광고">
@@ -265,19 +270,14 @@
       </a>
     </aside>
     <div class="takeover-count-wrap">
-      <div class="takeover-count-meta" aria-hidden="true"><span>TIME REMAINING</span><span>SEC</span></div>
       <div id="takeoverCount" class="takeover-count">00:20</div>
       <div class="takeover-count-rule" aria-hidden="true"></div>
     </div>
     <div class="takeover-bottom">
       <div class="takeover-bottom-grid">
         <p id="takeoverStatus" class="takeover-status">매장 안에서 위치를 유지하세요.</p>
-        <span class="takeover-live-mark" aria-hidden="true">LIVE / VERIFIED</span>
       </div>
       <div class="takeover-progress" aria-hidden="true"><span id="takeoverProgressBar"></span></div>
-      <div class="takeover-signal-row" aria-hidden="true">
-        <span>GPS LOCK</span><span>SERVER TIME</span><span>ANTI-SPOOF</span>
-      </div>
       <button id="takeoverCancelBtn" class="takeover-cancel" type="button">점령 취소</button>
     </div>
   </div>
@@ -296,8 +296,8 @@
       <span>매장 직원 확인용 코드</span><strong id="benefitPassCode" translate="no"></strong>
     </div>
     <div class="benefit-pass-proof" aria-label="실시간 인증 정보">
-      <div><span>NOW</span><strong id="benefitPassClock">--:--:--</strong></div>
-      <div><span>VALID</span><strong id="benefitPassCountdown">--:--</strong></div>
+      <div><span>현재 시각</span><strong id="benefitPassClock">--:--:--</strong></div>
+      <div><span>남은 시간</span><strong id="benefitPassCountdown">--:--</strong></div>
     </div>
   </div>
   <div class="benefit-pass-footer">
@@ -314,6 +314,7 @@
   </div>
 </div>
 
-<script src="/bootstrap.js?v=1.0.7"></script>
+<script src="/dialog.js?v=1.0.8"></script>
+<script src="/bootstrap.js?v=1.0.8"></script>
 </body>
 </html>

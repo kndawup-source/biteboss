@@ -228,6 +228,8 @@
       }
 
       let rows = Array.isArray(data) ? data : [];
+      // Someone without activity in the period has no rank in it.
+      if(usePeriodRanking) rows = rows.filter(row => row?.score == null || Number(row.score) > 0);
       if(requestedRank === "organizations"){
         rows = await hydrateCrewLeaderNames(rows, ["id"]);
         if(!isCurrentRequest()) return;
@@ -268,7 +270,7 @@
                 tabindex="0">${(0, bridge.escapeHtml)(myCrewName)}</b>
               <small>${(0, bridge.escapeHtml)([myCrewLeader ? `개설자 ${myCrewLeader}` : "", `멤버 ${myCrewMembers}명`, usePeriodRanking ? `활동 ${Number(me?.score || 0)}` : `점령지 ${myCrewTerritories}`].filter(Boolean).join(" · "))}</small>
             </div>
-            <span class="my-rank-label">${myOrganizationIndex >= 0 ? "내 크루" : "50위 밖"}</span>`;
+            <span class="my-rank-label">${myOrganizationIndex >= 0 ? "내 크루" : "순위 없음"}</span>`;
           myBox.classList.remove("hidden");
         }
 
@@ -365,9 +367,9 @@
           ${(0, bridge.bossAvatarMarkup)(myAvatar, bridge.profile?.nickname || bridge.playerSession?.nickname || "나", "my-rank-avatar")}
           <div class="my-rank-copy">
             <b>${(0, bridge.escapeHtml)(bridge.profile?.nickname || bridge.playerSession?.nickname || "나")}</b>
-            <small>현재 상위 50명 목록에는 표시되지 않습니다.</small>
+            <small>활동하면 순위에 표시됩니다.</small>
           </div>
-          <span class="my-rank-label">50위 밖</span>`;
+          <span class="my-rank-label">순위 없음</span>`;
         myBox.classList.remove("hidden");
       }
 

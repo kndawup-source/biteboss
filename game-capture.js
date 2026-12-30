@@ -103,7 +103,7 @@
     }
 
     function takeoverModeLabel(mode){
-      return ({takeover:"TAKING OVER",challenge:"CHALLENGING",retake:"RETAKING",hot:"HOT TAKEOVER",reclaim:"RECLAIMING"})[String(mode||"")] || "TAKING OVER";
+      return ({takeover:"점령 중",challenge:"도전 중",retake:"탈환 중",hot:"경쟁이 치열한 매장 도전 중",reclaim:"재점령 중"})[String(mode||"")] || "점령 중";
     }
 
     function takeoverModeFromStore(store){
@@ -199,10 +199,10 @@
       const label=(0, bridge.$)("#takeoverStatus");
       const count=(0, bridge.$)("#takeoverCount");
       if(status==="hold" || status==="outside"){
-        if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "비정상 이동이 감지되어 점령을 확인 중입니다." : "HOLD · 매장 가까이 돌아오면 계속됩니다.";
+        if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "비정상 이동이 감지되어 점령을 확인 중입니다." : "일시정지 · 매장 가까이 돌아오면 계속됩니다.";
         count?.classList.add("is-hold");
       }else if(status==="low_accuracy"){
-        if(label) label.textContent="HOLD · GPS 정확도를 확인하고 있습니다.";
+        if(label) label.textContent="일시정지 · GPS 정확도를 확인하고 있습니다.";
         count?.classList.add("is-hold");
       }else if(status==="cancelled"){
         if(label) label.textContent="점령이 취소되었습니다. 매장 가까이에서 다시 시작하세요.";
@@ -776,7 +776,7 @@
             bridge.presenceLastInRadiusAt = 0;
           }
           if(bridge.takeoverUi?.storeId===String(nearest.store.id)){
-            setTakeoverCountDisplay(String(data?.status||"")==="crew" ? "HOLD" : "BOSS");
+            setTakeoverCountDisplay(String(data?.status||"")==="crew" ? "실패" : "BOSS");
             const status=(0, bridge.$)("#takeoverStatus");
             if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 재점령 완료` : `${nearest.store.name||"매장"} 점령 완료`);
             closeTakeoverUi(900);

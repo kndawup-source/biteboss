@@ -1,7 +1,12 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "1.0.7";
+  // Styled dialogs instead of the browser's own (dialog.js).
+  const confirm = message => window.BiteBossDialog.confirm(message);
+  const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
+
+
+  const BITEBOSS_BUILD = "1.0.8";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -219,6 +224,7 @@
 
 
   let pendingCrewInviteToken = "";
+  let storesLoaded = false;
   // Set once init() has restored the member session. A native link that
   // arrives earlier waits, so a member is never asked to log in again.
   let claimLinksReady = false;
@@ -246,6 +252,8 @@
     get lastPosition(){ return lastPosition; },
     set lastPosition(value){ lastPosition = value; },
     get loadGamePulse(){ return loadGamePulse; },
+    get storesLoaded(){ return storesLoaded; },
+    set storesLoaded(value){ storesLoaded = value; },
     get locallyOwnedStoreIds(){ return locallyOwnedStoreIds; },
     get NEARBY_STORE_FETCH_LIMIT(){ return NEARBY_STORE_FETCH_LIMIT; },
     get nearbyLastRefreshAt(){ return nearbyLastRefreshAt; },
@@ -752,6 +760,7 @@
     const support = $("#supportLink");
     if(privacy) privacy.href = appPageHref(cfg.privacyUrl || "./privacy-policy.html?return=profile");
     if(support) support.href = appPageHref(cfg.supportUrl || "./support.html?return=profile");
+    $$("[data-app-page]").forEach(link => { link.href = appPageHref(link.dataset.appPage); });
 
     window.addEventListener("online", updateNetworkState);
     window.addEventListener("offline", updateNetworkState);
@@ -1615,6 +1624,11 @@
     return changed;
   }
 
+  function storeListEmptyMessage(){
+    if(String($("#storeSearch")?.value || "").trim()) return "검색 결과가 없습니다.";
+    return storesLoaded ? "주변에 등록된 매장이 없습니다." : "매장을 불러오는 중입니다…";
+  }
+
   function renderStores(list = stores, options = {}){
     const box = $("#storeList");
     if(!box) return;
@@ -1635,7 +1649,7 @@
       });
       const listCampaign=storeListCampaignFor(storePage);
       if(listCampaign && cards.length > 8) cards.splice(8,0,storeListAdMarkup(listCampaign));
-      box.innerHTML = cards.join("") || `<div class="app-state">검색 결과가 없습니다.</div>`;
+      box.innerHTML = cards.join("") || `<div class="app-state">${storeListEmptyMessage()}</div>`;
       $$("#storeList [data-store-detail]").forEach(bindStoreCard);
       bindStoreListAd(listCampaign);
     }else{
@@ -2891,7 +2905,7 @@
       row.querySelector("[data-comment-edit]")?.addEventListener("click", async () => {
         const bodyEl = row.querySelector(".store-comment-copy p");
         const current = String(bodyEl?.textContent || "");
-        const next = prompt("한마디 수정", current);
+        const next = await prompt("한마디 수정", current);
         if(next === null) return;
         const body = String(next).trim();
         if(!body || Array.from(body).length > 120){
@@ -2908,7 +2922,7 @@
       });
 
       row.querySelector("[data-comment-delete]")?.addEventListener("click", async () => {
-        if(!confirm("이 한마디를 삭제할까요?")) return;
+        if(!await confirm("이 한마디를 삭제할까요?")) return;
         const { data, error } = await sb.rpc("biteboss_store_comment_delete_v7582", { p_comment_id:id });
         if(error || !data?.ok){
           toast("삭제하지 못했습니다.");
@@ -4512,7 +4526,7 @@
       row.querySelector('[data-news-comment-edit]')?.addEventListener('click',async()=>{
         const bodyEl=row.querySelector('.store-comment-copy p');
         const current=String(bodyEl?.textContent || '');
-        const next=prompt('한마디 수정',current);
+        const next=await prompt('한마디 수정',current);
         if(next===null) return;
         const body=String(next).trim();
         if(!body || Array.from(body).length>120){ toast('한마디는 1~120자로 작성해 주세요.'); return; }
@@ -4522,7 +4536,7 @@
         await loadNewsComments(postId,state?.page || 1);
       });
       row.querySelector('[data-news-comment-delete]')?.addEventListener('click',async()=>{
-        if(!confirm('이 한마디를 삭제할까요?')) return;
+        if(!await confirm('이 한마디를 삭제할까요?')) return;
         const {data,error}=await sb.rpc('biteboss_news_comment_delete_v8273',{p_comment_id:id});
         if(error || !data?.ok){ toast('삭제하지 못했습니다.'); return; }
         const state=newsCommentState.get(String(postId));
@@ -4626,6 +4640,14 @@
       return;
     }
     newsPublicPosts=Array.isArray(data) ? data : [];
+    syncNewsTab();
+  }
+
+  // An empty news page looks abandoned: the tab appears with the first post.
+  function syncNewsTab(){
+    const hasNews=publicNewsPosts().length>0;
+    $('.nav-btn[data-tab="news"]')?.classList.toggle("hidden",!hasNews);
+    $(".bottom-nav")?.classList.toggle("is-three",!hasNews);
   }
 
   function publicNewsPosts(){
@@ -4663,6 +4685,8 @@
     }
     return linkUrl
       ? `<a class="game-pulse-item is-guide is-linked" href="${escapeAttr(linkUrl)}" data-guide-link="${escapeAttr(linkUrl)}" aria-label="${escapeAttr(`${title} 링크 열기`)}">${content}</a>`
+      : !publicNewsPosts().length
+      ? `<div class="game-pulse-item is-guide">${content}</div>`
       : `<button class="game-pulse-item is-guide is-linked" type="button" data-news-list aria-label="${escapeAttr(`${title} 소식 목록 열기`)}">${content}</button>`;
   }
 
@@ -5030,7 +5054,7 @@
   function openMemberLogin(){
     openModal("로그인", `
       <div class="form-grid member-auth-form">
-        <label class="wide">ID<input id="memberLoginId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="yourid" /></label>
+        <label class="wide">ID<input id="memberLoginId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
         <label class="wide">숫자 6자리 비밀번호<input id="memberLoginPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="000000" /></label>
         <button id="memberLoginSubmit" class="primary-btn wide" type="button">로그인</button>
         <button id="memberAuthSwitchToRegister" class="auth-switch-btn wide" type="button">계정이 없나요? 계정 만들기</button>
@@ -5156,10 +5180,11 @@
     const suggestedNickname = generateDefaultNickname(suggestionSeed, 0);
     openModal("계정 만들기", `
       <div class="form-grid member-auth-form">
-        <label class="wide">ID<input id="memberRegisterId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="yourid" /></label>
+        <label class="wide">ID<input id="memberRegisterId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
         <label class="wide">닉네임<input id="memberRegisterNick" class="input" maxlength="40" value="${escapeAttr(suggestedNickname)}" placeholder="${escapeAttr(suggestedNickname)}" /></label>
         <p class="member-nickname-hint wide">BiteBoss가 만든 기본 별명입니다. 지금 바꾸거나 프로필에서 나중에 변경할 수 있습니다.</p>
         <label class="wide">숫자 6자리 비밀번호<input id="memberRegisterPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="000000" /></label>
+        <p class="member-consent wide">만 14세 이상만 가입할 수 있습니다. 계정을 만들면 <a href="${escapeAttr(appPageHref("./terms.html"))}" target="_blank" rel="noopener">이용약관</a>과 <a href="${escapeAttr(appPageHref("./location-terms.html"))}" target="_blank" rel="noopener">위치기반서비스 이용약관</a>에 동의하고 <a href="${escapeAttr(appPageHref("./privacy-policy.html"))}" target="_blank" rel="noopener">개인정보 처리방침</a>을 확인한 것으로 봅니다.</p>
         <button id="memberRegisterSubmit" class="primary-btn wide" type="button">계정 만들기</button>
         <button id="memberAuthSwitchToLogin" class="auth-switch-btn wide" type="button">이미 계정이 있나요? 로그인</button>
         <p id="memberAuthStatus" class="inline-status wide" aria-live="polite"></p>
@@ -6926,7 +6951,7 @@
       <div class="form-grid organization-create-form independence-create-form">
         <div class="independence-summary">
           <span>PROMOTION</span>
-          <strong>Boss → Founder</strong>
+          <strong>보스 → 크루 창설자</strong>
           <p>현재 보스 매장 ${bossCount}곳을 기반으로 자기 조직을 만듭니다.</p>
         </div>
         <label>
@@ -6969,7 +6994,7 @@
           CREW_MEMBERSHIP_REQUIRED:"현재 소속 조직이 없습니다.",
           ALREADY_CREW_LEADER:"이미 자기 조직의 Founder입니다.",
           CREW_NOT_FOUND:"현재 조직 정보를 찾지 못했습니다.",
-          BOSS_REQUIRED:"현재 Boss인 매장이 1곳 이상 있어야 독립할 수 있습니다.",
+          BOSS_REQUIRED:"현재 보스인 매장이 1곳 이상 있어야 독립할 수 있습니다.",
           INDEPENDENCE_COOLDOWN:data?.cooldown_until ? `다시 독립하려면 ${formatRemaining(data.cooldown_until)} 남았습니다.` : "독립 창설 쿨다운 중입니다.",
           NAME_TAKEN:"이미 사용 중인 조직명입니다.",
           NAME_RESERVED:"대소문자·공백만 다른 동일 조직명이 이미 사용 중입니다."
@@ -6991,7 +7016,7 @@
         loadRank()
       ]);
 
-      toast(`${organization?.name || name} 창설 · Boss ${Number(data.boss_count || 0)}곳이 새 Territory가 되었습니다.`);
+      toast(`${organization?.name || name} 창설 · 점령 매장 ${Number(data.boss_count || 0)}곳이 새 점령지가 되었습니다.`);
     }catch(error){
       console.warn("BiteBoss independent organization:", error);
       toast("독립 조직을 만들지 못했습니다.");

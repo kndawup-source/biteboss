@@ -1,4 +1,4 @@
-const BUILD = "1.0.7";
+const BUILD = "1.0.8";
 const CACHE_PREFIX = "biteboss-";
 const CACHE_NAME = `${CACHE_PREFIX}v${BUILD}`;
 const versioned = path => `${path}?v=${BUILD}`;
@@ -7,6 +7,7 @@ const SHELL = [
   "./",
   versioned("./index.html"),
   versioned("./styles.css"),
+  versioned("./dialog.js"),
   versioned("./bootstrap.js"),
   versioned("./core-utils.js"),
   versioned("./runtime-api.js"),
@@ -22,6 +23,9 @@ const SHELL = [
   versioned("./manifest.webmanifest"),
   versioned("./privacy-policy.html"),
   versioned("./support.html"),
+  versioned("./terms.html"),
+  versioned("./location-terms.html"),
+  versioned("./partners.html"),
   versioned("./legal-page.js"),
   versioned("./vendor/supabase.js"),
   versioned("./vendor/html5-qrcode.min.js"),
@@ -156,7 +160,7 @@ self.addEventListener("fetch", event => {
   if(url.origin !== self.location.origin) return;
 
   // Serverless/API responses are live data and are never served from cache.
-  if(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml" || url.pathname === "/discover") return;
+  if(url.pathname.startsWith("/api/") || url.pathname.startsWith("/brand/") || url.pathname === "/sitemap.xml" || url.pathname === "/discover") return;
 
   if(request.mode === "navigate"){
     event.respondWith(networkFirstNavigation(request));

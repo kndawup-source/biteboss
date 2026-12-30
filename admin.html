@@ -7,17 +7,19 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.7" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.7" rel="stylesheet"/>
-<script src="./app-config.js?v=1.0.7"></script>
-<script src="/vendor/supabase.js?v=1.0.7" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<link href="./styles.css?v=1.0.8" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.8" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.8" rel="stylesheet"/>
+<link rel="icon" type="image/png" href="/brand/icon-192.png"/>
+<script src="./app-config.js?v=1.0.8"></script>
+<script src="/vendor/supabase.js?v=1.0.8" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
 <form class="auth-panel" id="adminLoginForm">
-<span>BITEBOSS / ADMIN</span><h1>관리자</h1>
+<span>BiteBoss</span><h1>관리자</h1>
 <p>운영자 ID와 6자리 PIN으로 로그인하세요.</p>
-<input autocapitalize="none" autocomplete="username" class="input" maxlength="40" name="admin_id" placeholder="Admin ID" required="" spellcheck="false" type="text"/>
+<input autocapitalize="none" autocomplete="username" class="input" maxlength="40" name="admin_id" placeholder="관리자 ID" required="" spellcheck="false" type="text"/>
 <input class="input" name="pin" required="" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
 <button class="primary-btn" type="submit">로그인</button>
 <small id="adminLoginStatus"></small>
@@ -29,42 +31,13 @@
 <div class="admin-mobile-head">
 <div class="admin-brand">
 <span>운영 콘솔</span>
-<strong>BiteBoss</strong>
+<strong data-admin-app-name>BiteBoss</strong>
 </div>
-<span class="admin-role" id="adminRole">ADMIN</span>
+<span class="admin-role" id="adminRole">관리자</span>
 </div>
-<nav aria-label="관리자 주요 메뉴" class="admin-primary-nav">
-<button class="admin-primary-nav-btn active" data-admin-default="dashboard" data-admin-group="overview" type="button">
-<span>현황</span>
-</button>
-<button class="admin-primary-nav-btn" data-admin-default="stores" data-admin-group="stores" type="button">
-<span>매장</span>
-</button>
-<button class="admin-primary-nav-btn" data-admin-default="gameops" data-admin-group="game" type="button">
-<span>게임</span>
-</button>
-<button class="admin-primary-nav-btn" data-admin-default="assets" data-admin-group="settings" type="button">
-<span>설정</span>
-</button>
-</nav>
-<nav aria-label="관리자 세부 메뉴" class="admin-secondary-nav">
-<button class="admin-section-nav active" data-admin="dashboard" data-admin-group="overview" type="button">서비스 현황</button>
-<button class="admin-section-nav hidden" data-admin="ad-performance" data-admin-group="overview" type="button">광고 성과</button>
-<button class="admin-section-nav hidden" data-admin="stores" data-admin-group="stores" type="button">매장 관리</button>
-<button class="admin-section-nav hidden" data-admin="partner-requests" data-admin-group="stores" type="button">제휴 신청</button>
-<button class="admin-section-nav hidden" data-admin="comments" data-admin-group="stores" type="button">한마디</button>
-<button class="admin-section-nav hidden" data-admin="qr" data-admin-group="stores" type="button">QR</button>
-<button class="admin-section-nav hidden" data-admin="gameops" data-admin-group="game" type="button">게임 운영</button>
-<button class="admin-section-nav hidden" data-admin="rules" data-admin-group="game" type="button">게임 규칙</button>
-<button class="admin-section-nav hidden" data-admin="users" data-admin-group="game" type="button">사용자</button>
-<button class="admin-section-nav hidden" data-admin="assets" data-admin-group="settings" type="button">앱 설정</button>
-<button class="admin-section-nav hidden" data-admin="ads" data-admin-group="settings" type="button">광고 관리</button>
-<button class="admin-section-nav hidden" data-admin="news" data-admin-group="settings" type="button">소식</button>
-<button class="admin-section-nav hidden" data-admin="maintenance" data-admin-group="settings" type="button">유지보수</button>
-</nav>
+<nav aria-label="관리자 주요 메뉴" class="admin-primary-nav"></nav>
+<nav aria-label="관리자 세부 메뉴" class="admin-secondary-nav"></nav>
 <div class="admin-side-actions">
-<a class="admin-side-link" href="./index.html">사용자 앱</a>
-<a class="admin-side-link" data-super-admin-only href="./store-admin.html">매장 어드민</a>
 <button class="admin-side-link" id="adminLogoutBtn" type="button">로그아웃</button>
 </div>
 </aside>
@@ -265,7 +238,7 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-comments">
-<div class="admin-page-head"><div><span class="eyebrow">매장</span><h2>한마디 관리</h2><p>전체 매장의 신고·고정·숨김 상태를 관리합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><span class="eyebrow">콘텐츠</span><h2>댓글·신고</h2><p>전체 매장의 신고·고정·숨김 상태를 관리합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-comments-card">
 <div class="bb-comment-toolbar"><div class="admin-compact-toolbar"><span class="admin-count-chip" id="adminCommentCount">0개</span><button class="secondary-btn admin-small-btn" id="refreshAdminComments" type="button">새로고침</button></div>
 <div aria-label="한마디 상태 필터" class="admin-comment-filters" id="adminCommentFilters">
@@ -329,7 +302,7 @@
 </form>
 </details>
 </div></section>
-<section class="admin-page" id="admin-users"><div class="admin-page-head"><div><span class="eyebrow">게임</span><h2>사용자</h2><p>회원 검색과 계정 상태를 확인합니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card"><div class="admin-section-title"><div><h3>회원 목록</h3><p>닉네임으로 회원을 찾고 계정 상태를 확인합니다.</p></div></div><div class="admin-list-toolbar"><input autocomplete="off" class="input" id="userSearch" placeholder="닉네임 검색" type="search"/></div><div class="store-list admin-list-gap" id="userList"></div><nav aria-label="사용자 페이지" class="list-pagination hidden" id="userPagination"></nav></section></div></section>
+<section class="admin-page" id="admin-users"><div class="admin-page-head"><div><span class="eyebrow">회원</span><h2>회원 관리</h2><p>회원 검색과 계정 상태를 확인합니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card"><div class="admin-section-title"><div><h3>회원 목록</h3><p>닉네임으로 회원을 찾고 계정 상태를 확인합니다.</p></div></div><div class="admin-list-toolbar"><input autocomplete="off" class="input" id="userSearch" placeholder="닉네임 검색" type="search"/></div><div class="store-list admin-list-gap" id="userList"></div><nav aria-label="사용자 페이지" class="list-pagination hidden" id="userPagination"></nav></section></div></section>
 <section class="admin-page" id="admin-gameops">
 <div class="admin-page-head"><div><span class="eyebrow">게임</span><h2>게임 운영</h2><p>점령과 크루의 현재 상태를 한 화면에서 확인하고 운영합니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card admin-page-section"><div class="gameops-summary" id="gameOpsSummary"></div></section>
 <section class="admin-section-card gameops-section">
@@ -349,11 +322,14 @@
 <nav aria-label="크루 현황 페이지" class="list-pagination hidden" id="gameOpsOrganizationPagination"></nav>
 </section>
 </div></section>
+<section class="admin-page" id="admin-brand">
+<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>브랜드·회사 정보</h2><p>앱 아이콘, 공유 이미지, 회사 정보를 관리합니다.</p></div></div><div class="admin-page-body" id="adminBrandRoot"></div>
+</section>
 <section class="admin-page" id="admin-assets">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>앱 설정</h2><p>사용자 앱의 메인 이미지와 첫 화면 문구를 관리합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>화면 설정</h2><p>사용자 앱의 메인 이미지와 첫 화면 문구를 관리합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-page-section admin-assets-section">
 <div class="admin-setting-block"><div class="admin-setting-head"><h3>메인 히어로 이미지</h3><p class="admin-helper">사용자 홈 전체에 표시되는 교체형 이미지입니다. 세로 9:16 이미지를 권장합니다.</p></div>
-<div class="asset-preview"><div class="splash-preview" id="splashPreview"><span>SPLASH</span></div></div>
+<div class="asset-preview"><div class="splash-preview" id="splashPreview"><span>등록된 이미지 없음</span></div></div>
 <form class="form-grid" id="splashForm">
 <input accept="image/png,image/jpeg,image/webp" class="input wide" id="splashFile" required="" type="file"/>
 <button class="primary-btn wide" type="submit">메인 이미지 저장</button>
@@ -361,7 +337,7 @@
 <p class="asset-status" id="splashStatus"></p></div>
 <div class="admin-setting-block"><div class="admin-setting-head"><h3>기본 프로필 이미지</h3>
 <p class="admin-helper">개인 프로필 사진을 등록하지 않은 사용자에게 즉시 표시되는 공통 이미지입니다. 정사각형 이미지를 권장합니다.</p></div>
-<div class="asset-preview"><div class="default-profile-preview" id="defaultProfilePreview"><span>PROFILE</span></div></div>
+<div class="asset-preview"><div class="default-profile-preview" id="defaultProfilePreview"><span>등록된 이미지 없음</span></div></div>
 <form class="form-grid" id="defaultProfileForm">
 <input accept="image/png,image/jpeg,image/webp" class="input wide" id="defaultProfileFile" required="" type="file"/>
 <button class="primary-btn wide" type="submit">기본 프로필 이미지 저장</button>
@@ -392,7 +368,7 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-ad-performance">
-<div class="admin-page-head"><div><span class="eyebrow">현황</span><h2>광고 성과</h2><p>전체 광고 성과에서 캠페인, 광고 소재 순으로 내려가며 확인합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><span class="eyebrow">광고</span><h2>광고 성과</h2><p>전체 광고 성과에서 캠페인, 광고 소재 순으로 내려가며 확인합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-ad-performance">
 <div class="admin-section-title admin-section-title-row">
 <div><h3 id="adPerformanceScopeTitle">전체 성과</h3><p id="adPerformanceScopeDescription">선택한 기간에 집계된 모든 캠페인의 광고 성과입니다.</p></div>
@@ -423,7 +399,7 @@
 </section>
 </div></section>
 <section class="admin-page" id="admin-ads">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>광고 관리</h2><p>캠페인과 광고 소재의 노출 조건을 등록하고 수정합니다.</p></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><span class="eyebrow">광고</span><h2>광고 관리</h2><p>캠페인과 광고 소재의 노출 조건을 등록하고 수정합니다.</p></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-ad-campaigns-section">
 <div class="admin-section-title admin-section-title-row"><div><h3>캠페인</h3><p>광고 운영 단위입니다. 기간·대상·노출 위치를 관리합니다.</p></div><div class="admin-ad-toolbar"><input class="input" id="adCampaignSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 캠페인 검색"/></div></div>
 <div class="admin-ad-list" id="adCampaignList"></div>
@@ -472,7 +448,7 @@
 </div></section>
 
 <section class="admin-page" id="admin-news">
-<div class="admin-page-head"><div><span class="eyebrow">설정</span><h2>소식</h2><p>공지 배너에서 연결할 공지·이벤트·업데이트·PEOPLE 콘텐츠를 관리합니다.</p></div></div>
+<div class="admin-page-head"><div><span class="eyebrow">콘텐츠</span><h2>소식</h2><p>공지 배너에서 연결할 공지·이벤트·업데이트·PEOPLE 콘텐츠를 관리합니다.</p></div></div>
 <div class="admin-page-body">
 <section class="admin-section-card">
 <div class="admin-section-title admin-section-title-row"><div><h3>게시글</h3><p>공개된 글은 사용자 앱의 소식 목록에 표시됩니다. 히어로 카드는 한 게시글만 지정할 수 있습니다.</p></div><button class="secondary-btn admin-small-btn" id="newsNewBtn" type="button">새 글</button></div>
@@ -777,6 +753,10 @@
 </div>
 </section>
 </div>
-<script src="./admin.js?v=1.0.7"></script>
+<script src="./dialog.js?v=1.0.8"></script>
+<script src="./admin-app.config.js?v=1.0.8"></script>
+<script src="./admin-layout.js?v=1.0.8"></script>
+<script src="./admin-brand.js?v=1.0.8"></script>
+<script src="./admin.js?v=1.0.8"></script>
 </body>
 </html>

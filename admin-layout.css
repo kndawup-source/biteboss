@@ -1,0 +1,42 @@
+/* 모든 앱이 함께 쓰는 어드민 틀 */
+.admin-app .admin-nav-label,.admin-app .admin-nav-divider{display:none}
+.admin-app .admin-primary-nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
+.admin-app .admin-primary-nav::-webkit-scrollbar{display:none}
+.admin-app .admin-primary-nav-btn{flex:1 0 auto;min-width:56px;padding:0 10px;font-size:14px;font-weight:700}
+.admin-app .admin-section-nav{min-height:44px;font-size:14px;font-weight:600;color:#60606a}
+.admin-app .admin-section-nav.active{color:#111;font-weight:750}
+.admin-app .admin-role{font-size:12px;color:#60606a;text-transform:none;letter-spacing:0}
+.admin-app .admin-brand span{font-size:12px;color:#60606a;letter-spacing:0}
+@media(min-width:900px){
+  .admin-app .admin-layout{grid-template-columns:236px minmax(0,1fr)}
+  .admin-app .admin-side{display:flex;flex-direction:column;overflow:hidden}
+  .admin-app .admin-primary-nav{display:none}
+  .admin-app .admin-side .admin-secondary-nav{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:10px 12px 12px;overflow-y:auto;border:0}
+  .admin-app .admin-nav-label{display:block;margin:9px 10px 2px;color:#73737c;font-size:12px;font-weight:650}
+  .admin-app .admin-nav-label:first-child{margin-top:0}
+  .admin-app .admin-nav-divider{display:block;margin:10px 10px 0;padding-top:10px;border-top:1px solid #e7e7ea;color:#111;font-size:12px;font-weight:750}
+  .admin-app .admin-nav-divider + .admin-nav-label{margin-top:4px}
+  .admin-app .admin-section-nav,.admin-app .admin-section-nav.hidden{display:block!important;width:100%;min-height:30px;padding:0 10px;border-radius:9px;text-align:left}
+  .admin-app .admin-section-nav.role-hidden,.admin-app .admin-nav-label.role-hidden{display:none!important}
+  .admin-app .admin-section-nav:hover{background:#f4f4f6}
+  .admin-app .admin-section-nav.active{background:#111;color:#fff}
+  .admin-app .admin-side .admin-side-actions{position:static;flex:none;inset:auto;width:auto;display:grid;gap:2px;margin:0;padding:8px 12px;border-top:1px solid #e7e7ea;background:#fff}
+  .admin-app .admin-side-link{min-height:30px;padding:0 10px;border-radius:9px;display:flex;align-items:center;color:#60606a;font-size:13px;font-weight:600;text-align:left}
+  .admin-app .admin-side-link:hover{background:#f4f4f6;color:#111}
+}
+/* 브랜드·회사 정보 */
+.brand-grid{display:grid;gap:16px}
+@media(min-width:760px){.brand-grid{grid-template-columns:1fr 1fr}.brand-grid .is-wide{grid-column:1/-1}}
+.brand-card{padding:20px;border:1px solid #e7e7ea;border-radius:16px;background:#fff}
+.brand-card h3{margin:0;font-size:16px;font-weight:750}
+.brand-card>p{margin:6px 0 16px;color:#60606a;font-size:13px;line-height:1.55}
+.brand-preview{display:grid;place-items:center;margin-bottom:14px;border-radius:14px;background:#f1f1f3;color:#73737c;font-size:13px;overflow:hidden}
+.brand-preview img{display:block;width:100%;height:100%;object-fit:cover}
+.brand-preview.is-icon{width:112px;height:112px;border-radius:26px}
+.brand-preview.is-share{width:100%;aspect-ratio:1200/630}
+.brand-card .brand-file{display:block;width:100%;font-size:13px;margin-bottom:12px}
+.brand-form{display:grid;gap:14px}
+@media(min-width:760px){.brand-form{grid-template-columns:1fr 1fr}.brand-form .is-wide{grid-column:1/-1}}
+.brand-form label{display:grid;gap:6px;color:#3a3a40;font-size:13px;font-weight:650}
+.brand-form small{color:#73737c;font-size:12px;font-weight:450}
+.brand-status{min-height:20px;margin:10px 0 0;color:#60606a;font-size:13px}

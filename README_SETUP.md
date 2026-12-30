@@ -1,3 +1,15 @@
+# BiteBoss 1.0.8
+
+새 SQL 없음. 관리자 > 설정 > 브랜드·회사 정보에서 앱 아이콘, 공유 이미지, 회사 정보를 관리합니다(`biteboss_app_config`의 `brand_settings`).
+
+## 공통 어드민
+- `admin-layout.js`, `admin-layout.css`, `admin-brand.js`: 모든 앱이 같은 파일을 씁니다.
+- `admin-app.config.js`: 앱마다 다릅니다. `common`에서 공통 메뉴를 끄고 켜며, `modules`에 그 앱만의 메뉴를 추가합니다.
+- 메뉴 순서는 현황, 회원, 콘텐츠, 앱 전용, 설정으로 모든 앱이 같습니다.
+- 각 메뉴의 id는 `admin.html`의 `<section id="admin-아이디">`와 연결됩니다.
+
+---
+
 # BiteBoss 1.0.7
 
 - 위치를 허용하지 않으면 매장 거리를 표시하지 않습니다(이전에는 모두 0m).

@@ -6,6 +6,11 @@
   const $ = q => document.querySelector(q);
   const $$ = q => [...document.querySelectorAll(q)];
 
+  // Styled dialogs instead of the browser's own (dialog.js).
+  const alert = message => window.BiteBossDialog.alert(message, { showCode:true });
+  const confirm = message => window.BiteBossDialog.confirm(message);
+  const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
+
   const adminCfg = window.BITEBOSS_CONFIG || {};
   const adminSb = window.supabase?.createClient && adminCfg.supabaseUrl && adminCfg.supabaseAnonKey
     ? window.supabase.createClient(adminCfg.supabaseUrl, adminCfg.supabaseAnonKey, {
@@ -15,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.7" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.8" } }
       })
     : null;
 
@@ -152,10 +157,10 @@
 
     admin = data;
     hideAuthGate();
-    setText("#adminRole", isAdManager() ? "광고 관리자" : (admin.role || "admin"));
+    setText("#adminRole", isAdManager() ? "광고 관리자" : (({ super_admin:"최고 관리자", admin:"관리자", manager:"운영자" })[normalizedAdminRole()] || "관리자"));
     applyAdminRoleScope();
     await refreshAll();
-    if(isAdManager()) await openAdminPage("ad-performance", "overview");
+    if(isAdManager()) await openAdminPage("ad-performance");
   }
 
   function bindLogin(){
@@ -217,12 +222,8 @@
     $("#adminApp")?.classList.remove("hidden");
   }
 
-  const ADMIN_GROUPS = {
-    overview:["dashboard","ad-performance"],
-    stores:["stores","partner-requests","comments","qr"],
-    game:["gameops","rules","users"],
-    settings:["assets","ads","news","maintenance"]
-  };
+  // Menu groups come from admin-app.config.js through the shared layout.
+  const ADMIN_GROUPS = window.AdminLayout.groups;
 
   const AD_MANAGER_ROLES = new Set(["ad_manager","ads","advertising","advertising_manager"]);
   const AD_MANAGER_PAGES = new Set(["ad-performance","ads"]);
@@ -245,14 +246,15 @@
     $$("[data-admin-group]").forEach(node=>{
       const page=String(node.dataset.admin || node.dataset.adminDefault || "");
       const group=String(node.dataset.adminGroup || "");
-      const allowed = !adOnly || AD_MANAGER_PAGES.has(page) || (group === "overview" && !page) || (group === "settings" && !page);
+      const allowed = !adOnly || AD_MANAGER_PAGES.has(page);
       if(node.classList.contains("admin-primary-nav-btn")){
-        const groupAllowed = !adOnly || group === "overview" || group === "settings";
+        const groupAllowed = !adOnly || (ADMIN_GROUPS[group] || []).some(id => AD_MANAGER_PAGES.has(id));
         node.classList.toggle("role-hidden", !groupAllowed);
       }else if(node.classList.contains("admin-section-nav")){
         node.classList.toggle("role-hidden", !allowed);
       }
     });
+    $$("[data-admin-label]").forEach(node=>node.classList.toggle("role-hidden", adOnly && !(ADMIN_GROUPS[node.dataset.adminLabel] || []).some(id => AD_MANAGER_PAGES.has(id))));
     $$("[data-super-admin-only]").forEach(node=>node.classList.toggle("role-hidden", adOnly));
   }
 
@@ -276,7 +278,7 @@
 
   async function openAdminPage(page, group = null){
     if(!canOpenAdminPage(page)){
-      if(isAdManager() && page !== "ad-performance") return openAdminPage("ad-performance", "overview");
+      if(isAdManager() && page !== "ad-performance") return openAdminPage("ad-performance");
       return;
     }
     const target = $(`#admin-${page}`);
@@ -288,6 +290,7 @@
 
     syncAdminNavigation(resolvedGroup, page);
 
+    $(".admin-section-nav.active")?.scrollIntoView({ block:"nearest", inline:"nearest" });
     $$(".admin-page").forEach(section => {
       section.classList.toggle("active", section === target);
     });
@@ -301,7 +304,7 @@
       button.addEventListener("click", async () => {
         const group = String(button.dataset.adminGroup || "overview");
         const roleFallback = isAdManager()
-          ? (group === "settings" ? "ads" : "ad-performance")
+          ? "ad-performance"
           : String(button.dataset.adminDefault || ADMIN_GROUPS[group]?.[0] || "dashboard");
 
         const currentStillValid = ADMIN_GROUPS[group]?.includes(activeAdminPage) && canOpenAdminPage(activeAdminPage);
@@ -542,6 +545,7 @@
     if(page === "users") await loadUsers();
     if(page === "gameops") await loadGameOps();
     if(page === "assets") await loadAssets();
+    if(page === "brand") await openBrandPage();
     if(page === "ads") await loadAds();
     if(page === "news") { await loadConfig(); await loadNewsAdmin(); }
     if(page === "ad-performance") await loadAds();
@@ -918,7 +922,7 @@
       const id=row?.dataset.adminComment;
       const action=button.dataset.adminCommentAction;
       if(!id)return;
-      if(action==='delete'&&!confirm('영구 삭제할까요?'))return;
+      if(action==='delete'&&!await confirm('영구 삭제할까요?'))return;
       const r=await adminRpc('biteboss_store_comment_moderate_v7582',{p_comment_id:id,p_action:action});
       if(r.error||!r.data?.ok){
         alert(r.data?.error==='PIN_LIMIT'?'고정은 매장당 최대 3개입니다.':'처리하지 못했습니다.');
@@ -1250,7 +1254,7 @@
 
   async function reviewStoreRequest(requestId, decision, button){
     if(!requestId) return;
-    if(decision === "reject" && !confirm("이 매장 등록 요청을 반려할까요?")) return;
+    if(decision === "reject" && !await confirm("이 매장 등록 요청을 반려할까요?")) return;
 
     if(button) button.disabled = true;
     try{
@@ -1446,7 +1450,7 @@
       btn.onclick = async () => {
         const store = stores.find(item => item.id === btn.dataset.partnerStore);
         if(!store) return;
-        if(!confirm(`${store.name} 매장을 정식 제휴로 전환할까요?`)) return;
+        if(!await confirm(`${store.name} 매장을 정식 제휴로 전환할까요?`)) return;
         btn.disabled = true;
         const original = btn.textContent;
         btn.textContent = "전환 중…";
@@ -1582,7 +1586,7 @@
       box.querySelectorAll('[data-copy]').forEach(btn => btn.onclick = async () => { try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "복사됨"; } catch { alert("링크를 복사하지 못했습니다. QR 링크 상세에서 확인해주세요."); } });
       box.querySelectorAll('[data-rotate]').forEach(btn => btn.onclick = async () => {
         const hasQr = btn.closest('.admin-qr-row')?.querySelector('.admin-qr-state.is-active');
-        if(hasQr && !confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
+        if(hasQr && !await confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
         btn.disabled=true;
         try { const { error } = await adminRpc("biteboss_rotate_qr", { p_store_id:btn.dataset.rotate });
           if(error) return alert(error.message.includes('PARTNER_ONLY_QR') ? '정식 제휴 매장만 QR을 사용할 수 있습니다.' : error.message);
@@ -1764,7 +1768,7 @@
 
     $$('[data-delete-user]').forEach(btn => btn.onclick = async () => {
       const label = btn.dataset.userLabel || "회원";
-      const typed = prompt(`${label} 회원을 완전히 삭제합니다. 계속하려면 DELETE를 입력하세요.`);
+      const typed = await prompt(`${label} 회원을 완전히 삭제합니다. 계속하려면 DELETE를 입력하세요.`);
       if(typed !== "DELETE") return;
       btn.disabled = true;
       try{
@@ -1913,7 +1917,7 @@
     const storeName = button?.dataset?.storeName || "매장";
     if(!storeId) return;
 
-    const typed = prompt(`${storeName}의 현재 Boss를 강제로 해제합니다.\n방문/XP/Store Bonus는 유지됩니다.\n계속하려면 RELEASE를 입력하세요.`);
+    const typed = await prompt(`${storeName}의 현재 보스를 강제로 해제합니다.\n방문/XP/Store Bonus는 유지됩니다.\n계속하려면 RELEASE를 입력하세요.`);
     if(typed !== "RELEASE") return;
 
     button.disabled = true;
@@ -1928,7 +1932,7 @@
       await Promise.all([loadGameOps(), loadBosses(), loadDashboard()]);
     }catch(error){
       console.warn(error);
-      alert(error?.message || "Boss 해제에 실패했습니다.");
+      alert(error?.message || "보스 해제에 실패했습니다.");
     }finally{
       button.disabled = false;
     }
@@ -1938,14 +1942,14 @@
     if(!Object.keys(appConfig).length) await loadConfig();
     const url = String(appConfig.home_splash_image_url || "");
     const preview = $("#splashPreview");
-    if(preview) preview.innerHTML = url ? `<img src="${escapeAttr(url)}" alt="Splash" />` : `<span>SPLASH</span>`;
+    if(preview) preview.innerHTML = url ? `<img src="${escapeAttr(url)}" alt="Splash" />` : `<span>등록된 이미지 없음</span>`;
 
     const defaultProfileUrl = String(appConfig.default_profile_image_url || "");
     const defaultProfilePreview = $("#defaultProfilePreview");
     if(defaultProfilePreview){
       defaultProfilePreview.innerHTML = defaultProfileUrl
         ? `<img src="${escapeAttr(defaultProfileUrl)}" alt="기본 프로필 이미지" />`
-        : `<span>PROFILE</span>`;
+        : `<span>등록된 이미지 없음</span>`;
     }
 
     const hookEnabled = String(appConfig.home_hook_enabled ?? "true").toLowerCase() !== "false";
@@ -1978,6 +1982,27 @@
         <p>${escapeHtml(primary)} · ${escapeHtml(secondary)}</p>
       `;
     }
+  }
+
+  let brandPage = null;
+  async function openBrandPage(){
+    const root = $("#adminBrandRoot");
+    if(!root) return;
+    brandPage ||= window.AdminBrand.mount({
+      root,
+      load:async () => { await loadConfig(); return appConfig.brand_settings || {}; },
+      save:async value => {
+        await secureAdminConfigUpsert({ key:"brand_settings", value });
+        appConfig.brand_settings = value;
+      },
+      upload:async (path, blob, contentType) => {
+        const target = `public/${path}`;
+        const result = await adminSb.storage.from("biteboss-assets").upload(target, blob, { upsert:false, contentType, cacheControl:"31536000" });
+        if(result.error) throw result.error;
+        return adminSb.storage.from("biteboss-assets").getPublicUrl(target).data.publicUrl;
+      }
+    });
+    await brandPage.refresh();
   }
 
   async function saveSplash(event){
@@ -2291,7 +2316,7 @@
     const id=String($("#newsPostId")?.value || "").trim();
     if(!id) return;
     const post=newsPosts().find(item=>item.id===id);
-    if(!post || !confirm(`\"${post.title}\" 게시글을 삭제할까요?`)) return;
+    if(!post || !await confirm(`\"${post.title}\" 게시글을 삭제할까요?`)) return;
     setStatusText($("#newsStatus"),"삭제 중…");
     try{
       const {error}=await adminRpc("biteboss_admin_news_delete_v8260",{p_id:id});
@@ -2740,7 +2765,7 @@
       const raw=String(values.get("amount")??""); amount=Number(raw);
       if(!/^\d+$/.test(raw)||!Number.isSafeInteger(amount)||amount<1||amount>1000000000){setText("#adminBillingStatus","정정 금액을 확인하세요.");return;}
     }
-    if(action==="void" && typeof confirm==="function" && !confirm(`${target.reference} 수납 기록을 취소할까요? 원 기록은 보존되고 수납액에서 제외됩니다.`)) return;
+    if(action==="void" && typeof confirm==="function" && !await confirm(`${target.reference} 수납 기록을 취소할까요? 원 기록은 보존되고 수납액에서 제외됩니다.`)) return;
     billingBusy=true; billingButtons(); setText("#adminBillingStatus","처리 중…");
     try{
       const {data,error}=await adminRpc("biteboss_admin_billing_receipt_adjust_v101",{
@@ -3275,7 +3300,7 @@
 
     $$('[data-admin-delete-photo]').forEach(btn => btn.onclick = async () => {
       if(btn.disabled) return;
-      if(!confirm("이 사진을 삭제할까요?")) return;
+      if(!await confirm("이 사진을 삭제할까요?")) return;
       const path = btn.dataset.storagePath || "";
       btn.disabled = true;
       try{
@@ -3400,7 +3425,7 @@
   }
 
   async function deleteAdminMenu(id){
-    if(!confirm("이 메뉴를 삭제할까요?")) return;
+    if(!await confirm("이 메뉴를 삭제할까요?")) return;
     const { data, error } = await adminRpc("biteboss_admin_delete_menu", { p_item_id:id });
     if(error || !data?.ok) return alert(error?.message || data?.error || "메뉴 삭제 실패");
     await reloadStoreEditor();
@@ -3455,7 +3480,7 @@
   }
 
   async function deleteAdminOffer(id){
-    if(!confirm("이 혜택을 삭제할까요?")) return;
+    if(!await confirm("이 혜택을 삭제할까요?")) return;
     const { data, error } = await adminRpc("biteboss_admin_delete_offer", { p_offer_id:id });
     if(error || !data?.ok) return alert(error?.message || data?.error || "혜택 삭제 실패");
     await reloadStoreEditor();
@@ -3481,7 +3506,7 @@
       alert(error?.message || "삭제 가능 여부를 확인하지 못했습니다.");
       return;
     }
-    const typed = prompt(`매장과 연결된 메뉴, 사진, 혜택, QR, 점령/방문 기록이 함께 삭제되며 되돌릴 수 없습니다.\n기록을 보존하려면 취소하고 비활성화를 사용하세요.\n계속하려면 매장명 “${store.name}”을 정확히 입력하세요.`);
+    const typed = await prompt(`매장과 연결된 메뉴, 사진, 혜택, QR, 점령/방문 기록이 함께 삭제되며 되돌릴 수 없습니다.\n기록을 보존하려면 취소하고 비활성화를 사용하세요.\n계속하려면 매장명 “${store.name}”을 정확히 입력하세요.`);
     if(typed !== store.name) return;
     let paths = [];
     try{
@@ -3548,7 +3573,7 @@
     const labels = { claims:"점령 기록", checkins:"방문 기록", game:"게임 기록 전체", factory:"BiteBoss 운영 데이터 전체" };
     const phrase = phrases[mode];
     if(!phrase) return;
-    const typed = prompt(`${labels[mode]}를 초기화합니다. 되돌릴 수 없습니다.\n계속하려면 ${phrase} 를 입력하세요.`);
+    const typed = await prompt(`${labels[mode]}를 초기화합니다. 되돌릴 수 없습니다.\n계속하려면 ${phrase} 를 입력하세요.`);
     if(typed !== phrase) return;
     const status = $("#maintenanceStatus");
     if(button) button.disabled = true;
@@ -4213,7 +4238,7 @@
   async function deleteAdCreative(id){
     const campaign=adCampaigns.find(item=>String(item.id)===String(selectedAdCampaignId)); if(!campaign) return;
     const rows=storedCampaignCreatives(campaign.id); const creative=rows.find(item=>String(item.id)===String(id)); if(!creative) return;
-    if(!confirm(`${creative.name||"광고 소재"}를 삭제할까요?`)) return;
+    if(!await confirm(`${creative.name||"광고 소재"}를 삭제할까요?`)) return;
     const all={...adCreativeConfig()}; all[String(campaign.id)]=rows.filter(item=>String(item.id)!==String(id));
     try{
       await saveAdCreativeConfig(all); await syncPublicAdCampaigns();
@@ -4420,7 +4445,7 @@
   async function deleteAdCampaign(id){
     const item = adCampaigns.find(row => String(row.id) === String(id));
     if(!item) return;
-    if(!confirm(`${item.campaign_name || "광고"} 캠페인을 삭제할까요?`)) return;
+    if(!await confirm(`${item.campaign_name || "광고"} 캠페인을 삭제할까요?`)) return;
 
     const setting=campaignSetting(id);
     const extraCreatives=storedCampaignCreatives(id);

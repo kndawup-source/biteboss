@@ -49,6 +49,14 @@
   ],
   "rewrites": [
     {
+      "source": "/brand/:file",
+      "destination": "/api/brand?file=:file"
+    },
+    {
+      "source": "/favicon.ico",
+      "destination": "/api/brand?file=icon-192.png"
+    },
+    {
       "source": "/discover",
       "destination": "/api/discover"
     },
@@ -83,6 +91,81 @@
     {
       "source": "/profile",
       "destination": "/index.html"
+    },
+    {
+      "source": "/partners",
+      "destination": "/partners.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/sql/:path*",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/test/:path*",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/docs/:path*",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/features/:path*",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/scripts/:path*",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/README_SETUP.md",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/DELETE_FILES_1.0.2.txt",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/Info.plist.release-snippet.xml",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/package.json",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/package-lock.json",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/capacitor.config.json",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/vendor/README.txt",
+      "destination": "/404.html",
+      "permanent": false
+    },
+    {
+      "source": "/:file(regression-.*|static\\.test\\.mjs|unit\\.test\\.mjs|discover\\.js|sitemap\\.js|store-seo\\.js|nearby-stores\\.js|migrate-images\\.js)",
+      "destination": "/404.html",
+      "permanent": false
     }
   ]
 }

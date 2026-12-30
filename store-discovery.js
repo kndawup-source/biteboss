@@ -229,6 +229,7 @@
       }
 
       bridge.stores = dropUnknownDistances(Array.isArray(result.data) ? result.data : []);
+      bridge.storesLoaded = true;
       await applyReclaimProtectionOverlay(bridge.stores);
       bridge.stores.sort(compareNearbyStores);
 

@@ -4,32 +4,34 @@
   <meta charset="utf-8" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <title>BiteBoss Store Admin</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.7" />
-  <script src="./app-config.js?v=1.0.7"></script>
-  <script src="/vendor/supabase.js?v=1.0.7" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.7"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.7" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.7" />
+  <title>매장 관리자 | BiteBoss</title>
+  <link rel="stylesheet" href="./styles.css?v=1.0.8" />
+  <link rel="icon" type="image/png" href="/brand/icon-192.png" />
+  <script src="./app-config.js?v=1.0.8"></script>
+  <script src="/vendor/supabase.js?v=1.0.8" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.8"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.8" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.8" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
   <form id="storeLoginForm" class="auth-panel">
-    <span>BITEBOSS / STORE</span><h1>매장 관리자</h1>
+    <span>BiteBoss</span><h1>매장 관리자</h1>
     <p>발급받은 매장 ID와 6자리 PIN으로 로그인하세요.</p>
-    <input class="input" name="store_id" type="text" placeholder="Store ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
+    <input class="input" name="store_id" type="text" placeholder="매장 ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
     <input class="input" name="pin" type="password" required inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
     <button class="primary-btn" type="submit">로그인</button>
     <small id="storeLoginStatus"></small>
     <button id="storeInitRetry" class="secondary-btn" type="button" hidden>다시 시도</button>
     <button id="openStoreActivationBtn" class="text-btn auth-switch" type="button">처음 등록 · 활성화 코드 사용</button>
+    <a class="text-btn auth-switch" href="/partners.html">매장 제휴 안내</a>
   </form>
 
   <form id="storeActivationForm" class="auth-panel hidden">
-    <span>BITEBOSS / STORE</span><h1>매장 활성화</h1>
+    <span>BiteBoss</span><h1>매장 활성화</h1>
     <p>제휴 승인 후 받은 활성화 코드로 매장 직원 계정을 만듭니다.</p>
-    <input class="input" name="activation_code" type="text" placeholder="Activation code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="16" required />
-    <input class="input" name="store_id" type="text" placeholder="새 Store Admin ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
+    <input class="input" name="activation_code" type="text" placeholder="활성화 코드" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="16" required />
+    <input class="input" name="store_id" type="text" placeholder="사용할 ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
     <input class="input" name="pin" type="password" required inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
     <button class="primary-btn" type="submit">매장 계정 만들기</button>
     <small id="storeActivationStatus"></small>
@@ -40,7 +42,7 @@
 <div id="storeOnboarding" class="store-onboarding hidden"></div>
 <div id="storeAdminApp" class="store-admin-shell hidden">
   <aside class="store-admin-side">
-    <div class="store-admin-brand"><span>BITEBOSS</span><h1>매장</h1><b id="storeSideName">관리자</b></div>
+    <div class="store-admin-brand"><span>BiteBoss</span><h1>매장</h1><b id="storeSideName">관리자</b></div>
     <div class="store-selector-row"><select id="storeSelector" class="input store-selector"></select></div>
     <div class="admin-nav-scroll store-nav-scroll">
       <span class="nav-group-label">현황</span>
@@ -352,6 +354,7 @@
   <p id="storeReportStatus" role="status" aria-live="polite"></p>
   <article id="storeReportContent" hidden><header><p class="report-brand">DASAFT · BITEBOSS</p><h2 id="storeReportTitle">월별 마케팅 성과 보고서</h2><h3 id="storeReportName"></h3><p id="storeReportPeriod"></p></header><div id="storeReportMetrics" class="report-metrics"></div><h3>일별 매장 상세 조회</h3><div id="storeReportChart" class="report-chart"></div><table class="report-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="storeReportRows"></tbody></table><h3>집계 기준 및 한계</h3><p id="storeReportNotes"></p><p>게임 방문의 달력 월별 원자료, 실제 방문객, 매출 및 혜택 사용률은 이 보고서에서 제공하지 않습니다. 저장 기록은 수집 연속성을 보장하지 않습니다.</p></article>
 </dialog>
-<script src="./store-admin.js?v=1.0.7"></script>
+<script src="./dialog.js?v=1.0.8"></script>
+<script src="./store-admin.js?v=1.0.8"></script>
 </body>
 </html>

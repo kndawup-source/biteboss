@@ -1,5 +1,11 @@
 (() => {
   "use strict";
+
+  // Styled dialogs instead of the browser's own (dialog.js).
+  const alert = message => window.BiteBossDialog.alert(message);
+  const confirm = message => window.BiteBossDialog.confirm(message);
+  const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
+
   if(window.__BITEBOSS_STORE_ADMIN_BOOTED__) return;
   window.__BITEBOSS_STORE_ADMIN_BOOTED__ = true;
 
@@ -15,7 +21,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.7" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.8" } }
       })
     : null;
 
@@ -329,7 +335,7 @@
 
   async function refreshStore(){
     if(!currentStore) return;
-    setText("#storeSyncStatus", "syncing");
+    setText("#storeSyncStatus", "동기화 중");
 
     const fresh = await storeSb.from("biteboss_stores").select("*").eq("id", currentStore.id).single();
     if(fresh.error) throw fresh.error;
@@ -357,7 +363,7 @@
   function renderOverview(){
     setText("#storeAdminTitle", currentStore.name || "내 매장");
     setText("#storeSideName", currentStore.name || "Manager");
-    setText("#storeMetricBoss", snapshot.current_boss_nickname || "No Boss");
+    setText("#storeMetricBoss", snapshot.current_boss_nickname || "보스 없음");
     setText("#storeMetricClaims", snapshot.claims || 0);
     setText("#storeMetricCheckins", snapshot.checkins || 0);
     setText("#storeMetricExpire", snapshot.protected_until ? formatRemaining(snapshot.protected_until) : "-");
@@ -392,8 +398,8 @@
     const card = $("#storeBossCard");
     if(card){
       card.innerHTML = `
-        <div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "No Boss"))}</div>
-        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "No Boss")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 보호 종료` : "현재 활성 Boss가 없습니다."}</p></div>
+        <div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div>
+        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 보호 종료` : "현재 활성 Boss가 없습니다."}</p></div>
       `;
     }
   }
@@ -817,7 +823,7 @@
       </article>
     `).join("") || `<div class="timeline-item muted">등록된 사진이 없습니다.</div>`;
     $$("[data-delete-photo]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
-      if(!confirm("이 사진을 삭제할까요?")) return;
+      if(!await confirm("이 사진을 삭제할까요?")) return;
       try{
         await deleteStorePhoto(btn.dataset.deletePhoto);
       }catch(error){
@@ -1141,7 +1147,7 @@
 
   async function rotateQr(){
     if(currentStore?.partnership_status !== "partnered") return alert("정식 제휴 매장만 QR을 사용할 수 있습니다.");
-    if(!confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
+    if(!await confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
     const { data, error } = await storeSb.rpc("biteboss_rotate_qr", { p_store_id:currentStore.id });
     if(error) return alert(error.message);
     activeQr = { token:data };
@@ -1152,13 +1158,13 @@
     const box = $("#bossDetail");
     if(!box) return;
     box.innerHTML = `
-      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "No Boss"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "No Boss")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : "현재 활성 Boss가 없습니다."}</p></div></article>
+      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : "현재 활성 Boss가 없습니다."}</p></div></article>
     `;
   }
 
   async function releaseBoss(){
     if(!snapshot.protected_until) return;
-    if(!confirm("현재 Boss 보호를 해제할까요?")) return;
+    if(!await confirm("현재 보스 보호를 해제할까요?")) return;
     const { error } = await storeSb.rpc("biteboss_release_boss", { p_store_id:currentStore.id });
     if(error) return alert(error.message);
     await refreshStore();
@@ -1386,7 +1392,7 @@
         PASS_NOT_FOUND:"유효한 혜택 코드를 찾지 못했습니다.",
         PASS_EXPIRED:"만료된 코드입니다.",
         OFFER_NOT_ACTIVE:"현재 종료된 혜택입니다.",
-        ROLE_CHANGED:"플레이어의 현재 Boss/Crew 상태가 변경되었습니다.",
+        ROLE_CHANGED:"플레이어의 현재 보스·크루 상태가 변경되었습니다.",
         INVALID_TOKEN:"코드 형식이 올바르지 않습니다.",
         NOT_AUTHORIZED:"해당 매장의 관리자 권한이 필요합니다.",
         RATE_LIMITED:"확인 요청이 많습니다. 잠시 후 다시 시도하세요.",
@@ -1440,7 +1446,7 @@
         const id=row?.dataset.adminComment;
         const action=button.dataset.commentModerate;
         if(!id) return;
-        if(action==="delete" && !confirm("이 한마디를 영구 삭제할까요?")) return;
+        if(action==="delete" && !await confirm("이 한마디를 영구 삭제할까요?")) return;
         button.disabled=true;
         const result=await storeSb.rpc("biteboss_store_comment_moderate_v7582",{p_comment_id:id,p_action:action});
         button.disabled=false;
@@ -1468,7 +1474,7 @@
   }
 
   function eventLabel(type){
-    return ({ boss_claimed:"Boss 점령", boss_released:"Boss 해제", qr_rotated:"QR 재발급", claim_rejected_distance:"거리 밖 점령 시도" })[type] || type || "Event";
+    return ({ boss_claimed:"보스 점령", boss_released:"보스 해제", qr_rotated:"QR 재발급", claim_rejected_distance:"거리 밖 점령 시도" })[type] || type || "Event";
   }
   function partnershipLabel(value){ return ({ unclaimed:"비제휴", claimed:"관리중", partnered:"정식 제휴" })[value] || "비제휴"; }
   function initials(value){ return String(value || "BB").trim().split(/\s+/).map(x => x[0]).join("").slice(0,2).toUpperCase() || "BB"; }
