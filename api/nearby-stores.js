@@ -2,7 +2,7 @@
 // GitHub path: /api/nearby-stores.js
 //
 // Required Vercel Environment Variables:
-//   KAKAO_REST_API_KEY
+//   DATA_GO_KR_KEY              공공데이터포털 인증키 (상가(상권)정보 API). Encoding/Decoding 키 모두 가능
 //   SUPABASE_URL
 //   SUPABASE_ANON_KEY
 //   SUPABASE_SERVICE_ROLE_KEY
@@ -14,18 +14,25 @@
 //
 // The service-role key stays server-side only. Never place it in app-config.js.
 //
-// 82.89 data-protection contract
-// - Auto import only INSERTS brand-new Kakao places (ON CONFLICT DO NOTHING).
-//   Existing rows are never overwritten: partnership, status, notice, photo,
-//   hours, brand, name, address, phone and coordinates stay as operated.
-// - A manually registered store that matches a Kakao place only receives the
+// Data source: 소상공인시장진흥공단 상가(상권)정보 (free, storable, no usage
+// restriction). Kakao place data may not be stored, so it is no longer read here.
+//
+// Data-protection contract
+// - Auto import only INSERTS brand-new places (ON CONFLICT DO NOTHING). Existing
+//   rows keep partnership, status, notice, photo, hours, brand and records.
+// - A manually registered store that matches a public place only receives the
 //   provider identity (provider / provider_place_id) when it has none yet.
+// - A non-partner store that was imported from Kakao and matches a public place
+//   gets its name, address and coordinates replaced by the public values. The
+//   store id stays, so captures and visits stay connected.
+// - Partner stores and deactivated (closed) stores are never changed and never
+//   registered a second time.
 // - Each sync cell is protected by an atomic DB lock
 //   (biteboss_import_cell_acquire_v8289) so concurrent requests cannot import
 //   the same area twice.
 // - Per-user, per-IP and service-wide rate limits are enforced atomically in
 //   the DB (biteboss_api_rate_check_v8289). If the guard RPCs are missing the
-//   import fails closed instead of calling Kakao without limits.
+//   import fails closed instead of calling the provider without limits.
 
 const crypto = require("node:crypto");
 // New-format keys (sb_publishable_/sb_secret_) are not JWTs and go in "apikey"
@@ -33,14 +40,17 @@ const crypto = require("node:crypto");
 const keyHeaders = key => /^sb_/.test(String(key || "")) ? { apikey:key } : { apikey:key, Authorization:`Bearer ${key}` };
 
 
-const KAKAO_CATEGORY_CODES = ["FD6", "CE7"]; // restaurant, cafe
+const PROVIDER = "sbiz";
+const PLACE_API = "https://apis.data.go.kr/B553077/api/open/sdsc2/storeListInRadius";
+const PLACE_PAGE_SIZE = 1000;
+const PLACE_MAX_PAGES = 3;
+const PLACE_FIRST_RADIUS_M = 300;   // Dense areas hold thousands of places per km.
+const PLACE_ENOUGH = 40;            // Fewer usable places than this: search the full radius.
+const MAX_NEW_STORES = 80;          // Nearest first; the next cell or day adds more.
+const PLACE_DAILY_CALLS = 9000;     // Provider allows 10,000 a day.
 
-const SYNC_TTL_MINUTES = 120;
+const SYNC_TTL_MINUTES = 1440;
 const CELL_LOCK_SECONDS = 30;
-
-// Kakao Local category search supports up to 15 results per page.
-const KAKAO_PAGE_SIZE = 15;
-const KAKAO_MAX_PAGES = 3;
 
 // The client may request any radius inside the accepted range, but the
 // server only ever searches one of these buckets. This keeps the cell cache
@@ -49,9 +59,9 @@ const RADIUS_BUCKETS_M = Object.freeze([300, 500, 1000, 2000]);
 const RADIUS_MIN_M = 300;
 const RADIUS_MAX_M = 2000;
 
-const KAKAO_TIMEOUT_MS = 4000;
+const PLACE_TIMEOUT_MS = 6000;
 const SUPABASE_TIMEOUT_MS = 5000;
-const KAKAO_TOTAL_BUDGET_MS = 7000;
+const PLACE_TOTAL_BUDGET_MS = 8000;
 
 const DEFAULT_ALLOWED_ORIGINS = Object.freeze([
   "https://biteboss.dasaft.com",
@@ -102,6 +112,12 @@ module.exports = async function handler(req, res){
   if(!env.ok){
     console.error("BiteBoss nearby import: missing env", env.missing.join(","));
     return res.status(500).json({ error:"SERVER_CONFIG_MISSING" });
+  }
+
+  // Without a key the app keeps working with the stores it already has.
+  if(!env.placeKey){
+    console.warn("BiteBoss nearby import: DATA_GO_KR_KEY is not set");
+    return res.status(200).json({ ok:true, imported:0, linked:0, discovered:0, existing:0, skipped:true, reason:"IMPORT_NOT_CONFIGURED" });
   }
 
   const lat = numberInRange(req.query.lat, -90, 90);
@@ -155,11 +171,12 @@ module.exports = async function handler(req, res){
     }
     lockToken = lock.token;
 
-    // Only requests that would really call Kakao consume import quota.
+    // Only requests that would really call the provider consume import quota.
     const importGate = await checkRateLimits(env, [
       { key:`nearby:import:user:${userId}`, window_seconds:3600, limit:20 },
       ...(ipBucket ? [{ key:`nearby:import:ip:${ipBucket}`, window_seconds:3600, limit:60 }] : []),
-      { key:"nearby:import:global", window_seconds:3600, limit:env.globalImportLimit }
+      { key:"nearby:import:global", window_seconds:3600, limit:env.globalImportLimit },
+      { key:"nearby:import:day", window_seconds:86400, limit:Math.floor(PLACE_DAILY_CALLS / PLACE_MAX_PAGES) }
     ]);
     if(!importGate.allowed){
       await releaseCellLock(env, cellKey, lockToken, false);
@@ -168,26 +185,17 @@ module.exports = async function handler(req, res){
       return res.status(429).json({ error:"RATE_LIMITED" });
     }
 
-    const existingNearby = await getExistingNearbyStores(env, lat, lng, radius);
-    const places = await fetchKakaoPlaces(env.kakaoKey, lat, lng, radius);
-    const rows = normalizePlaces(places);
+    const places = await fetchPlaces(env.placeKey, lat, lng, radius);
+    const rows = normalizePlaces(places, { latitude:lat, longitude:lng });
 
     let insertedCount = 0;
     let linkedCount = 0;
 
     if(rows.length){
-      const existingIdentities = await getStoreIdentityRows(
-        env,
-        existingNearby.map(store => store?.id).filter(Boolean)
-      );
-      const { linked, remaining } = planStoreReconciliation(rows, existingIdentities);
-
-      if(linked.length){
-        linkedCount = await linkManualStores(env, linked);
-      }
-      if(remaining.length){
-        insertedCount = await insertNewStores(env, remaining);
-      }
+      const existing = await getStoresInBox(env, lat, lng, radius);
+      const { linked, remaining } = planStoreReconciliation(rows, existing);
+      if(linked.length) linkedCount = await linkStores(env, linked);
+      if(remaining.length) insertedCount = await insertNewStores(env, remaining.slice(0, MAX_NEW_STORES));
     }
 
     const refreshedNearby = await getExistingNearbyStores(env, lat, lng, radius);
@@ -197,7 +205,7 @@ module.exports = async function handler(req, res){
 
     await markSynced(env, {
       cell_key:cellKey,
-      provider:"kakao",
+      provider:PROVIDER,
       latitude:lat,
       longitude:lng,
       radius_m:radius,
@@ -232,7 +240,6 @@ function safeLog(error){
 
 function readEnv(){
   const values = {
-    kakaoKey:process.env.KAKAO_REST_API_KEY,
     supabaseUrl:process.env.SUPABASE_URL,
     anonKey:process.env.SUPABASE_ANON_KEY,
     serviceRoleKey:process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -246,6 +253,7 @@ function readEnv(){
 
   return {
     ...values,
+    placeKey:String(process.env.DATA_GO_KR_KEY || "").trim(),
     rateLimitSalt:String(process.env.BITEBOSS_RATE_LIMIT_SALT || values.serviceRoleKey || ""),
     globalImportLimit:Number.isFinite(globalLimit) && globalLimit > 0 ? globalLimit : 1500,
     missing,
@@ -316,7 +324,7 @@ function normalizeRadius(value){
 
 function makeCellKey(lat, lng, radius){
   // ~100 m grid in Korea. Radius is always one of RADIUS_BUCKETS_M here.
-  return `kakao:${lat.toFixed(3)}:${lng.toFixed(3)}:${radius}`;
+  return `${PROVIDER}:${lat.toFixed(3)}:${lng.toFixed(3)}:${radius}`;
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = SUPABASE_TIMEOUT_MS){
@@ -406,132 +414,126 @@ async function getExistingNearbyStores(env, lat, lng, radius){
   return Array.isArray(rows) ? rows : [];
 }
 
-async function fetchKakaoPlaces(kakaoKey, lat, lng, radius){
-  const deadline = Date.now() + KAKAO_TOTAL_BUDGET_MS;
-  const categoryResults = await Promise.all(
-    KAKAO_CATEGORY_CODES.map(categoryCode =>
-      fetchKakaoCategoryPages(kakaoKey, categoryCode, lat, lng, radius, deadline)
-    )
-  );
-
-  const deduped = new Map();
-
-  categoryResults.flat().forEach(place => {
-    const id = String(place?.id || "").trim();
-    if(id) deduped.set(id, place);
-  });
-
-  return [...deduped.values()];
+async function fetchPlaces(key, lat, lng, radius){
+  const deadline = Date.now() + PLACE_TOTAL_BUDGET_MS;
+  const first = Math.min(radius, PLACE_FIRST_RADIUS_M);
+  const near = await fetchPlacePages(key, lat, lng, first, deadline);
+  if(first === radius || normalizePlaces(near).length >= PLACE_ENOUGH) return near;
+  try{
+    return await fetchPlacePages(key, lat, lng, radius, deadline);
+  }catch(error){
+    // The wider search is best effort when the near one already answered.
+    console.warn("BiteBoss nearby import: wide search", safeLog(error));
+    return near;
+  }
 }
 
-async function fetchKakaoCategoryPages(kakaoKey, categoryCode, lat, lng, radius, deadline){
+async function fetchPlacePages(key, lat, lng, radius, deadline){
   const collected = [];
-
-  for(let page = 1; page <= KAKAO_MAX_PAGES; page += 1){
+  for(let page = 1; page <= PLACE_MAX_PAGES; page += 1){
     const remainingMs = deadline - Date.now();
-    if(page > 1 && remainingMs < 500) break;
-
-    const query = new URLSearchParams({
-      category_group_code:categoryCode,
-      x:String(lng),
-      y:String(lat),
-      radius:String(radius),
-      size:String(KAKAO_PAGE_SIZE),
-      page:String(page),
-      sort:"distance"
-    });
-
-    let response;
-    try{
-      response = await fetchWithTimeout(
-        `https://dapi.kakao.com/v2/local/search/category.json?${query.toString()}`,
-        { headers:{ "Authorization":`KakaoAK ${kakaoKey}`, "Accept":"application/json" } },
-        Math.max(500, Math.min(KAKAO_TIMEOUT_MS, remainingMs))
-      );
-    }catch(error){
-      // Later pages are best effort; the first page must succeed.
+    if(remainingMs < 500){
+      if(page > 1) break;
+      throw new PublicError(504, "UPSTREAM_TIMEOUT", "PLACE_BUDGET");
+    }
+    let result;
+    try{ result = await fetchPlacePage(key, lat, lng, radius, page, Math.min(PLACE_TIMEOUT_MS, remainingMs)); }
+    catch(error){
       if(page > 1) break;
       throw error;
     }
-
-    if(!response.ok){
-      if(page > 1) break;
-      const code = response.status === 429 ? "UPSTREAM_RATE_LIMITED" : "UPSTREAM_UNAVAILABLE";
-      throw new PublicError(response.status === 429 ? 503 : 502, code, `KAKAO_${categoryCode}_${response.status}`);
-    }
-
-    const payload = await response.json().catch(() => null);
-    const documents = Array.isArray(payload?.documents) ? payload.documents : [];
-
-    collected.push(...documents);
-
-    if(payload?.meta?.is_end === true || documents.length === 0){
-      break;
-    }
+    collected.push(...result.items);
+    if(!result.items.length || collected.length >= result.total) break;
   }
-
   return collected;
 }
 
+async function fetchPlacePage(key, lat, lng, radius, page, timeoutMs){
+  const query = new URLSearchParams({
+    radius:String(radius), cx:String(lng), cy:String(lat), indsLclsCd:"I2",
+    type:"json", numOfRows:String(PLACE_PAGE_SIZE), pageNo:String(page)
+  });
+  // The portal issues an encoded and a decoded key; both are accepted.
+  const serviceKey = key.includes("%") ? key : encodeURIComponent(key);
+  const response = await fetchWithTimeout(`${PLACE_API}?serviceKey=${serviceKey}&${query}`, { headers:{ "Accept":"application/json" } }, timeoutMs);
+  const text = await response.text().catch(() => "");
+  let payload = null;
+  try{ payload = JSON.parse(text); }catch{}
+  const code = String(payload?.header?.resultCode ?? payload?.response?.header?.resultCode ?? "");
+  const body = payload?.body || payload?.response?.body || null;
+  if(code === "03") return { items:[], total:0 };
+  if(!response.ok || !body || (code && code !== "00")){
+    // Gateway errors arrive as XML with a reason code; the key is never logged.
+    const reason = code || (text.match(/<returnReasonCode>(\d+)</) || [])[1] || (text.match(/[A-Z]+(?:_[A-Z]+){2,}/) || [])[0] || "";
+    const limited = response.status === 429 || reason === "22";
+    throw new PublicError(limited ? 503 : 502, limited ? "UPSTREAM_RATE_LIMITED" : "UPSTREAM_UNAVAILABLE", `PLACE_${response.status}_${reason}`);
+  }
+  const items = Array.isArray(body.items) ? body.items : Array.isArray(body.items?.item) ? body.items.item : [];
+  return { items, total:Number(body.totalCount || items.length) };
+}
+
+// Region names as already used by stores and rankings.
+const REGION_NAMES = Object.freeze({
+  "서울특별시":"서울", "부산광역시":"부산", "대구광역시":"대구", "인천광역시":"인천", "광주광역시":"광주", "대전광역시":"대전", "울산광역시":"울산",
+  "경기도":"경기", "충청북도":"충북", "충청남도":"충남", "전라남도":"전남", "경상북도":"경북", "경상남도":"경남"
+});
+const EXCLUDED_KIND = /구내식당|출장|이동 ?음식|유흥|무도/;
+const CAFE_KIND = /카페|커피|비알코올/;
+
 // Default values are only used for brand-new rows (see insertNewStores).
-function normalizePlaces(places){
+function normalizePlaces(places, origin = null){
   const deduped = new Map();
+  (Array.isArray(places) ? places : []).forEach(place => {
+    const id = String(place?.bizesId || "").trim();
+    const baseName = String(place?.bizesNm || "").replace(/\s+/g, " ").trim();
+    const branch = String(place?.brchNm || "").replace(/\s+/g, " ").trim();
+    const latitude = Number(place?.lat), longitude = Number(place?.lon);
+    if(!id || !baseName || !(latitude > 32 && latitude < 40) || !(longitude > 124 && longitude < 133)) return;
 
-  places.forEach(place => {
-    const providerPlaceId = String(place?.id || "").trim();
-    const name = String(place?.place_name || "").trim();
-    const address = String(
-      place?.road_address_name ||
-      place?.address_name ||
-      ""
-    ).trim();
+    const kind = `${place?.indsMclsNm || ""} ${place?.indsSclsNm || ""}`;
+    if(EXCLUDED_KIND.test(kind)) return;
 
-    const latitude = Number(place?.y);
-    const longitude = Number(place?.x);
-
-    if(
-      !providerPlaceId ||
-      !name ||
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude)
-    ){
-      return;
-    }
-
-    const addressParts = String(place?.address_name || address)
-      .split(/\s+/)
-      .filter(Boolean);
-
-    const categoryGroup = String(place?.category_group_code || "");
-    const category = categoryGroup === "CE7"
-      ? "cafe"
-      : "restaurant";
-
-    deduped.set(providerPlaceId, {
-      name,
+    const rawCity = String(place?.ctprvnNm || "").trim();
+    const city = REGION_NAMES[rawCity] || rawCity;
+    const rawAddress = String(place?.rdnmAdr || place?.lnoAdr || "").trim();
+    const address = rawCity && rawAddress.startsWith(rawCity) ? `${city}${rawAddress.slice(rawCity.length)}` : rawAddress;
+    deduped.set(id, {
+      name:branch && !baseName.endsWith(branch) ? `${baseName} ${branch}` : baseName,
       brand_name:"",
-      category,
-      city:addressParts[0] || "",
-      district:addressParts[1] || "",
+      category:CAFE_KIND.test(kind) ? "cafe" : "restaurant",
+      city,
+      district:String(place?.signguNm || "").trim(),
       address,
       latitude,
       longitude,
       hours:"",
-      phone:String(place?.phone || "").trim(),
+      phone:"",
       notice:"",
       photo_url:"",
       status:"active",
       partnership_status:"unclaimed",
       partnership_label:"",
-      provider:"kakao",
-      provider_place_id:providerPlaceId,
-      source_url:String(place?.place_url || "").trim(),
+      provider:PROVIDER,
+      provider_place_id:id,
+      source_url:"",
       auto_imported:true,
       updated_at:new Date().toISOString()
     });
   });
 
-  return [...deduped.values()];
+  const rows = [...deduped.values()];
+  if(origin){
+    const far = new Map(rows.map(row => [row, distanceMeters(origin, row)]));
+    rows.sort((a, b) => far.get(a) - far.get(b));
+  }
+  // The same shop can be listed twice under one name and address.
+  const seen = new Set();
+  return rows.filter(row => {
+    const key = `${normalizeMatchText(row.name)}|${normalizeMatchText(row.address)}`;
+    if(seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function normalizeMatchText(value){
@@ -564,149 +566,126 @@ function commonPrefixLength(a, b){
   return index;
 }
 
-function manualMatchScore(incoming, existing){
-  if(String(existing?.provider_place_id || "").trim()) return null;
-  if(String(existing?.status || "active") !== "active") return null;
-  if(existing?.category && incoming?.category && String(existing.category) !== String(incoming.category)) return null;
+function hasPublicIdentity(store){
+  return String(store?.provider || "") === PROVIDER && Boolean(String(store?.provider_place_id || "").trim());
+}
 
+// Lower is better, null means "not the same shop". The name must always agree:
+// one building address can hold many restaurants.
+function storeMatchScore(incoming, existing){
+  if(hasPublicIdentity(existing)) return null;
   const meters = distanceMeters(incoming, existing);
   if(!Number.isFinite(meters) || meters > 80) return null;
 
   const incomingName = normalizeMatchText(incoming?.name);
   const existingName = normalizeMatchText(existing?.name);
+  if(!incomingName || !existingName) return null;
+  if(incomingName === existingName) return meters;
+
   const incomingAddress = normalizeMatchText(incoming?.address);
   const existingAddress = normalizeMatchText(existing?.address);
-  if(!incomingName || !existingName) return null;
-
-  if(incomingAddress && existingAddress && incomingAddress === existingAddress){
-    return meters;
-  }
-  if(incomingName === existingName && meters <= 60){
-    return 100 + meters;
-  }
-
-  const shorter = incomingName.length <= existingName.length ? incomingName : existingName;
-  const longer = shorter === incomingName ? existingName : incomingName;
-  if(shorter.length >= 3 && longer.includes(shorter) && meters <= 35){
-    return 200 + meters;
-  }
-  if(commonPrefixLength(incomingName, existingName) >= 3 && meters <= 25){
-    return 300 + meters;
-  }
+  const sameAddress = Boolean(incomingAddress && incomingAddress === existingAddress);
+  const [shorter, longer] = incomingName.length <= existingName.length ? [incomingName, existingName] : [existingName, incomingName];
+  if(shorter.length >= 2 && longer.includes(shorter) && (sameAddress || (shorter.length >= 3 && meters <= 35))) return 200 + meters;
+  if(commonPrefixLength(incomingName, existingName) >= 3 && (sameAddress || meters <= 15)) return 300 + meters;
   return null;
 }
 
-// Splits Kakao rows into
-//   linked:    manual stores (no provider id) that should receive the Kakao identity
-//   remaining: rows that are candidates for INSERT. Rows whose Kakao id is
-//              already known are dropped here and additionally protected by
-//              ON CONFLICT DO NOTHING in insertNewStores.
+// Splits public rows into
+//   linked:    existing stores that receive the public identity (see buildLinkPatch)
+//   remaining: candidates for INSERT. Rows already known, or matching a partner
+//              or deactivated store, are dropped so no second row appears.
 function planStoreReconciliation(rows, existingStores){
   const incomingRows = Array.isArray(rows) ? rows : [];
   const existing = Array.isArray(existingStores) ? existingStores : [];
-  const exactProviderIds = new Set(
-    existing
-      .filter(store => String(store?.provider || "") === "kakao" && String(store?.provider_place_id || "").trim())
-      .map(store => String(store.provider_place_id))
-  );
-  const manualStores = existing.filter(store => !String(store?.provider_place_id || "").trim());
+  const knownIds = new Set(existing.filter(hasPublicIdentity).map(store => String(store.provider_place_id)));
+  const knownPlaces = new Set(existing.filter(hasPublicIdentity).map(store => `${normalizeMatchText(store.name)}|${normalizeMatchText(store.address)}`));
+  const candidates = existing.filter(store => !hasPublicIdentity(store));
   const proposals = [];
-  const knownRows = new Set();
+  const usedRows = new Set();
 
   incomingRows.forEach((row, rowIndex) => {
-    if(exactProviderIds.has(String(row?.provider_place_id || ""))){
-      knownRows.add(rowIndex);
+    // A reissued id for the same shop is still the same shop.
+    if(knownIds.has(String(row?.provider_place_id || "")) || knownPlaces.has(`${normalizeMatchText(row.name)}|${normalizeMatchText(row.address)}`)){
+      usedRows.add(rowIndex);
       return;
     }
-    manualStores.forEach(store => {
-      const score = manualMatchScore(row, store);
-      if(score !== null){
-        proposals.push({ rowIndex, storeId:String(store.id), score, row, store });
-      }
+    candidates.forEach(store => {
+      const score = storeMatchScore(row, store);
+      if(score !== null) proposals.push({ rowIndex, storeId:String(store.id), score, row, store });
     });
   });
 
   proposals.sort((a,b) => a.score - b.score);
-  const usedRows = new Set();
   const usedStores = new Set();
   const linked = [];
-
   proposals.forEach(match => {
     if(usedRows.has(match.rowIndex) || usedStores.has(match.storeId)) return;
     usedRows.add(match.rowIndex);
     usedStores.add(match.storeId);
-    linked.push(match);
+    if(buildLinkPatch(match.row, match.store)) linked.push(match);
   });
 
+  return { linked, remaining:incomingRows.filter((_, index) => !usedRows.has(index)) };
+}
+
+function buildLinkPatch(row, store){
+  if(String(store?.status || "active") !== "active") return null;
+  const identity = { provider:row.provider, provider_place_id:row.provider_place_id };
+  if(!String(store?.provider_place_id || "").trim()) return identity;
+  if(String(store?.provider || "") !== "kakao" || String(store?.partnership_status || "") === "partnered") return null;
   return {
-    linked,
-    remaining:incomingRows.filter((_, index) => !usedRows.has(index) && !knownRows.has(index))
+    ...identity,
+    name:row.name, address:row.address, city:row.city, district:row.district,
+    latitude:row.latitude, longitude:row.longitude, phone:"", source_url:"",
+    updated_at:new Date().toISOString()
   };
 }
 
-// Only identity columns are written to an existing store. Name, address,
-// phone, coordinates, category, partnership and status stay untouched.
-function buildManualLinkPatch(row){
-  return {
-    provider:row.provider,
-    provider_place_id:row.provider_place_id
-  };
-}
-
-async function getStoreIdentityRows(env, ids){
-  const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(String).filter(Boolean))];
-  if(!uniqueIds.length) return [];
-
+// Includes deactivated stores, which the nearby RPC leaves out.
+async function getStoresInBox(env, lat, lng, radius){
+  const dLat = (radius + 100) / 111000;
+  const dLng = (radius + 100) / (111000 * Math.max(.2, Math.cos(lat * Math.PI / 180)));
   const rows = [];
-  for(let offset = 0; offset < uniqueIds.length; offset += 100){
-    const chunk = uniqueIds.slice(offset, offset + 100);
+  for(let offset = 0; offset < 10000; offset += 1000){
     const query = new URLSearchParams({
-      select:"id,name,category,city,district,address,latitude,longitude,status,provider,provider_place_id,auto_imported",
-      id:`in.(${chunk.join(",")})`
+      select:"id,name,category,address,latitude,longitude,status,partnership_status,provider,provider_place_id",
+      order:"id", limit:"1000", offset:String(offset)
     });
+    query.append("latitude", `gte.${lat - dLat}`); query.append("latitude", `lte.${lat + dLat}`);
+    query.append("longitude", `gte.${lng - dLng}`); query.append("longitude", `lte.${lng + dLng}`);
     const response = await supabaseFetch(env, `/rest/v1/biteboss_stores?${query.toString()}`, { method:"GET" });
-    if(!response.ok){
-      throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_IDENTITY ${await readSupabaseError(response)}`);
-    }
-    const page = await response.json().catch(() => []);
-    if(Array.isArray(page)) rows.push(...page);
+    if(!response.ok) throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_BOX ${await readSupabaseError(response)}`);
+    const page = await response.json().catch(() => null);
+    if(!Array.isArray(page)) throw new PublicError(500, "AUTO_IMPORT_FAILED", "STORE_BOX_BODY");
+    rows.push(...page);
+    if(page.length < 1000) break;
   }
   return rows;
 }
 
-async function linkManualStores(env, matches){
+async function linkStores(env, matches){
   let linkedCount = 0;
-
   for(const match of matches){
-    const query = new URLSearchParams({
-      id:`eq.${match.storeId}`,
-      provider_place_id:"is.null",
-      select:"id"
-    });
+    const oldId = String(match.store?.provider_place_id || "").trim();
+    const query = new URLSearchParams({ id:`eq.${match.storeId}`, provider_place_id:oldId ? `eq.${oldId}` : "is.null", select:"id" });
+    // A partnership that started meanwhile must win.
+    if(oldId) query.append("partnership_status", "neq.partnered");
     const response = await supabaseFetch(env, `/rest/v1/biteboss_stores?${query.toString()}`, {
       method:"PATCH",
-      headers:{
-        "Prefer":"return=representation",
-        "Content-Type":"application/json"
-      },
-      body:JSON.stringify(buildManualLinkPatch(match.row))
+      headers:{ "Prefer":"return=representation", "Content-Type":"application/json" },
+      body:JSON.stringify(buildLinkPatch(match.row, match.store))
     });
-
     if(response.status === 409){
-      // The Kakao id already belongs to another store. Never create a second row.
+      // The public id already belongs to another store. Never create a second row.
       console.warn("BiteBoss nearby import: link conflict", match.storeId);
       continue;
     }
-    if(!response.ok){
-      throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_LINK ${await readSupabaseError(response)}`);
-    }
-
+    if(!response.ok) throw new PublicError(500, "AUTO_IMPORT_FAILED", `STORE_LINK ${await readSupabaseError(response)}`);
     const updated = await response.json().catch(() => []);
-    // 0 rows: another request linked this store first. The next sync
-    // re-evaluates; we intentionally do NOT insert a duplicate row here.
+    // 0 rows: another request changed this store first; the next sync re-evaluates.
     if(Array.isArray(updated) && updated.length > 0) linkedCount += 1;
   }
-
   return linkedCount;
 }
 
@@ -777,9 +756,9 @@ module.exports.__test = {
   normalizePlaces,
   normalizeMatchText,
   distanceMeters,
-  manualMatchScore,
+  storeMatchScore,
   planStoreReconciliation,
-  buildManualLinkPatch,
+  buildLinkPatch,
   isOriginAllowed,
   hashIp,
   readClientIp
