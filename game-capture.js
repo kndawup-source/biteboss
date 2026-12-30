@@ -422,7 +422,6 @@
       bridge.takeoverChoiceOpen=true;
       const visibleRows=rows.slice(0,8);
       (0, bridge.openModal)("점령할 매장 선택",`
-        <div class="takeover-choice-copy">현재 위치에서 매장을 선택하세요.</div>
         <div class="takeover-choice-list">${visibleRows.map(takeoverChoiceCard).join("")}</div>
         ${rows.length>visibleRows.length?`<div class="takeover-choice-more">가까운 매장 ${visibleRows.length}곳을 먼저 표시합니다.</div>`:""}
       `,{type:"notice"});

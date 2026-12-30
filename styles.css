@@ -1748,3 +1748,50 @@ body.user-app .store-detail-modal .store-panel h4{font-size:17px;font-weight:800
 .store-detail-modal .owner-store-status{padding:20px 0 0!important}
 .page .crew-actions{margin-top:18px}
 .page .page-sheet>.profile-comment-section:has(.profile-record-empty){display:none}
+/* an empty seat: the crown is only an outline */
+.challenge-hero .challenge-hero-crown.is-vacant svg{fill:none;stroke:rgba(255,255,255,.38);stroke-width:.5;stroke-dasharray:1.1 .8;stroke-linecap:round}
+/* ==== No boxes: white page, one column, sections split by a pale band ==== */
+body.user-app:not(.biteboss-info-page),body.biteboss-info-page{--bg:#fff;background:#fff}
+body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page{padding-left:18px;padding-right:18px}
+.page .page-sheet,.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin:20px -18px 0!important;padding:20px 18px calc(108px + var(--safe-bottom))!important;border-radius:0!important;border-top:8px solid #f4f4f2!important;background:none!important}
+.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin-top:0!important;padding-top:0!important;border-top:0!important}
+.challenge-hero{padding:22px 20px;border-radius:24px}
+.challenge-login-line{min-height:52px;margin:8px 0 0!important;padding:0 2px;border-radius:0;background:none}
+.challenge-page .game-pulse{gap:0;margin:8px 0 0!important}
+.challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding:12px 2px;border-radius:0;background:none!important}
+.challenge-page .game-pulse-item.is-guide.is-linked{padding-right:28px}
+.challenge-page .game-pulse-item.is-guide.is-linked::after{right:6px}
+#page-stores .page-sheet{margin-top:12px!important}
+body.user-app #page-rank .my-rank-summary{padding:4px 2px;border-radius:0;background:none!important}
+.profile-top{border-radius:0;background:none}
+.page .profile-top .profile-identity{padding:4px 0 16px}
+.page .profile-top .profile-game-stats{margin:0;padding:0}
+.page .profile-guest-card{padding:4px 0 0!important;border-radius:0!important;background:none!important}
+.page .page-sheet>:is(.organization-panel,.profile-recent-activity-section,.profile-comment-section){margin:0 -18px 24px!important;padding:0 18px 24px!important;border-bottom:8px solid #f4f4f2!important}
+.page .page-sheet>.profile-settings{margin-bottom:24px!important}
+.bottom-nav{width:min(calc(100% - 36px),calc(var(--page) - 36px))}
+.biteboss-info-page :is(.support-faq,.legal-section-list,.support-contact){padding-left:0;padding-right:0;border-radius:0;background:none}
+.biteboss-info-page .support-contact{margin-top:20px;padding-top:24px;border-top:8px solid #f4f4f2}
+.challenge-login-line,body.user-app #page-rank .my-rank-summary{padding-left:0;padding-right:0}
+.challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide,.challenge-page .game-pulse-item.is-partner-banner{padding-left:0;padding-right:0}
+.challenge-page .game-pulse-item.is-guide.is-linked{padding-right:24px}
+.page-sheet .rank-tabs.rank-period-tabs{padding:0}
+/* seat state as a sign */
+.store-detail-modal .boss-strip .seat-state{display:grid;justify-items:center;gap:4px;color:#111}
+.seat-state svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.store-detail-modal .boss-strip .seat-state.is-swords{color:var(--accent)}
+.store-detail-modal .boss-strip .seat-state:not(.is-swords){color:#6b6b73}
+.seat-state span{font-size:12px;font-weight:600;white-space:nowrap}
+.boss-strip .boss-strip-crew{font-size:14px;margin-top:1px}
+/* every sheet: one button, one close mark, one label size */
+body.user-app .modal:not(.victory-modal,.scanner-modal) :is(.primary-btn,.secondary-btn,.danger-btn,.crew-primary-action){min-height:52px;border-radius:16px;font-size:15px;font-weight:700}
+body.user-app .modal:not(.victory-modal,.scanner-modal,.store-detail-modal) .x-btn{color:transparent;font-size:0}
+body.user-app .modal:not(.victory-modal,.scanner-modal,.store-detail-modal) .x-btn::before{content:"";width:22px;height:22px;background:linear-gradient(#111,#111) center/20px 1.8px no-repeat,linear-gradient(#111,#111) center/1.8px 20px no-repeat;transform:rotate(45deg)}
+body.user-app .modal .form-grid label{font-size:13px}
+body.user-app .modal:not(.victory-modal,.scanner-modal,.store-detail-modal) .modal-card>h3{font-size:20px}
+.modal .player-profile-stats,.modal .crew-profile-overview{border-top:0;border-bottom:0;padding:20px 0}
+.modal .crew-detail-tabs{margin-top:4px}
+body.user-app .takeover-choice-store .store-card-name{font-size:16px;font-weight:600}
+body.user-app .takeover-choice-store .store-card-meta{font-size:13px;color:#77777f}
+.modal .takeover-choice-row{border:0!important}
+.seat-state.is-swords svg{width:34px;height:34px}

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.17";
+  const BITEBOSS_BUILD = "1.0.19";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1594,7 +1594,8 @@
       const summary = next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : "아직 보스가 없어요"].filter(Boolean).join(" · ") : "";
       meta.textContent = summary;
       meta.classList.toggle("hidden", !summary);
-      $("#challengeNextCrown")?.classList.toggle("hidden", !occupied);
+      $("#challengeNextCrown")?.classList.remove("hidden");
+      $("#challengeNextCrown")?.classList.toggle("is-vacant", !occupied);
       const far = $("#challengeNextDistance");
       if(far){
         far.innerHTML = distance ? escapeHtml(distance).replace(/^([\d.,]+)(.*)$/, "$1<i>$2</i>") : "";
@@ -2472,20 +2473,9 @@
       </section>
     ` : "";
 
-    let action = "";
-    if(managedByMe){
-      action = "";
-    }else if(isBoss){
-      action = "";
-    }else if(protectedNow){
-      action = `<div class="store-detail-auto"><strong>보호 중</strong><span>${escapeHtml(formatRemaining(protectionUntil))} 후 도전할 수 있습니다.</span></div>`;
-    }else if(globalCaptureCooldownNow){
-      action = `<div class="store-detail-auto"><strong>다음 점령 대기</strong><span>${escapeHtml(formatRemaining(captureCooldown.cooldown_until))} 후 다른 매장을 점령할 수 있습니다.</span></div>`;
-    }else if(cooldownNow){
-      action = `<div class="store-detail-auto"><strong>재도전 대기</strong><span>${escapeHtml(formatRemaining(cooldownUntil))} 후 다시 도전할 수 있습니다.</span></div>`;
-    }else if(isPartner){
-      action = `<button id="detailScanQr" class="primary-btn store-detail-primary" type="button">QR로 도전</button>`;
-    }
+    // Waiting times are shown beside the boss, so the bottom only holds what can be done now.
+    const action = isPartner && !managedByMe && !isBoss && !protectedNow && !globalCaptureCooldownNow && !cooldownNow
+      ? `<button id="detailScanQr" class="primary-btn store-detail-primary" type="button">QR로 도전</button>` : "";
 
     $("#modal")?.classList.add("store-detail-modal");
     setText("#modalTitle", "");
@@ -2493,8 +2483,13 @@
     if(!body) return;
 
     // One screen for the essentials; everything else waits behind a tab.
-    const seatState = managedByMe || seatIsMine ? ""
-      : protectedNow ? `보호 ${formatRemaining(protectionUntil)}` : cooldownNow || globalCaptureCooldownNow ? "대기 중" : "도전 가능";
+    // Crossed swords: can be taken now. Shield: protected for the time beside it. Clock: I have to wait.
+    const waitUntil = [cooldownNow ? cooldownUntil : "", globalCaptureCooldownNow ? captureCooldown?.cooldown_until : ""].filter(Boolean)
+      .sort((a,b) => new Date(b).getTime() - new Date(a).getTime())[0] || "";
+    const seatState = managedByMe || seatIsMine ? null
+      : protectedNow ? { icon:"shield", label:"보호 중", time:formatRemaining(protectionUntil) }
+      : cooldownNow || globalCaptureCooldownNow ? { icon:"clock", label:"도전 대기", time:waitUntil ? formatRemaining(waitUntil) : "" }
+      : { icon:"swords", label:"도전 가능", time:"" };
     const mapPoint = normalizeStoreCoordinates(store);
     const quick = [
       store.phone ? `<a href="tel:${escapeAttr(String(store.phone).replace(/[^0-9+]/g,""))}">${STORE_ACTION_SVG.phone}<span>전화</span></a>` : "",
@@ -2594,8 +2589,8 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong>${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)} 크루</span>` : ""}</span>
-            ${seatState ? `<em>${escapeHtml(seatState)}</em>` : ""}
+            <span class="boss-strip-copy">${seatIsMine ? "<small>내 점령지</small>" : ""}<strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong>${bossExists && bossCrewName ? `<span class="boss-strip-crew">${escapeHtml(bossCrewName)}</span>` : ""}</span>
+            ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
           </div>
         ${managedStoreHtml}
         ${ownerStatusHtml}
@@ -2727,6 +2722,11 @@
 
   let storeBarObserver=null;
   let storeDetailTab={id:"",tab:"info"};
+  const SEAT_STATE_SVG=Object.freeze({
+    swords:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 17.500 3.500 6.500v-3h3l11 11M13 19l6-6M16 16l4.500 4.500M14.300 6.700l3.200-3.200h3v3l-3.200 3.200M5 13l6 6M8 16l-4.500 4.500"/></svg>',
+    shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200 5 5.700v5.600c0 4.500 2.900 7.800 7 9.500 4.100-1.700 7-5 7-9.500V5.700z"/></svg>',
+    clock:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 7.200V12l3.200 2"/></svg>'
+  });
   const STORE_ACTION_SVG=Object.freeze({
     phone:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg>',
     route:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
@@ -5015,7 +5015,7 @@
   function openMemberLogin(){
     openModal("로그인", `
       <div class="form-grid member-auth-form">
-        <label class="wide">ID<input id="memberLoginId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
+        <label class="wide">아이디<input id="memberLoginId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
         <label class="wide">숫자 6자리 비밀번호<input id="memberLoginPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="000000" /></label>
         <button id="memberLoginSubmit" class="primary-btn wide" type="button">로그인</button>
         <button id="memberAuthSwitchToRegister" class="auth-switch-btn wide" type="button">계정이 없나요? 계정 만들기</button>
@@ -5146,7 +5146,7 @@
     const suggestedNickname = generateDefaultNickname(suggestionSeed, 0);
     openModal("계정 만들기", `
       <div class="form-grid member-auth-form">
-        <label class="wide">ID<input id="memberRegisterId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
+        <label class="wide">아이디<input id="memberRegisterId" class="input" maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문 소문자, 숫자" /></label>
         <label class="wide">닉네임<input id="memberRegisterNick" class="input" maxlength="40" value="${escapeAttr(suggestedNickname)}" placeholder="${escapeAttr(suggestedNickname)}" /></label>
         <p class="member-nickname-hint wide">나중에 프로필에서 바꿀 수 있습니다.</p>
         <label class="wide">숫자 6자리 비밀번호<input id="memberRegisterPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="000000" /></label>
@@ -5355,7 +5355,6 @@
         <section class="profile-edit-section">
           <div class="profile-edit-label">
             <strong>프로필 이미지</strong>
-            <span>다른 사용자에게 보여지는 이미지입니다.</span>
           </div>
           <label class="profile-image-picker" for="profilePhotoInput">
             <span class="profile-image-picker-preview">
@@ -5373,7 +5372,6 @@
         <section class="profile-edit-section">
           <div class="profile-edit-label">
             <strong>닉네임</strong>
-            <span>다른 사용자에게 표시되는 이름입니다.</span>
           </div>
           <input id="profileNickInput" class="input profile-edit-input" maxlength="40" autocomplete="nickname" value="${escapeAttr(nickname)}" />
         </section>
@@ -5502,14 +5500,12 @@
           </div>
           <div class="crew-profile-hero-copy">
             <strong>${escapeHtml(crewName)}</strong>
-            <p>크루 이미지와 크루명은 개인 프로필과 별도로 관리됩니다.</p>
           </div>
         </div>
 
         <section class="crew-profile-edit-section">
           <div class="profile-edit-label">
             <strong>크루 이미지</strong>
-            <span>크루를 대표하는 이미지를 등록하세요.</span>
           </div>
           <label class="crew-image-picker" for="organizationAvatarInput">
             <span class="crew-image-picker-copy">

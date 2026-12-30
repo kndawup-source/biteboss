@@ -1,4 +1,4 @@
-const BUILD = "1.0.17";
+const BUILD = "1.0.19";
 const CACHE_PREFIX = "biteboss-";
 const CACHE_NAME = `${CACHE_PREFIX}v${BUILD}`;
 const versioned = path => `${path}?v=${BUILD}`;
