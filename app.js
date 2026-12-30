@@ -61,7 +61,7 @@
   let homeSplashRequestId = 0;
   const HOME_SPLASH_CACHE_KEY = "biteboss:home-splash-url";
 
-  const NEARBY_STORE_FETCH_LIMIT = 30;
+  const NEARBY_STORE_FETCH_LIMIT = 100;
   const HOME_COPY_CACHE_KEY = "biteboss:home-copy-v1";
   const PARTNER_BANNERS_CACHE_KEY = "biteboss:partner-banners";
 
@@ -1574,7 +1574,8 @@
       return;
     }
 
-    const challengeableRows = rows.filter(store => !isMyBossStore(store) && !isMyManagedStore(store));
+    const isProtected = store => new Date(latestProtectionUntil(storeRoleMap.get(String(store.id))?.protected_until, store.protected_until) || 0).getTime() > Date.now();
+    const challengeableRows = rows.filter(store => !isMyBossStore(store) && !isMyManagedStore(store) && !store.is_far && !isProtected(store));
     const next = challengeableRows[0] || null;
     if(card){
       card.dataset.storeId = next?.id ? String(next.id) : "";
@@ -1683,7 +1684,9 @@
     if(!box) return;
 
     storeBaseRows = Array.isArray(list) ? list : [];
-    storeViewRows = storeMapView ? storeMapView.apply(storeBaseRows) : storeBaseRows;
+    // Far taken stores belong to the map and the "점령 중" filter, not to the list around me.
+    const listed = storeMapView?.isBossFilter() ? storeBaseRows : storeBaseRows.filter(store => !store.is_far);
+    storeViewRows = storeMapView ? storeMapView.apply(listed) : listed;
     storeMapView?.refresh();
     if(options.resetPage) storePage = 1;
     const view = pageSlice(storeViewRows, storePage, STORE_PAGE_SIZE);
@@ -1897,7 +1900,7 @@
     }
 
     let action = "";
-    if(!ownedByMe && isPartner){
+    if(!ownedByMe && isPartner && !store.is_far){
       action = `<button class="store-list-action is-primary is-live" data-scan-store="${escapeAttr(store.id)}" type="button">QR 도전</button>`;
     }else if(!ownedByMe && presence?.status === "tracking"){
       action = `<span class="store-list-action is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)} 남음</span>`;

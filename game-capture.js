@@ -521,7 +521,7 @@
       }
 
       const candidates = bridge.stores.filter(store => {
-        if(!store?.id) return false;
+        if(!store?.id || store.is_far) return false;
         // Partnership controls store-management/benefit features only.
         // GPS capture eligibility is identical for partnered and ordinary stores.
         if(!Number.isFinite(Number(store.latitude)) || !Number.isFinite(Number(store.longitude))) return false;

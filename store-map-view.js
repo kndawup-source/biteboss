@@ -235,7 +235,7 @@
     });
     paintChips();
 
-    return Object.freeze({ apply, close, refresh(){ if(isOpen) drawMarkers(); }, isFiltered:() => filter !== "all" });
+    return Object.freeze({ apply, close, refresh(){ if(isOpen) drawMarkers(); }, isFiltered:() => filter !== "all", isBossFilter:() => filter === "boss" });
   }
 
   window.BiteBossMapView = Object.freeze({ FILTERS, create });

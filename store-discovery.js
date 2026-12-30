@@ -205,6 +205,24 @@
       return rows;
     }
 
+    // The nearby list stops at the closest rows and the list without a position at
+    // the newest, so taken stores are loaded on their own and never look empty.
+    async function withHeldStores(rows){
+      const at = bridge.lastPosition?.coords;
+      let result;
+      try{ result = await sb.rpc("biteboss_held_stores_v112", { p_lat:at?.latitude ?? null, p_lng:at?.longitude ?? null }); }
+      catch(error){ result = { error }; }
+      if(result.error || !Array.isArray(result.data)){
+        if(result.error) console.warn("BiteBoss held stores:", result.error);
+        return rows;
+      }
+      const radius = Number(bridge.config.nearby_radius_m || 3000);
+      const known = new Set(rows.map(store => String(store.id)));
+      const held = result.data.filter(store => !known.has(String(store.id)));
+      held.forEach(store => { store.is_far = Boolean(at && Number(store.distance_m) > radius); });
+      return at ? [...rows, ...held] : [...held, ...rows];
+    }
+
     async function loadStores(){
       let result;
 
@@ -228,7 +246,7 @@
         return;
       }
 
-      bridge.stores = dropUnknownDistances(Array.isArray(result.data) ? result.data : []);
+      bridge.stores = dropUnknownDistances(await withHeldStores(Array.isArray(result.data) ? result.data : []));
       bridge.storesLoaded = true;
       await applyReclaimProtectionOverlay(bridge.stores);
       bridge.stores.sort(compareNearbyStores);
@@ -271,7 +289,7 @@
         });
 
         if(!refreshed.error){
-          const nextStores = Array.isArray(refreshed.data) ? refreshed.data : bridge.stores;
+          const nextStores = Array.isArray(refreshed.data) ? await withHeldStores(refreshed.data) : bridge.stores;
           const beforeIds = bridge.stores.map(store => String(store.id)).join("|");
           const afterIds = nextStores.map(store => String(store.id)).join("|");
           bridge.stores = nextStores;
@@ -477,18 +495,14 @@
     }
 
     function compareNearbyStores(a,b){
+      if(Boolean(a.is_far)!==Boolean(b.is_far)) return a.is_far ? 1 : -1;
       const ar=bridge.storeRoleMap.get(String(a.id))||{}, br=bridge.storeRoleMap.get(String(b.id))||{};
       const aManaged=(0, bridge.isManagedStoreRole)(ar), bManaged=(0, bridge.isManagedStoreRole)(br);
       // A store the signed-in user manages is visible for information/management,
       // but it is never an active capture target. Keep managed stores below playable stores.
       if(aManaged!==bManaged) return aManaged ? 1 : -1;
-      const aOwned=(0, bridge.isMyBossStore)(a), bOwned=(0, bridge.isMyBossStore)(b);
-      // Owned stores are reference/history items, not active targets. Keep them at the bottom.
-      if(aOwned!==bOwned) return aOwned ? 1 : -1;
-      const now=Date.now();
-      const aProtected=Boolean((ar.protected_until||a.protected_until)&&new Date(ar.protected_until||a.protected_until).getTime()>now);
-      const bProtected=Boolean((br.protected_until||b.protected_until)&&new Date(br.protected_until||b.protected_until).getTime()>now);
-      if(aProtected!==bProtected) return aProtected?1:-1;
+      // My stores and protected ones keep their place by distance: hiding them at the
+      // end made taken places look empty. The next target skips them on its own.
       const aPartner=String(a.partnership_status||"unclaimed")==="partnered", bPartner=String(b.partnership_status||"unclaimed")==="partnered";
       if(aPartner!==bPartner) return aPartner?-1:1;
       const aMyPower=Math.max(0,Number(ar.my_power ?? 0));
