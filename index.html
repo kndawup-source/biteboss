@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.13" />
+  <meta name="biteboss-build" content="1.0.16" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.13" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.13" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.16" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.16" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -95,9 +95,12 @@
       </aside>
 
       <section id="gamePulse" class="game-pulse hidden" aria-label="지금 할 일"></section>
+      <section class="panel-card" aria-label="매장 목록">
+      <h3 class="panel-title">매장</h3>
       <div class="store-filters" data-store-filters role="group" aria-label="매장 골라 보기"></div>
       <div id="storeList" class="store-list challenge-store-list"></div>
       <nav id="storePagination" class="list-pagination hidden" aria-label="매장 목록 페이지"></nav>
+      </section>
     </section>
   </main>
 
@@ -112,6 +115,7 @@
         <div class="page-meter-track"><span id="rankMeterBar"></span></div>
       </section>
       <section id="myRankSummary" class="my-rank-summary hidden" aria-label="내 순위"></section>
+      <section class="panel-card" aria-label="순위 목록">
       <div class="rank-tabs rank-type-tabs" role="group" aria-label="순위 종류">
         <button class="chip active" data-rank="players" type="button">사용자</button>
         <button class="chip" data-rank="organizations" type="button">크루</button>
@@ -138,6 +142,7 @@
 
       <div id="rankList" class="rank-list"></div>
       <nav id="rankPagination" class="list-pagination hidden" aria-label="순위 페이지"></nav>
+      </section>
     </section>
   </main>
 
@@ -150,6 +155,7 @@
         <p>점령 기록과 레벨이 쌓이고, 크루도 만들 수 있어요.</p>
         <div><button id="profileLoginBtn" type="button">로그인</button><button id="profileRegisterBtn" type="button">계정 만들기</button></div>
       </section>
+      <section class="profile-top" aria-label="내 정보">
       <section class="profile-identity">
         <button id="profileAvatarButton" class="avatar profile-photo-btn" type="button" aria-label="프로필 사진 변경">
           <img id="profilePhoto" src="" alt="" />
@@ -164,18 +170,19 @@
       <section id="profileGameStats" class="profile-game-stats" aria-label="내 기록">
         <button class="stat-card stat-action" type="button" data-profile-action="level" aria-label="레벨 및 순위 보기"><b id="myLevel">Lv 1</b><span>레벨</span><i aria-hidden="true">›</i></button>
         <button class="stat-card stat-action" type="button" data-profile-action="boss" aria-label="내 점령 기록 보기"><b id="myBossCount">0</b><span>보스</span><i aria-hidden="true">›</i></button>
-        <button class="stat-card stat-action" type="button" data-profile-action="visits" aria-label="유효 방문 기록 보기"><b id="myCheckinCount">0</b><span>유효 방문</span><i aria-hidden="true">›</i></button>
+        <button class="stat-card stat-action" type="button" data-profile-action="visits" aria-label="유효 방문 기록 보기"><b id="myCheckinCount">0</b><span>방문</span><i aria-hidden="true">›</i></button>
+      </section>
       </section>
 
       <section id="organizationPanelOpen" class="organization-panel crew-panel" aria-label="크루">
+        <h3 class="profile-section-title">크루</h3>
         <div class="organization-panel-head">
           <button id="organizationAvatarButton" class="crew-profile-avatar hidden" type="button" aria-label="크루 프로필 이미지">
             <img id="organizationAvatarImage" class="hidden" src="" alt="" />
             <span id="organizationAvatarFallback" aria-hidden="true">C</span>
           </button>
           <div class="crew-profile-copy">
-            <span>크루</span>
-            <strong id="organizationName">크루 없음</strong>
+            <strong id="organizationName">아직 크루가 없어요</strong>
             <small id="organizationRole" class="hidden"></small>
           </div>
         </div>
@@ -209,13 +216,14 @@
         <div id="profileCommentList" class="profile-comment-list"></div>
       </section>
       <section class="profile-settings" aria-label="설정 및 지원">
+        <h3 class="profile-section-title">설정</h3>
         <button id="addStoreBtn" class="profile-setting-row hidden" type="button"><span>매장 추가</span><span aria-hidden="true">›</span></button>
         <a class="profile-setting-row" data-app-page="./partners.html" href="/partners.html"><span>매장 제휴 안내</span><span aria-hidden="true">›</span></a>
         <a id="supportLink" class="profile-setting-row" href="/support.html"><span>고객지원</span><span aria-hidden="true">›</span></a>
         <button id="changePinBtn" class="profile-setting-row hidden" type="button"><span>비밀번호 변경</span><span aria-hidden="true">›</span></button>
         <button id="blockedUsersBtn" class="profile-setting-row hidden" type="button"><span>차단한 사용자</span><span aria-hidden="true">›</span></button>
-        <button id="deleteAccountBtn" class="profile-setting-row profile-delete hidden" type="button"><span>계정 삭제</span><span aria-hidden="true">›</span></button>
         <button id="logoutBtn" class="profile-setting-row profile-logout hidden" type="button"><span>로그아웃</span><span aria-hidden="true">›</span></button>
+        <button id="deleteAccountBtn" class="profile-setting-row profile-delete hidden" type="button"><span>계정 삭제</span><span aria-hidden="true">›</span></button>
       </section>
       <footer class="app-footer company-info">
         <strong class="app-footer-brand">BiteBoss</strong>
@@ -232,7 +240,7 @@
       <h2 id="newsScreenTitle">소식</h2>
     </div>
 
-    <section id="newsListView" class="news-list-view">
+    <section id="newsListView" class="news-list-view panel-card">
       <nav class="news-filters" aria-label="소식 카테고리">
         <button class="active" type="button" data-news-filter="ALL">전체</button>
         <button type="button" data-news-filter="NOTICE">공지</button>
@@ -334,13 +342,13 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.0.13"></script>
-<script src="/dialog.js?v=1.0.13"></script>
-<script src="/store-promo.js?v=1.0.13"></script>
-<script src="/store-profile.js?v=1.0.13"></script>
-<script src="/map-engine.js?v=1.0.13"></script>
-<script src="/store-map-view.js?v=1.0.13"></script>
-<script src="/legal-page.js?v=1.0.13"></script>
-<script src="/bootstrap.js?v=1.0.13"></script>
+<script src="/error-report.js?v=1.0.16"></script>
+<script src="/dialog.js?v=1.0.16"></script>
+<script src="/store-promo.js?v=1.0.16"></script>
+<script src="/store-profile.js?v=1.0.16"></script>
+<script src="/map-engine.js?v=1.0.16"></script>
+<script src="/store-map-view.js?v=1.0.16"></script>
+<script src="/legal-page.js?v=1.0.16"></script>
+<script src="/bootstrap.js?v=1.0.16"></script>
 </body>
 </html>

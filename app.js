@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.13";
+  const BITEBOSS_BUILD = "1.0.16";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1586,6 +1586,7 @@
       card.disabled = !next?.id;
     }
     if(target) target.textContent = next?.name ? String(next.name) : "주변 매장을 찾고 있어요";
+    syncPulseBanner();
     if(meta){
       const boss = String(next?.current_boss_nickname || "").trim();
       const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
@@ -2507,13 +2508,14 @@
     const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
+          ${visitCount || impactChallengers || longestText ? `
           <section class="store-detail-section" aria-label="매장 기록">
             <div class="store-figures">
-              <div><strong>${visitCount}번</strong><span>최근 30일 방문</span></div>
-              <div><strong>${impactChallengers}번</strong><span>최근 30일 도전</span></div>
+              ${visitCount ? `<div><strong>${visitCount}번</strong><span>최근 30일 방문</span></div>` : ""}
+              ${impactChallengers ? `<div><strong>${impactChallengers}번</strong><span>최근 30일 도전</span></div>` : ""}
               ${longestText ? `<div><strong>${longestText}</strong><span>최장 보스 기록</span></div>` : ""}
             </div>
-          </section>
+          </section>` : ""}
           ${reigns.length ? `
           <section class="store-detail-section">
             <h4>역대 보스</h4>
@@ -2588,12 +2590,12 @@
           </div>
           ${keywordsHtml}
           <nav class="store-quick" aria-label="매장 바로가기">${quick.join("")}</nav>
+        </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "아직 보스가 없어요"}</strong></span>
+            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "첫 보스가 되어 보세요"}</strong></span>
             ${seatState ? `<em>${escapeHtml(seatState)}</em>` : ""}
           </div>
-        </header>
         ${managedStoreHtml}
         ${ownerStatusHtml}
         ${offersHtml}
@@ -4699,6 +4701,12 @@
   }
 
 
+  // The red card already shows this store, so its banner would only repeat it.
+  function syncPulseBanner(){
+    const nextId = $("#challengeNextCard")?.dataset.storeId || "";
+    $$("#gamePulse .is-partner-banner").forEach(item => { item.hidden = Boolean(nextId) && item.dataset.pulseStore === nextId; });
+  }
+
   function paintImmediatePartnerBanner(){
     const box=$("#gamePulse");
     if(!box) return;
@@ -4721,6 +4729,7 @@
     }
 
     box.innerHTML=items.join("");
+    syncPulseBanner();
     box.classList.remove("hidden");
     bindGamePulseStoreLinks(box);
     if(banner) void hydratePartnerBannerPhoto(banner);
@@ -4743,6 +4752,7 @@
     if(immediateBannerMarkup) immediateItems.push(immediateBannerMarkup);
     if(immediateItems.length){
       box.innerHTML=immediateItems.join("");
+      syncPulseBanner();
       box.classList.remove("hidden");
       bindGamePulseStoreLinks(box);
     }
@@ -4796,6 +4806,7 @@
       return;
     }
     box.innerHTML=items.join("");
+    syncPulseBanner();
     box.classList.remove("hidden");
     bindGamePulseStoreLinks(box);
   }
@@ -5734,7 +5745,8 @@
     const cooldownActive = Boolean(organizationCooldown?.active);
     const cooldownUntil = organizationCooldown?.cooldown_until || null;
 
-    setText("#organizationName", hasOrg ? name : "크루 없음");
+    setText("#organizationName", hasOrg ? name : "아직 크루가 없어요");
+    $("#organizationPanelOpen")?.classList.toggle("is-empty", !hasOrg);
     setText(
       "#organizationRole",
       hasOrg

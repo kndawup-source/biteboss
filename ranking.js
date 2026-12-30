@@ -253,7 +253,7 @@
           const myCrewTerritories = Number(me?.territory_count ?? bridge.organization?.territory_count ?? 0);
 
           myBox.innerHTML=`
-            <strong class="my-rank-position ${myOrganizationIndex < 0 ? "is-out" : ""}">${myOrganizationIndex >= 0 ? myOrganizationIndex + 1 : "–"}</strong>
+            <strong class="my-rank-position ${myOrganizationIndex < 0 ? "is-out" : ""}">${myOrganizationIndex >= 0 ? `${myOrganizationIndex + 1}<i>위</i>` : "순위 없음"}</strong>
             <span
               class="crew-rank-profile-trigger"
               data-organization-profile="${(0, bridge.escapeAttr)(myOrganizationId)}"
@@ -269,8 +269,7 @@
                 role="button"
                 tabindex="0">${(0, bridge.escapeHtml)(myCrewName)}</b>
               <small>${(0, bridge.escapeHtml)([myCrewLeader ? `개설자 ${myCrewLeader}` : "", `멤버 ${myCrewMembers}명`, usePeriodRanking ? `활동 ${Number(me?.score || 0)}` : `점령지 ${myCrewTerritories}`].filter(Boolean).join(" · "))}</small>
-            </div>
-            <span class="my-rank-label">${myOrganizationIndex >= 0 ? "내 크루" : "순위 없음"}</span>`;
+            </div>`;
           myBox.classList.remove("hidden");
         }
 
@@ -352,24 +351,22 @@
         const myCrewName=String(me.organization_name || bridge.organization?.name || "").trim();
         const myRankMeta=[myCrewName, `보스 ${Number(me.boss_count || 0)}회`].filter(Boolean).join(" · ");
         myBox.innerHTML=`
-          <strong class="my-rank-position">${myIndex+1}</strong>
+          <strong class="my-rank-position">${myIndex+1}<i>위</i></strong>
           ${(0, bridge.bossAvatarMarkup)(myAvatar, rankingPlayerName(me) || "나", "my-rank-avatar")}
           <div class="my-rank-copy">
             <b>${(0, bridge.escapeHtml)(rankingPlayerName(me) || bridge.profile?.nickname || bridge.playerSession?.nickname || "나")}</b>
             <small>${(0, bridge.escapeHtml)(myRankMeta)} · Lv ${Number(me.level || 1)}</small>
-          </div>
-          <span class="my-rank-label">내 순위</span>`;
+          </div>`;
         myBox.classList.remove("hidden");
       }else if(myBox && bridge.playerSession?.authenticated){
         const myAvatar=String(bridge.profile?.avatar_url || "").trim();
         myBox.innerHTML=`
-          <strong class="my-rank-position is-out">–</strong>
+          <strong class="my-rank-position is-out">순위 없음</strong>
           ${(0, bridge.bossAvatarMarkup)(myAvatar, bridge.profile?.nickname || bridge.playerSession?.nickname || "나", "my-rank-avatar")}
           <div class="my-rank-copy">
             <b>${(0, bridge.escapeHtml)(bridge.profile?.nickname || bridge.playerSession?.nickname || "나")}</b>
-            <small>활동하면 순위에 표시됩니다.</small>
-          </div>
-          <span class="my-rank-label">순위 없음</span>`;
+            <small>매장을 점령하면 순위에 올라요</small>
+          </div>`;
         myBox.classList.remove("hidden");
       }
 
