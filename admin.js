@@ -13,9 +13,9 @@
           persistSession:true,
           autoRefreshToken:true,
           detectSessionInUrl:false,
-          storageKey:"biteboss-admin-auth"
+          storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.5" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.6" } }
       })
     : null;
 

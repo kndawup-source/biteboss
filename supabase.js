@@ -18,7 +18,7 @@
       persistSession:true,
       autoRefreshToken:true,
       detectSessionInUrl:(location.protocol === "https:" || location.protocol === "http:"),
-      storageKey:"biteboss-auth"
+      storageKey:"biteboss-auth-v2"
     },
     global:{
       headers:{ "x-client-info":"biteboss/2.6" }

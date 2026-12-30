@@ -37,7 +37,7 @@ test('security preflight and verification are read only',()=>{
 });
 test('web and native release use the same build version',()=>{
   const pkg=JSON.parse(read('package.json')), lock=JSON.parse(read('package-lock.json'));
-  assert.equal(pkg.version,'1.0.5');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
+  assert.equal(pkg.version,'1.0.6');assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
   assert.ok(read('index.html').includes(`content="${pkg.version}"`));
   assert.ok(read('service-worker.js').includes(`const BUILD = "${pkg.version}"`));
   assert.ok(read('app.js').includes(`BITEBOSS_BUILD = "${pkg.version}"`));

@@ -1,7 +1,7 @@
 /* BiteBoss public runtime configuration */
 window.BITEBOSS_CONFIG = Object.freeze({
-  supabaseUrl: "https://imumpyumchvctrpmfngr.supabase.co",
-  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImltdW1weXVtY2h2Y3RycG1mbmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxODQ1MjksImV4cCI6MjA5OTc2MDUyOX0.oXpNENBuoaN9cTgQfiesRpQucsCS2XSDTr62M58ue7Y",
+  supabaseUrl: "https://gxwdnnrrtjvrphxpeiuq.supabase.co",
+  supabaseAnonKey: "sb_publishable_w6YS7vp8wgeEjk-BNkwD5g_J-tPz9Cq",
   privacyUrl: "./privacy-policy.html",
   supportUrl: "./support.html",
   // Public HTTPS URL used for Crew invite links in native builds.

@@ -1,3 +1,13 @@
+# BiteBoss 1.0.6 전용 Supabase 프로젝트로 전환
+
+접속 주소와 공개 키를 전용 프로젝트(`gxwdnnrrtjvrphxpeiuq`)로 바꿉니다. DB 정리, 이미지 이전, Vercel 환경변수 변경이 끝난 뒤에 배포하세요.
+
+- Vercel 환경변수: `SUPABASE_URL`, `SUPABASE_ANON_KEY`(publishable), `SUPABASE_SERVICE_ROLE_KEY`(secret)
+- 새 형식 키(`sb_`)는 `apikey` 헤더로만 보냅니다.
+- 이전 프로젝트의 로그인 정보와 섞이지 않도록 브라우저 저장 이름을 v2로 바꿨습니다. 모든 이용자는 다시 로그인합니다.
+
+---
+
 # BiteBoss 1.0.5 웹 업데이트
 
 새 SQL 없음. `sql/biteboss-1.0.4-contract-automation.sql`이 운영 DB에 적용된 상태를 전제로 합니다(관리자 계약 저장이 v104 함수를 호출).
@@ -104,7 +114,7 @@ DB 테스트: `npm run test:db` (PostgreSQL 16, 모의 Supabase 스키마). 테�
 
 ## 1. 통합 Supabase 설정
 
-BiteBoss는 Dasaft 공용 Supabase 프로젝트(`imumpyumchvctrpmfngr`)를 사용합니다. `app-config.js`도 이 공용 프로젝트 URL/anon key 기준입니다.
+(1.0.5까지의 내용. 1.0.6부터 전용 프로젝트 `gxwdnnrrtjvrphxpeiuq`를 사용합니다.) BiteBoss는 Dasaft 공용 Supabase 프로젝트를 사용합니다. `app-config.js`도 이 공용 프로젝트 URL/anon key 기준입니다.
 
 
 1. Supabase Dashboard > Authentication > Providers/Settings에서 **Anonymous Sign-ins**를 활성화합니다.

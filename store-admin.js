@@ -13,9 +13,9 @@
           persistSession:true,
           autoRefreshToken:true,
           detectSessionInUrl:false,
-          storageKey:"biteboss-store-auth"
+          storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.5" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.6" } }
       })
     : null;
 
