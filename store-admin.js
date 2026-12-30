@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.12" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.13" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.12");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.13");
 
   let session = null;
   let storeAccount = null;

@@ -1,6 +1,6 @@
-# BiteBoss 1.0.12
+# BiteBoss 1.0.13
 
-## 1.0.12 적용 순서
+## 1.0.13 적용 순서
 
 1. Supabase SQL Editor에서 `sql/biteboss-1.0.9-store-promo.sql` 실행 (매장 홍보 카드·배너)
 2. Vercel 환경 변수에 `DATA_GO_KR_KEY` 추가 (공공데이터포털 상가(상권)정보 API 인증키). 없으면 새 매장 자동 등록만 멈춥니다.
@@ -127,7 +127,7 @@ DB 테스트: `npm run test:db` (PostgreSQL 16, 모의 Supabase 스키마). 테�
 1. Supabase SQL Editor에서 `sql/biteboss-82.89-stabilization.sql` 실행 (기존 데이터 변경 없음, 추가만 함).
    - 실행 중 WARNING이 나오면 `sql/biteboss-82.89-verification.sql`의 V8(F1/F2)로 중복 데이터를 먼저 정리합니다.
 2. 같은 파일 실행 후 `sql/biteboss-82.89-verification.sql`을 실행해 결과를 확인합니다 (읽기 전용).
-3. Vercel 환경 변수: `DATA_GO_KR_KEY`(1.0.12부터 `KAKAO_REST_API_KEY` 대신 사용), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
+3. Vercel 환경 변수: `DATA_GO_KR_KEY`(1.0.13부터 `KAKAO_REST_API_KEY` 대신 사용), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`
    선택: `BITEBOSS_ALLOWED_ORIGINS`(프리뷰 도메인 등 추가 Origin, 쉼표 구분), `BITEBOSS_RATE_LIMIT_SALT`, `BITEBOSS_IMPORT_LIMIT_GLOBAL_PER_HOUR`(기본 1500).
 4. 웹 배포 후 `/store/<slug>` 페이지 소스에서 canonical·og:url·JSON-LD가 매장별로 바뀌는지 확인합니다.
 5. 네이티브 빌드: `npm ci` → `npm run build:native` → `npm run prepare:ios`.
