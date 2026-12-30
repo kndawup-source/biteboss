@@ -546,7 +546,13 @@
       };
     }
 
-    function storeBusinessInfo(value, now = new Date()){
+    // Opening hours are Korean time, whatever time zone the device is in.
+    function koreaNow(){
+      const now=new Date();
+      return new Date(now.getTime()+(540+now.getTimezoneOffset())*60000);
+    }
+
+    function storeBusinessInfo(value, now = koreaNow()){
       const hours=parsePublicStoreHours(value);
       const dayKey=STORE_DAY_ORDER[now.getDay()];
       const closedToday=hours.closedDays.includes(dayKey);

@@ -1410,3 +1410,6 @@ body.user-app .store-detail-modal .store-panel h4{margin-bottom:12px;font-size:1
 .news-page-head h2{margin-top:6px}
 .challenge-top{margin-top:-1px;margin-bottom:13px}
 body.user-app .store-detail-modal .store-panel .store-managed-notice{margin-bottom:22px!important}
+.store-panel{min-height:calc(92vh - 190px);min-height:calc(92dvh - 190px)}
+.store-detail-modal .store-detail-photo-section{width:calc(100% + 40px)!important;margin-left:-20px!important;margin-right:-20px!important;border-radius:0}
+.store-tabs{margin-left:-20px;margin-right:-20px;padding:0 20px}

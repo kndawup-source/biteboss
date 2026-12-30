@@ -5,7 +5,7 @@
   // the same information itself.
   try{ document.getElementById("storeSeoContent")?.remove(); }catch{}
 
-  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.9";
+  const ASSET_VERSION = document.querySelector('meta[name="biteboss-build"]')?.content || "1.0.10";
 
   const isNative = (() => {
     try{

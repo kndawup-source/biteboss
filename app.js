@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.9";
+  const BITEBOSS_BUILD = "1.0.10";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2350,45 +2350,26 @@
 
     const managerManagedStore = hasStoreManagerAccount(store, partnerRequest) || isPartner;
     const prioritizedMenu = [...menu].sort((a,b) => Number(Boolean(b?.is_signature)) - Number(Boolean(a?.is_signature)));
-    const featuredMenu = prioritizedMenu.slice(0,3);
-    const remainingMenu = prioritizedMenu.slice(3);
 
     const noticeHtml = managerManagedStore && store.notice ? `
       <section class="store-managed-notice" aria-label="매장 공지">
         <strong>${escapeHtml(store.notice)}</strong>
       </section>` : "";
 
-    const featuredMenuHtml = managerManagedStore && featuredMenu.length ? `
-      <section class="store-managed-menu" aria-label="대표 메뉴">
-        <div class="store-managed-section-head">
-          <span>메뉴</span>
-        </div>
-        <div class="store-detail-menu featured-menu-list">
-          ${featuredMenu.map(item => `
-            <article>
-              <div>
-                <strong>${escapeHtml(item.name)}</strong>
-                ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
-              </div>
-              <span>${item.price != null && item.price !== "" ? `${Number(item.price).toLocaleString("ko-KR")}원` : "-"}${item.is_signature ? `<small>대표</small>` : ""}</span>
-            </article>`).join("")}
-        </div>
-      </section>` : "";
-
-    const menuHtml = (!managerManagedStore ? menu : remainingMenu).length ? `
-      <section class="store-detail-section">
-        <h4>${managerManagedStore ? "메뉴 더보기" : "메뉴"}</h4>
+    // One list under the menu tab, signature dishes first.
+    const menuHtml = `
+      <section class="store-detail-section" aria-label="메뉴">
         <div class="store-detail-menu">
-          ${(!managerManagedStore ? menu : remainingMenu).map(item => `
+          ${prioritizedMenu.map(item => `
             <article>
               <div>
                 <strong>${escapeHtml(item.name)}</strong>
                 ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
               </div>
-              <span>${item.price != null && item.price !== "" ? `${Number(item.price).toLocaleString("ko-KR")}원` : "-"}${item.is_signature ? `<small>대표</small>` : ""}</span>
+              <span>${item.price != null && item.price !== "" ? `${Number(item.price).toLocaleString("ko-KR")}원` : ""}${item.is_signature ? `<small>대표</small>` : ""}</span>
             </article>`).join("")}
         </div>
-      </section>` : "";
+      </section>`;
 
     const history = Array.isArray(data.history) ? data.history : [];
     const currentPlayerId = String(playerSession?.player_user_id || authUser?.id || "").trim();
@@ -2491,7 +2472,9 @@
       const url=safeExternalUrl(value);
       return url ? {label,url,display:socialChannelDisplay(label,url)} : null;
     }).filter(Boolean);
-    const socialHtml=socialChannels.map(({label,url,display})=>`
+    // Phone and the main channel are buttons at the top, so the list only adds what is not there.
+    const mainChannel = socialChannels.find(item => item.label === "Instagram") || socialChannels[0] || null;
+    const socialHtml=socialChannels.filter(item=>item!==mainChannel).map(({label,url,display})=>`
       <div class="store-detail-link-row">
         <span>${escapeHtml(label)}</span>
         <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(display)}</a>
@@ -2499,13 +2482,12 @@
     `).join("");
 
     const businessInfo = storeBusinessInfo(store.hours);
-    const storeInfoHtml = (store.hours || store.phone || socialChannels.length || (!managerManagedStore && store.notice)) ? `
+    const storeInfoHtml = (businessInfo.schedule || businessInfo.breakSchedule || businessInfo.closedLabel || socialHtml || (!managerManagedStore && store.notice)) ? `
       <section class="store-detail-section store-detail-info">
         <h4>매장 정보</h4>
         ${businessInfo.schedule ? `<div><span>영업시간</span><strong>${escapeHtml(businessInfo.schedule)}</strong></div>` : ""}
         ${businessInfo.breakSchedule ? `<div><span>브레이크 타임</span><strong>${escapeHtml(businessInfo.breakSchedule)}</strong></div>` : ""}
         ${businessInfo.closedLabel ? `<div><span>정기 휴무</span><strong>매주 ${escapeHtml(businessInfo.closedLabel)}요일</strong></div>` : ""}
-        ${store.phone ? `<div><span>전화번호</span><a class="store-detail-phone" href="tel:${escapeAttr(String(store.phone).replace(/[^0-9+]/g,""))}">${escapeHtml(store.phone)}</a></div>` : ""}
         ${socialHtml}
         ${!managerManagedStore && store.notice ? `<div><span>안내</span><strong>${escapeHtml(store.notice)}</strong></div>` : ""}
       </section>` : "";
@@ -2632,7 +2614,6 @@
     const seatState = managedByMe || seatIsMine ? ""
       : protectedNow ? `보호 ${formatRemaining(protectionUntil)}` : cooldownNow || globalCaptureCooldownNow ? "대기 중" : "도전 가능";
     const mapPoint = normalizeStoreCoordinates(store);
-    const mainChannel = socialChannels.find(item => item.label === "Instagram") || socialChannels[0] || null;
     const quick = [
       store.phone ? `<a href="tel:${escapeAttr(String(store.phone).replace(/[^0-9+]/g,""))}">${STORE_ACTION_SVG.phone}<span>전화</span></a>` : "",
       mapPoint ? `<a href="https://map.kakao.com/link/to/${encodeURIComponent(String(store.name || "매장").replace(/,/g," "))},${mapPoint.latitude},${mapPoint.longitude}" target="_blank" rel="noopener noreferrer">${STORE_ACTION_SVG.route}<span>길찾기</span></a>` : "",
@@ -2685,7 +2666,7 @@
             ${ownerClaimHtml}
           </div>
         ` : ""}`},
-      menu.length ? {id:"menu", label:"메뉴", html:`${featuredMenuHtml}${menuHtml}`} : null,
+      menu.length ? {id:"menu", label:"메뉴", html:menuHtml} : null,
       {id:"record", label:"기록", html:recordHtml},
       {id:"talk", label:"한마디", html:`
         <section class="store-comments" data-store-comments="${escapeAttr(store.id)}" aria-label="매장 한마디">
@@ -2874,6 +2855,8 @@
     const tabButtons=[...body.querySelectorAll("[data-store-tab]")];
     const showTab=(id,focus=false)=>{
       storeDetailTab={id:String(store.id),tab:id};
+      const tabsBefore=body.querySelector(".store-tabs"), barBefore=body.querySelector(".store-bar");
+      const pinned=Boolean(tabsBefore && barBefore) && tabsBefore.getBoundingClientRect().top<=barBefore.getBoundingClientRect().bottom+1;
       tabButtons.forEach(button=>{
         const on=button.dataset.storeTab===id;
         button.setAttribute("aria-selected",String(on));
@@ -2882,8 +2865,10 @@
       });
       body.querySelectorAll("[data-store-panel]").forEach(panel=>{ panel.hidden=panel.dataset.storePanel!==id; });
       // Keep the tabs in place when a shorter panel replaces a longer one.
-      const card=body.closest(".modal-card"), row=body.querySelector(".store-tabs");
-      if(card && row && row.getBoundingClientRect().top<=card.getBoundingClientRect().top+53) row.previousElementSibling?.scrollIntoView({block:"end"});
+      const card=body.closest(".modal-card"), row=body.querySelector(".store-tabs"), bar=body.querySelector(".store-bar");
+      if(!pinned || !card || !row || !bar) return;
+      const start=row.previousElementSibling.getBoundingClientRect().bottom+parseFloat(getComputedStyle(row).marginTop || 0);
+      card.scrollTop+=Math.min(0,start-bar.getBoundingClientRect().bottom);
     };
     tabButtons.forEach((button,index)=>{
       button.addEventListener("click",()=>showTab(button.dataset.storeTab));
