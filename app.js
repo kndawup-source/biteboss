@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const BITEBOSS_BUILD = "1.0.3";
+  const BITEBOSS_BUILD = "1.0.5";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.__BITEBOSS_APP_BOOTED__) return;
   const { stableHash, rpcRow, configBoolean, categoryLabel, getOwnStoreReclaimRemainingSeconds, formatOwnStoreReclaim, formatRemaining, formatDistance, formatDate, escapeHtml, escapeAttr } = window.BiteBossCore;
@@ -219,6 +219,10 @@
 
 
   let pendingCrewInviteToken = "";
+  // Set once init() has restored the member session. A native link that
+  // arrives earlier waits, so a member is never asked to log in again.
+  let claimLinksReady = false;
+  let queuedClaimToken = "";
   let lastForegroundRefreshAt = 0;
   let foregroundRefreshPromise = null;
   let pushListenersBound = false;
@@ -297,7 +301,7 @@
     set territoryMap(value){ territoryMap = value; }
   });
 
-  const { captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken } = window.BiteBossGameCapture.createGameCapture({
+  const { captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken, extractClaimLinkToken, resumePendingClaim } = window.BiteBossGameCapture.createGameCapture({
     get $(){ return $; },
     get activeCampaignFor(){ return activeCampaignFor; },
     get activeStoreDetailId(){ return activeStoreDetailId; },
@@ -705,7 +709,13 @@
 
     // Cleanup is non-critical. Never delay app readiness for maintenance work.
 
-await handleClaimParam();
+    claimLinksReady = true;
+    await handleClaimParam();
+    if(queuedClaimToken){
+      const token = queuedClaimToken;
+      queuedClaimToken = "";
+      await claimByQrToken(token);
+    }
     await handleCrewInviteParam();
     startPresenceTracking();
     registerServiceWorker();
@@ -724,7 +734,13 @@ await handleClaimParam();
         if(crewToken){
           pendingCrewInviteToken = crewToken;
           await previewCrewInvite(crewToken);
+          return;
         }
+
+        const claimToken = extractClaimLinkToken(incoming);
+        if(!claimToken) return;
+        if(claimLinksReady) await claimByQrToken(claimToken);
+        else queuedClaimToken = claimToken;
       });
     }catch(error){
       console.warn("BiteBoss app URL listener:", error);
@@ -5110,7 +5126,8 @@ await handleClaimParam();
       startPresenceTracking();
       await refreshNotificationState({ registerIfGranted:true });
 
-      if(pendingCrewInviteToken){
+      // The claim result owns the modal; a saved Crew invite waits for its turn.
+      if(!await resumePendingClaim() && pendingCrewInviteToken){
         await previewCrewInvite(pendingCrewInviteToken);
       }
     }catch(error){
@@ -5193,7 +5210,8 @@ await handleClaimParam();
       startPresenceTracking();
       await refreshNotificationState({ registerIfGranted:true });
 
-      if(pendingCrewInviteToken){
+      // The claim result owns the modal; a saved Crew invite waits for its turn.
+      if(!await resumePendingClaim() && pendingCrewInviteToken){
         await previewCrewInvite(pendingCrewInviteToken);
       }
     }catch(error){

@@ -4,6 +4,7 @@
   const DEFAULT_NICKNAME_TITLES = Object.freeze(["먹깨비","먹짱","맛대장","한입왕","밥도둑","맛도깨비","냠냠왕","먹보스","맛보스","쩝쩝박사","한그릇왕","두그릇왕","맛집사냥꾼","메뉴정복자","골목미식가","야식대장","간식대장","국밥대장","면치기왕","고기대장","디저트왕","커피대장","빵순례자","밥친구","맛탐험가","먹방대장","맛부장","냠냠대장","식도락왕","한입대장","배부른왕","맛고수","먹고수","맛수집가","끼니대장","메뉴헌터","맛집대장","먹대장","맛짱","푸드파이터"]);
   const DEFAULT_NICKNAME_CAPACITY = DEFAULT_NICKNAME_AREAS.length * DEFAULT_NICKNAME_TITLES.length;
   const NICKNAME_MAX_LENGTH = 40;
+  const SESSION_RETRY_MS = 600;
 
   function createAuth(state, { stableHash, rpcRow }){
     function normalizeNickname(value = ""){
@@ -53,18 +54,44 @@
       state.authUser = data?.user || state.authUser;
     }
 
+    // Only these answers prove that the stored session can never work again.
+    // Network failures, timeouts, 429 and 5xx say nothing about the account.
+    function isInvalidSessionError(error){
+      if(!error) return false;
+      if(String(error.name || "") === "AuthSessionMissingError") return true;
+      const status = Number(error.status || 0);
+      if([401,403,404].includes(status)) return true;
+      return ["user_not_found","session_not_found","session_expired","bad_jwt",
+        "refresh_token_not_found","refresh_token_already_used"].includes(String(error.code || ""));
+    }
+
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
     async function ensureUserSession(){
-      const { data:{ session }, error } = await sb.auth.getSession();
-      if(error) throw error;
+      const { data, error } = await sb.auth.getSession();
+      if(error && !isInvalidSessionError(error)) throw error;
+      const session = data?.session || null;
 
       if(session?.user){
         // Local storage may contain an auth session whose anonymous user
         // was already deleted from auth.users. Verify it against Supabase
         // before using its UUID in biteboss_player_sessions.
-        const { data:userData, error:userError } = await sb.auth.getUser();
+        let { data:userData, error:userError } = await sb.auth.getUser();
+        if(userError && !isInvalidSessionError(userError)){
+          await wait(SESSION_RETRY_MS);
+          ({ data:userData, error:userError } = await sb.auth.getUser());
+        }
 
         if(!userError && userData?.user){
           state.authUser = userData.user;
+          return session;
+        }
+
+        // The check itself failed. Keep the stored login; replacing it here
+        // would sign members out and orphan guest records.
+        if(!isInvalidSessionError(userError)){
+          console.warn("BiteBoss session check unavailable; keeping stored session:", userError);
+          state.authUser = session.user;
           return session;
         }
 
@@ -141,9 +168,20 @@
       await syncAuthNickname(state.profile?.nickname);
     }
 
+    function isTransientResponse(response){
+      if(!response?.error) return false;
+      const status = Number(response.status || 0);
+      return status === 0 || status === 429 || status >= 500;
+    }
+
     async function restorePlayerSession(){
       try{
-        const { data, error } = await sb.rpc("biteboss_player_session");
+        let response = await sb.rpc("biteboss_player_session");
+        for(let attempt = 1; attempt < 3 && isTransientResponse(response); attempt += 1){
+          await wait(SESSION_RETRY_MS * attempt);
+          response = await sb.rpc("biteboss_player_session");
+        }
+        const { data, error } = response;
         if(error) throw error;
         state.playerSession = data?.authenticated ? data : null;
         return state.playerSession;

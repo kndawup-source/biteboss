@@ -1,0 +1,15 @@
+node_modules/
+www/
+.vercel/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# iOS build output (the ios/ project itself may be committed)
+ios/App/Pods/
+ios/App/build/
+ios/App/App/public/
+DerivedData/
+xcuserdata/

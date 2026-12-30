@@ -8,6 +8,11 @@
 
     let scanner = null;
 
+    // A store QR opened while signed out is kept until login/registration
+    // finishes. Location and QR validity are still checked by the server.
+    let pendingClaim = null;
+    const PENDING_CLAIM_TTL_MS = 10 * 60 * 1000;
+
     function captureCooldownActive(){
       const until = bridge.captureCooldown?.cooldown_until || null;
       return Boolean(bridge.captureCooldown?.active && until && new Date(until).getTime() > Date.now());
@@ -947,7 +952,33 @@
       }
     }
 
+    function requestLoginForClaim(cleanToken){
+      pendingClaim = { token:cleanToken, savedAt:Date.now() };
+      (0, bridge.openMemberLogin)();
+      // toast() opens the shared modal and would replace the login form.
+      const status = (0, bridge.$)("#memberAuthStatus");
+      if(status) status.textContent = "로그인하면 이 매장 점령을 이어서 진행합니다.";
+    }
+
+    // Called after login/registration. Returns true when a saved QR was used.
+    async function resumePendingClaim(){
+      const pending = pendingClaim;
+      pendingClaim = null;
+      if(!pending || Date.now() - pending.savedAt > PENDING_CLAIM_TTL_MS) return false;
+      if(!bridge.playerSession?.authenticated) return false;
+      try{
+        await claimByQrToken(pending.token);
+      }catch(error){
+        // Login already succeeded; a claim problem must not look like a login failure.
+        console.warn("BiteBoss pending claim:", error);
+        (0, bridge.toast)("점령을 이어가지 못했습니다. QR을 다시 스캔해 주세요.");
+      }
+      return true;
+    }
+
     async function claimByQrTokenOnce(cleanToken){
+      if(!bridge.playerSession?.authenticated) return requestLoginForClaim(cleanToken);
+
       await loadCaptureCooldownStatus(true);
       if(captureCooldownActive()) return (0, bridge.toast)(captureCooldownMessage());
 
@@ -965,6 +996,7 @@
 
       if(error){
         console.warn(error);
+        if(String(error.message || "").includes("MEMBER_LOGIN_REQUIRED")) return requestLoginForClaim(cleanToken);
         return (0, bridge.toast)(claimErrorMessage(error.message));
       }
 
@@ -1111,6 +1143,12 @@
       await claimByQrToken(token);
     }
 
+    // Unlike extractToken, only a link that really carries ?claim= counts.
+    function extractClaimLinkToken(raw){
+      try{ return String(new URL(String(raw || "")).searchParams.get("claim") || "").trim(); }
+      catch{ return ""; }
+    }
+
     function extractToken(raw){
       try{
         const parsed = new URL(raw);
@@ -1120,7 +1158,7 @@
       }
     }
 
-    return Object.freeze({ captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken });
+    return Object.freeze({ captureCooldownActive, loadCaptureCooldownStatus, captureCooldownMessage, hasRecentLocalOwnership, currentUserIdSet, isMyBossStore, markStoreOwnedLocally, reconcileTakeoverOwnership, currentTakeoverVisualRemaining, takeoverModeLabel, takeoverModeFromStore, takeoverFallbackSeconds, showTakeoverUi, startTakeoverUiTicker, setTakeoverCountDisplay, renderTakeoverCount, updateTakeoverUi, syncTakeoverUi, closeTakeoverUi, isTakeoverStoreDismissed, dismissTakeoverStore, pruneDismissedTakeoverStores, dismissVisibleTakeoverChoices, dismissNearbyTakeoverCandidates, closeTakeoverChoice, takeoverChoiceCard, openTakeoverChoice, cancelTakeoverUi, pingTakeoverSession, startPresenceTracking, stopPresenceTracking, tickPresenceTracking, formatPresenceSeconds, scanPrompt, startScanner, stopScanner, extractCrewInviteToken, handleScannedQr, handleCrewInviteParam, claimByQrToken, claimByQrTokenOnce, showChallengeOutcome, claimErrorMessage, secondsFromError, handleClaimParam, extractToken, extractClaimLinkToken, resumePendingClaim });
   }
 
   window.BiteBossGameCapture = Object.freeze({ createGameCapture });
