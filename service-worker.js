@@ -12,6 +12,7 @@ const SHELL = [
   versioned("./dialog.js"),
   versioned("./store-promo.js"),
   versioned("./store-profile.js"),
+  versioned("./map-engine.js"),
   versioned("./store-map-view.js"),
   versioned("./bootstrap.js"),
   versioned("./core-utils.js"),

@@ -6,13 +6,11 @@
   function createStoreMaps(bridge){
     let storeDetailStorePoint = null;
 
-    let storeDetailUserMarker = null;
+    let storeDetailUserPoint = null;
 
-    let storeDetailAccuracyCircle = null;
+    let storeDetailUserLayers = [];
 
-    let territoryMapLayer = null;
-
-    let territoryUserLayer = null;
+    let territoryPins = [];
 
     let territoryMapRows = [];
 
@@ -59,81 +57,39 @@
       return null;
     }
 
+    function clearStoreDetailUser(){
+      storeDetailUserLayers.forEach(remove => { try{ remove(); }catch(_error){} });
+      storeDetailUserLayers = [];
+      storeDetailUserPoint = null;
+    }
+
     function destroyStoreDetailMap(){
+      clearStoreDetailUser();
       if(bridge.storeDetailMap){
-        try{ bridge.storeDetailMap.remove(); }catch(_error){}
+        try{ bridge.storeDetailMap.destroy(); }catch(_error){}
       }
       bridge.storeDetailMap = null;
       storeDetailStorePoint = null;
-      storeDetailUserMarker = null;
-      storeDetailAccuracyCircle = null;
     }
 
     function fitStoreDetailMap(){
       if(!bridge.storeDetailMap || !storeDetailStorePoint) return;
-
-      const points = [storeDetailStorePoint];
-      if(storeDetailUserMarker){
-        points.push(storeDetailUserMarker.getLatLng());
-      }
-
-      if(points.length > 1){
-        const bounds = L.latLngBounds(points);
-        bridge.storeDetailMap.fitBounds(bounds, {
-          padding:[28,28],
-          maxZoom:17,
-          animate:false
-        });
-      }else{
-        bridge.storeDetailMap.setView(storeDetailStorePoint,17,{animate:false});
-      }
+      if(storeDetailUserPoint) bridge.storeDetailMap.fit([storeDetailStorePoint, storeDetailUserPoint], { padding:28, maxZoom:17 });
+      else bridge.storeDetailMap.setView(storeDetailStorePoint, 17);
     }
 
     function updateStoreDetailUserLocation(pos = bridge.lastPosition, { fit=false } = {}){
-      if(!bridge.storeDetailMap || !pos?.coords || typeof L === "undefined") return false;
+      if(!bridge.storeDetailMap || !pos?.coords) return false;
 
       const lat = Number(pos.coords.latitude);
       const lng = Number(pos.coords.longitude);
       if(!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
 
-      const point = L.latLng(lat,lng);
+      clearStoreDetailUser();
+      storeDetailUserPoint = [lat, lng];
       const accuracy = Number(pos.coords.accuracy);
-
-      if(!storeDetailUserMarker){
-        storeDetailUserMarker = L.circleMarker(point, {
-          radius:6,
-          weight:2,
-          color:"#ffffff",
-          fillColor:"#d33f3f",
-          fillOpacity:1
-        }).addTo(bridge.storeDetailMap).bindTooltip("내 위치", {
-          permanent:false,
-          direction:"top",
-          offset:[0,-6]
-        });
-      }else{
-        storeDetailUserMarker.setLatLng(point);
-      }
-
-      if(Number.isFinite(accuracy) && accuracy > 0){
-        if(!storeDetailAccuracyCircle){
-          storeDetailAccuracyCircle = L.circle(point, {
-            radius:accuracy,
-            weight:1,
-            color:"#d33f3f",
-            opacity:.22,
-            fillColor:"#d33f3f",
-            fillOpacity:.06,
-            interactive:false
-          }).addTo(bridge.storeDetailMap);
-        }else{
-          storeDetailAccuracyCircle.setLatLng(point);
-          storeDetailAccuracyCircle.setRadius(accuracy);
-        }
-      }else if(storeDetailAccuracyCircle){
-        try{ storeDetailAccuracyCircle.remove(); }catch(_error){}
-        storeDetailAccuracyCircle = null;
-      }
+      if(Number.isFinite(accuracy) && accuracy > 0) storeDetailUserLayers.push(bridge.storeDetailMap.circle(storeDetailUserPoint, accuracy));
+      storeDetailUserLayers.push(bridge.storeDetailMap.pin(storeDetailUserPoint, window.BiteBossMap.dot("me", "내 위치")));
 
       if(fit) fitStoreDetailMap();
       return true;
@@ -164,51 +120,23 @@
         return;
       }
 
-      if(!window.L && !await (0, bridge.ensureRuntimeDependency)("leaflet")){
-        renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
-        return;
-      }
-      if(!document.body.contains(mapEl) || typeof L === "undefined"){
-        renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
-        return;
-      }
-
       try{
-        bridge.storeDetailMap = L.map(mapEl, {
-          zoomControl:true,
-          attributionControl:true,
-          preferCanvas:true,
-          scrollWheelZoom:false
-        });
-
-        L.tileLayer(
-          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-          {
-            maxZoom:19,
-           
-            attribution:'&copy; OpenStreetMap contributors'
-          }
-        ).addTo(bridge.storeDetailMap);
-
-        storeDetailStorePoint = L.latLng(coordinates.latitude, coordinates.longitude);
-
-        L.circleMarker(storeDetailStorePoint, {
-          radius:8,
-          weight:3,
-          color:"#ffffff",
-          fillColor:"#111111",
-          fillOpacity:1
-        }).addTo(bridge.storeDetailMap).bindTooltip(String(store.name || "매장"), {
-          permanent:false,
-          direction:"top",
-          offset:[0,-7]
-        });
-
-        const hasUserLocation = updateStoreDetailUserLocation(bridge.lastPosition);
-        if(hasUserLocation) fitStoreDetailMap();
-        else bridge.storeDetailMap.setView(storeDetailStorePoint,17,{animate:false});
-
-        window.requestAnimationFrame(() => bridge.storeDetailMap?.invalidateSize());
+        const point = [coordinates.latitude, coordinates.longitude];
+        const map = await window.BiteBossMap.create(mapEl, { center:point, zoom:17, controls:true, wheel:false }, () => (0, bridge.ensureRuntimeDependency)("leaflet"));
+        // The sheet was closed or another store was opened while the map loaded.
+        if(!document.body.contains(mapEl) || bridge.storeDetailMap){
+          try{ map?.destroy(); }catch(_error){}
+          return;
+        }
+        if(!map){
+          renderStoreDetailMapState("지도를 불러오지 못했습니다.", { retry:true });
+          return;
+        }
+        bridge.storeDetailMap = map;
+        storeDetailStorePoint = point;
+        map.pin(point, window.BiteBossMap.dot("store", String(store.name || "매장")), { z:2 });
+        if(updateStoreDetailUserLocation(bridge.lastPosition)) fitStoreDetailMap();
+        window.requestAnimationFrame(() => bridge.storeDetailMap?.relayout());
       }catch(error){
         console.warn("BiteBoss store detail map:", error);
         destroyStoreDetailMap();
@@ -339,11 +267,6 @@
       section.classList.remove("hidden");
 
       if(summaryEl) summaryEl.textContent = "점령지 불러오는 중…";
-      if(!window.L && !await (0, bridge.ensureRuntimeDependency)("leaflet")){
-        if(summaryEl) summaryEl.textContent = "지도를 불러올 수 없습니다";
-        return;
-      }
-
       let rows;
       try{
         rows = await fetchTerritoryRows({ force:true });
@@ -355,7 +278,7 @@
 
       territoryMapRows = Array.isArray(rows) ? rows : [];
 
-      const currentPosition = await (0, bridge.getPositionSafe)(false);
+      const currentPosition = bridge.lastPosition || await (0, bridge.getPositionSafe)(false, { timeout:3000, maximumAge:300000 });
       const currentLat = Number(currentPosition?.coords?.latitude);
       const currentLng = Number(currentPosition?.coords?.longitude);
       const hasCurrentPosition = Number.isFinite(currentLat) && Number.isFinite(currentLng);
@@ -377,55 +300,18 @@
       }
 
       if(!bridge.territoryMap){
-        bridge.territoryMap = L.map(mapEl, {
-          zoomControl:true,
-          attributionControl:true,
-          preferCanvas:true
-        });
-
-        L.tileLayer(
-          "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-          {
-            maxZoom:19,
-           
-            attribution:'&copy; OpenStreetMap contributors'
-          }
-        ).addTo(bridge.territoryMap);
-
-        territoryMapLayer = L.layerGroup().addTo(bridge.territoryMap);
-        territoryUserLayer = L.layerGroup().addTo(bridge.territoryMap);
-
-        bridge.territoryMap.on("popupopen", event => {
-          const node = event.popup?.getElement?.();
-          const button = node?.querySelector?.("[data-map-store]");
-          if(!button) return;
-
-          button.onclick = () => {
-            const storeId = button.dataset.mapStore;
-            bridge.territoryMap.closePopup();
-            if(storeId) (0, bridge.openStoreDetail)(storeId);
-          };
-        });
+        const map = await window.BiteBossMap.create(mapEl, { zoom:15, controls:true }, () => (0, bridge.ensureRuntimeDependency)("leaflet")).catch(() => null);
+        if(!map){
+          if(summaryEl) summaryEl.textContent = "지도를 불러올 수 없습니다";
+          return;
+        }
+        if(bridge.territoryMap) map.destroy();
+        else bridge.territoryMap = map;
       }
 
-      territoryMapLayer.clearLayers();
-      territoryUserLayer?.clearLayers();
-
-      if(hasCurrentPosition && territoryUserLayer){
-        const userMarker = L.circleMarker([currentLat,currentLng], {
-          radius:7,
-          weight:3,
-          color:"#ffffff",
-          fillColor:"#111111",
-          fillOpacity:1
-        });
-        userMarker.bindTooltip("내 위치", {
-          permanent:false,
-          direction:"top",
-          offset:[0,-6]
-        });
-        userMarker.addTo(territoryUserLayer);
-      }
+      territoryPins.forEach(remove => remove());
+      territoryPins = [];
+      if(hasCurrentPosition) territoryPins.push(bridge.territoryMap.pin([currentLat,currentLng], window.BiteBossMap.dot("me", "내 위치")));
 
       const bounds = [];
       const orgIds = new Set();
@@ -438,48 +324,17 @@
         bounds.push([lat,lng]);
         if(row.organization_id) orgIds.add(String(row.organization_id));
 
-        const protectedNow = Boolean(
-          row.protected_until &&
-          new Date(row.protected_until).getTime() > Date.now()
-        );
-
         const rowOrganizationId = String(row.organization_id || row.crew_id || "").trim();
         const myOrganizationId = String(bridge.organization?.id || "").trim();
         const mine = Boolean(
           row.is_my_organization ||
           (rowOrganizationId && myOrganizationId && rowOrganizationId === myOrganizationId)
         );
-        const distanceMeters = hasCurrentPosition
-          ? (0, bridge.haversineMeters)(currentLat,currentLng,lat,lng)
-          : null;
-        const distanceLabel = Number.isFinite(distanceMeters)
-          ? (distanceMeters < 1000
-            ? `${Math.round(distanceMeters)}m`
-            : `${(distanceMeters / 1000).toFixed(1)}km`)
-          : "";
-
-        const marker = L.circleMarker([lat,lng], {
-          radius:mine ? 8 : 6,
-          weight:mine ? 3 : 2,
-          color:"#ffffff",
-          fillColor:mine ? "#d72f38" : "#c8c8cc",
-          fillOpacity:mine ? 1 : 0.95
-        });
-
-        marker.bindPopup(`
-          <div class="territory-map-popup">
-            <span>${(0, bridge.escapeHtml)(row.organization_name || "크루")}</span>
-            <strong>${(0, bridge.escapeHtml)(row.store_name || "매장")}</strong>
-            <p>${(0, bridge.escapeHtml)(row.boss_name || "보스")} · 방어력 ${Number(row.boss_defense || 0)}${distanceLabel ? ` · ${(0, bridge.escapeHtml)(distanceLabel)}` : ""}</p>
-            <small>${protectedNow ? `보호 ${(0, bridge.escapeHtml)((0, bridge.formatRemaining)(row.protected_until))} 남음` : "도전 가능"}</small>
-            <button type="button" data-map-store="${(0, bridge.escapeAttr)(row.store_id)}">Open store</button>
-          </div>
-        `, {
-          closeButton:false,
-          offset:[0,-2]
-        });
-
-        marker.addTo(territoryMapLayer);
+        territoryPins.push(bridge.territoryMap.pin([lat,lng], window.BiteBossMap.dot(mine ? "mine" : "other"), {
+          title:`${row.store_name || "매장"}, 보스 ${row.boss_name || "없음"}`,
+          z:mine ? 2 : 1,
+          onClick:() => { if(row.store_id) void (0, bridge.openStoreDetail)(String(row.store_id)); }
+        }));
       });
 
       if(summaryEl){
@@ -494,22 +349,11 @@
       }
 
       requestAnimationFrame(() => {
-        bridge.territoryMap.invalidateSize();
-
-        if(hasCurrentPosition){
-          bridge.territoryMap.setView([currentLat,currentLng],15,{
-            animate:false
-          });
-        }else if(bounds.length === 1){
-          bridge.territoryMap.setView(bounds[0],15);
-        }else if(bounds.length > 1){
-          bridge.territoryMap.fitBounds(bounds,{
-            padding:[28,28],
-            maxZoom:15
-          });
-        }else{
-          bridge.territoryMap.setView([37.5665,126.9780],11);
-        }
+        bridge.territoryMap.relayout();
+        if(hasCurrentPosition) bridge.territoryMap.setView([currentLat,currentLng], 15);
+        else if(bounds.length === 1) bridge.territoryMap.setView(bounds[0], 15);
+        else if(bounds.length > 1) bridge.territoryMap.fit(bounds, { padding:28, maxZoom:15 });
+        else bridge.territoryMap.setView([37.5665,126.9780], 11);
       });
     }
 

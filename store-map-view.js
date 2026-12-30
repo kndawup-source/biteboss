@@ -22,7 +22,7 @@
 
   function create(deps){
     const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast } = deps;
-    let filter = "all", map = null, layer = null, userLayer = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false;
+    let filter = "all", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false, opening = null;
 
     const active = () => FILTERS.find(item => item.id === filter) || FILTERS[0];
     const apply = rows => filter === "all" ? rows : rows.filter(active().test);
@@ -54,8 +54,9 @@
     }
 
     function drawMarkers(){
-      if(!layer) return;
-      layer.clearLayers();
+      if(!map) return;
+      pins.forEach(remove => remove());
+      pins = [];
       apply(rows()).forEach(store => {
         const id = String(store.id), boss = bossName(store);
         const node = document.createElement("div");
@@ -64,18 +65,18 @@
         const label = document.createElement("span");
         label.textContent = store.name || "매장";
         node.append(label);
-        L.marker(coords(store), {
-          icon:L.divIcon({ className:"store-pin-wrap", html:node, iconSize:[40, 40], iconAnchor:[20, 20] }),
-          title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : ", 미점령"}`, keyboard:true,
-          zIndexOffset:id === selected ? 1000 : hasBenefit(store) ? 200 : hasBoss(store) ? 100 : 0
-        }).on("click", () => select(id)).addTo(layer);
+        pins.push(map.pin(coords(store), node, {
+          title:`${store.name || "매장"}${boss ? `, 보스 ${boss}` : ", 미점령"}`,
+          z:id === selected ? 1000 : hasBenefit(store) ? 200 : hasBoss(store) ? 100 : 1,
+          onClick:() => select(id)
+        }));
       });
     }
 
     function drawUser(){
-      userLayer?.clearLayers();
+      userPin?.();
       const at = getPosition()?.coords;
-      if(at && userLayer) L.circleMarker([at.latitude, at.longitude], { radius:8, weight:3, color:"#fff", fillColor:"#2f6fed", fillOpacity:1, interactive:false }).addTo(userLayer);
+      userPin = at && map ? map.pin([at.latitude, at.longitude], window.BiteBossMap.dot("me", "내 위치")) : null;
     }
 
     function select(id){
@@ -104,11 +105,11 @@
 
     async function searchHere(){
       const button = $("#storeMapSearch");
-      const run = ++seq, center = map.getCenter();
-      const radius = Math.min(MAX_RADIUS_M, Math.max(300, Math.round(center.distanceTo(map.getBounds().getNorthEast()))));
+      const run = ++seq, center = map.center(), corner = map.corner();
+      const radius = Math.min(MAX_RADIUS_M, Math.max(300, Math.round(haversine(center[0], center[1], corner[0], corner[1]))));
       button.disabled = true; button.textContent = "찾는 중";
       let result;
-      try{ result = await sb.rpc("biteboss_nearby_stores_v631", { p_lat:center.lat, p_lng:center.lng, p_radius_m:radius, p_limit:MAX_ROWS }); }
+      try{ result = await sb.rpc("biteboss_nearby_stores_v631", { p_lat:center[0], p_lng:center[1], p_radius_m:radius, p_limit:MAX_ROWS }); }
       catch(error){ result = { error }; }
       if(run !== seq || !isOpen) return;
       button.disabled = false; button.textContent = "이 지역에서 찾기";
@@ -125,16 +126,16 @@
       }));
       button.classList.add("hidden");
       movedByUser = false;
-      if(!apply(rows()).some(store => map.getBounds().contains(coords(store)))) toast("이 지역에는 조건에 맞는 매장이 없습니다.");
+      if(!apply(rows()).some(store => map.contains(coords(store)))) toast("이 지역에는 조건에 맞는 매장이 없습니다.");
       drawMarkers();
     }
 
     function home(){
       const at = getPosition()?.coords;
-      if(at){ map.setView([at.latitude, at.longitude], 16, { animate:false }); return; }
+      if(at){ map.setView([at.latitude, at.longitude], 16); return; }
       const points = rows().slice(0, 30).map(coords);
-      if(points.length) map.fitBounds(points, { padding:[40, 60], maxZoom:16, animate:false });
-      else map.setView([37.5665, 126.978], 13, { animate:false });
+      if(points.length) map.fit(points, { padding:50, maxZoom:16 });
+      else map.setView([37.5665, 126.978], 13);
     }
 
     async function open(){
@@ -143,25 +144,27 @@
       isOpen = true;
       view.classList.remove("hidden");
       document.body.classList.add("store-map-open");
-      if(!await ensureLeaflet() || typeof L === "undefined"){
-        close();
-        toast("지도를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
-        return;
+      if(!map){
+        const canvas = $("#storeMapCanvas");
+        const names = () => { if(map) canvas.classList.toggle("show-names", map.zoom() >= 17); };
+        opening ||= window.BiteBossMap.create(canvas, {
+          minZoom:10,
+          onZoom:names,
+          onDragStart:() => { movedByUser = true; },
+          onMoveEnd:() => { if(movedByUser) $("#storeMapSearch").classList.remove("hidden"); },
+          onClick:() => select("")
+        }, ensureLeaflet).catch(error => { console.warn("BiteBoss map:", error); return null; });
+        const made = await opening;
+        opening = null;
+        if(!made){
+          close();
+          toast("지도를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          return;
+        }
+        if(!map){ map = made; home(); names(); }
       }
       if(!isOpen) return;
-      if(!map){
-        map = L.map($("#storeMapCanvas"), { zoomControl:false, attributionControl:true, minZoom:11 });
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"&copy; OpenStreetMap contributors" }).addTo(map);
-        userLayer = L.layerGroup().addTo(map);
-        layer = L.layerGroup().addTo(map);
-        const names = () => $("#storeMapCanvas").classList.toggle("show-names", map.getZoom() >= 17);
-        map.on("zoomend", names);
-        map.on("dragstart", () => { movedByUser = true; });
-        map.on("moveend", () => { if(movedByUser) $("#storeMapSearch").classList.remove("hidden"); });
-        map.on("click", () => select(""));
-        home(); names();
-      }
-      map.invalidateSize();
+      map.relayout();
       drawUser(); drawMarkers();
       $("#storeMapClose").focus({ preventScroll:true });
     }
