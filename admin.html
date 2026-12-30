@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.20" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.20" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.0.20" rel="stylesheet"/>
+<link href="./styles.css?v=1.0.22" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.22" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.22" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.0.20"></script>
-<script src="/vendor/supabase.js?v=1.0.20" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.0.22"></script>
+<script src="/vendor/supabase.js?v=1.0.22" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -356,7 +356,14 @@
 <div class="admin-setting-block"><div class="admin-setting-head"><h3>앱 공지</h3><p class="admin-helper">매장 화면 상단에 표시되는 공지입니다. 연결이 없으면 소식 목록으로, 내부 소식을 선택하면 해당 글로 이동합니다.</p></div>
 <form class="form-grid" id="firstCaptureGuideForm">
 <label>공지 노출<select class="input" id="firstCaptureGuideEnabled"><option value="true">ON</option><option value="false">OFF</option></select></label>
-<input id="firstCaptureGuideIcon" type="hidden"/>
+<fieldset class="guide-mark-field wide"><legend>앞에 보일 그림</legend>
+<span aria-hidden="true" class="guide-mark-preview" id="firstCaptureGuideMark"></span>
+<div class="guide-mark-inputs">
+<label>이모지<input autocomplete="off" class="input" id="firstCaptureGuideIcon" maxlength="20" placeholder="예: 👑"/></label>
+<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-guide-emoji="👑" type="button">👑</button><button data-guide-emoji="🍔" type="button">🍔</button><button data-guide-emoji="☕️" type="button">☕️</button><button data-guide-emoji="📍" type="button">📍</button><button data-guide-emoji="🎁" type="button">🎁</button><button data-guide-emoji="🔥" type="button">🔥</button></div>
+<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" id="firstCaptureGuideFile" type="file"/></label>
+<button class="text-btn" id="firstCaptureGuideMarkReset" type="button">기본 왕관으로</button>
+</div></fieldset>
 <label class="wide">제목<input class="input" id="firstCaptureGuideTitle" maxlength="40" placeholder="첫 점령 가이드" required=""/></label>
 <label class="wide">설명<input class="input" id="firstCaptureGuideBody" maxlength="100" placeholder="가까운 미점령 매장부터 시작해 보세요."/></label>
 <label>연결 방식<select class="input" id="firstCaptureGuideLinkMode"><option value="none">연결 없음</option><option value="internal">내부 소식</option><option value="external">외부 URL</option></select></label>
@@ -766,13 +773,13 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.0.20"></script>
-<script src="./store-promo.js?v=1.0.20"></script>
-<script src="./store-profile.js?v=1.0.20"></script>
-<script src="./admin-issues.js?v=1.0.20"></script>
-<script src="./admin-app.config.js?v=1.0.20"></script>
-<script src="./admin-layout.js?v=1.0.20"></script>
-<script src="./admin-brand.js?v=1.0.20"></script>
-<script src="./admin.js?v=1.0.20"></script>
+<script src="./dialog.js?v=1.0.22"></script>
+<script src="./store-promo.js?v=1.0.22"></script>
+<script src="./store-profile.js?v=1.0.22"></script>
+<script src="./admin-issues.js?v=1.0.22"></script>
+<script src="./admin-app.config.js?v=1.0.22"></script>
+<script src="./admin-layout.js?v=1.0.22"></script>
+<script src="./admin-brand.js?v=1.0.22"></script>
+<script src="./admin.js?v=1.0.22"></script>
 </body>
 </html>

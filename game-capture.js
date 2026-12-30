@@ -293,6 +293,7 @@
       const run=()=>{
         (0, bridge.$)("#takeoverScreen")?.classList.add("hidden");
         (0, bridge.hideTakeoverAd)();
+        window.BiteBossWaitGame?.stop();
         document.body.classList.remove("takeover-active");
         bridge.takeoverUiTimer = (0, bridge.clearIntervalRef)(bridge.takeoverUiTimer);
         bridge.takeoverUi=null; bridge.takeoverRemaining=0; bridge.takeoverRequired=0; bridge.takeoverLastServerAt=0;

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.21";
+  const BITEBOSS_BUILD = "1.0.22";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -442,7 +442,9 @@
     get profile(){ return profile; },
     set profile(value){ profile = value; },
     get renderPagination(){ return renderPagination; },
-    get syncTerritoryMapVisibility(){ return syncTerritoryMapVisibility; }
+    get syncTerritoryMapVisibility(){ return syncTerritoryMapVisibility; },
+    get canStartCrew(){ return !playerSession?.authenticated || Number(summary?.active_boss_count || 0) > 0; },
+    get startCrew(){ return startCrewFromRank; }
   });
 
   const { renderBenefitPromo, hideBenefitPromo, adRegionKeyForStore, currentAdRegion, campaignMatchesPlacement, campaignMatchesRegion, campaignStoreProfile, campaignImageForPlacement, activeCampaignFor, storeListCampaignFor, storeListAdMarkup, bindStoreListAd, loadBanner, hideTakeoverAd, renderTakeoverAd, rememberAdAttribution, trackAdEvent, trackAdConversion } = window.BiteBossAds.createAds({
@@ -1917,7 +1919,7 @@
           : Promise.resolve({data:null,error:null}),
         sb.rpc("biteboss_store_public_growth_v63",{p_store_id:storeId,p_days:30}),
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
-        sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:12})
+        sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50})
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -2501,7 +2503,7 @@
     // Written for a visitor: how busy, how long the best reign was, and who has held the seat.
     const spanText = hours => hours < 1 ? "1시간 미만" : hours < 24 ? `${Math.floor(hours)}시간` : `${Math.floor(hours / 24)}일`;
     const dayText = value => new Intl.DateTimeFormat("ko-KR",{month:"long",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date(value));
-    const reigns = history.filter(row => Number.isFinite(new Date(row?.started_at || NaN).getTime())).slice(0,8);
+    const reigns = continuousReigns(history, arena.current_reign_started_at).slice(0,8);
     const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
@@ -2518,7 +2520,7 @@
             <h4>역대 보스</h4>
             <ol class="store-reigns">
               ${reigns.map(row => {
-                const hours = row.ended_at ? Number(row.hours || 0) : Math.max(0,(Date.now() - new Date(row.started_at).getTime()) / 3600000);
+                const hours = Math.max(0,((row.ended_at ? new Date(row.ended_at).getTime() : Date.now()) - new Date(row.started_at).getTime()) / 3600000);
                 return `<li${row.ended_at ? "" : ` class="is-now"`}><span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${row.ended_at ? escapeHtml(dayText(row.started_at)) : "지금 보스"}</small></span><b>${spanText(hours)}${row.ended_at ? "" : hours < 1 ? "" : "째"}</b></li>`;
               }).join("")}
             </ol>
@@ -2723,6 +2725,23 @@
 
   let storeBarObserver=null;
   let storeDetailTab={id:"",tab:"info"};
+  // Retaking a seat nobody took away continues the same reign.
+  function continuousReigns(rows, currentStartedAt){
+    const at = value => new Date(value || NaN).getTime();
+    const merged = [];
+    rows.filter(row => Number.isFinite(at(row?.started_at)))
+      .sort((left,right) => at(right.started_at) - at(left.started_at))
+      .forEach(row => {
+        const later = merged[merged.length - 1];
+        const sameSeat = later && String(later.boss_nickname || "") === String(row.boss_nickname || "")
+          && (!row.ended_at || at(later.started_at) - at(row.ended_at) < 60000);
+        if(sameSeat) later.started_at = row.started_at;
+        else merged.push({ ...row });
+      });
+    if(merged[0] && !merged[0].ended_at && at(currentStartedAt) < at(merged[0].started_at)) merged[0].started_at = currentStartedAt;
+    return merged;
+  }
+
   const SEAT_STATE_SVG=Object.freeze({
     swords:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 17.500 3.500 6.500v-3h3l11 11M13 19l6-6M16 16l4.500 4.500M14.300 6.700l3.200-3.200h3v3l-3.200 3.200M5 13l6 6M8 16l-4.500 4.500"/></svg>',
     shield:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200 5 5.700v5.600c0 4.500 2.900 7.800 7 9.500 4.100-1.700 7-5 7-9.500V5.700z"/></svg>',
@@ -3521,11 +3540,14 @@
       row,
       time:activityTimestamp(row,"battle")
     }));
+    // One stay writes both a visit and a result. The result already says the person was there.
     const visits = visitRows.map(row => ({
       type:"visit",
       row,
       time:activityTimestamp(row,"visit")
-    }));
+    })).filter(visit => !battles.some(battle =>
+      String(battle.row.store_id || "") === String(visit.row.store_id || "") && Math.abs(battle.time - visit.time) < 600000
+    ));
     return [...battles,...visits].sort((a,b) => b.time-a.time);
   }
 
@@ -3536,28 +3558,51 @@
     return { storeId, storeDeleted, storeName };
   }
 
+  // What happened, in one sentence, from my side.
   function battleActivityCopy(row){
     const result = String(row.result || "");
-    const perspective = String(row.viewer_side || "");
-    let title = "보스 도전";
-    if(result === "boss_win"){
-      if(perspective === "defender") title = "보스 상실";
-      else if(perspective === "org_defender") title = "크루 점령지 상실";
-      else if(perspective === "org_challenger") title = "크루 점령";
-      else title = "보스 점령";
-    }else if(result === "crew"){
-      if(perspective === "defender") title = "방어 성공";
-      else if(perspective === "org_defender") title = "크루 방어 성공";
-      else if(perspective === "org_challenger") title = "크루 점령 실패";
-      else title = "점령 실패";
-    }else if(result === "boss_visit"){
-      title = "방어 유지";
-    }else if(result === "boss_reclaim"){
-      title = "재점령";
-    }
+    const side = String(row.viewer_side || "");
+    const rival = String(row.actor_name || "").trim();
     const { storeName } = activityStoreState(row);
-    const detail = result === "boss_reclaim" ? "매장을 다시 점령했습니다." : `${title} 기록`;
-    return { title, storeName, detail };
+    const copy = (mark, detail) => ({ storeName, mark, detail });
+    if(result === "boss_win"){
+      if(side === "defender") return copy("lost", rival ? `${rival}님에게 자리를 뺏겼어요` : "자리를 뺏겼어요");
+      if(side === "org_defender") return copy("lost", "크루 점령지를 뺏겼어요");
+      if(side === "org_challenger") return copy("crown", rival ? `${rival}님이 점령했어요` : "우리 크루가 점령했어요");
+      return copy("crown", "보스가 됐어요");
+    }
+    if(result === "crew"){
+      if(side === "defender") return copy("shield", rival ? `${rival}님의 도전을 막았어요` : "도전을 막았어요");
+      if(side === "org_defender") return copy("shield", "우리 크루가 도전을 막았어요");
+      if(side === "org_challenger") return copy("lost", "우리 크루가 도전에 졌어요");
+      return copy("lost", "도전했지만 졌어요");
+    }
+    if(result === "boss_visit") return copy("shield", "내 자리를 지켰어요");
+    if(result === "boss_reclaim") return copy("crown", "보스 자리를 이어가요");
+    return copy("lost", "보스에 도전했어요");
+  }
+
+  const ACTIVITY_MARK_SVG = Object.freeze({
+    crown:CROWN_SVG,
+    shield:SEAT_STATE_SVG.shield,
+    lost:SEAT_STATE_SVG.swords,
+    visit:STORE_ACTION_SVG.route
+  });
+
+  function profileActivityLine(item){
+    const row = item.row || {};
+    const isVisit = item.type === "visit";
+    const { storeId, storeDeleted, storeName } = activityStoreState(row);
+    const copy = isVisit ? { storeName, mark:"visit", detail:"방문했어요" } : battleActivityCopy(row);
+    const tag = storeDeleted ? "div" : "button";
+    const attrs = storeDeleted ? 'role="group"' : `type="button" ${isVisit ? "data-visit-store" : "data-activity-store"}="${escapeAttr(storeId)}"`;
+    const time = isVisit ? (row.claimed_at || row.visited_at || row.created_at) : row.created_at;
+    return `
+      <${tag} class="activity-line ${storeDeleted ? "is-deleted-store" : ""}" ${attrs}>
+        <i class="activity-mark is-${copy.mark}" aria-hidden="true">${ACTIVITY_MARK_SVG[copy.mark]}</i>
+        <span><strong>${escapeHtml(copy.storeName)}</strong><small>${escapeHtml(copy.detail)}</small></span>
+        <time>${escapeHtml(formatActivityTime(time))}</time>
+      </${tag}>`;
   }
 
   function renderProfileRecentActivity(limit = 5){
@@ -3568,32 +3613,7 @@
     const allBtn=$("#profileActivityAllBtn");
     if(allBtn) allBtn.classList.toggle("hidden",items.length <= 5);
 
-    box.innerHTML=visible.map(item => {
-      const row=item.row || {};
-      if(item.type === "visit"){
-        const { storeId, storeDeleted, storeName } = activityStoreState(row);
-        const tag = storeDeleted ? "div" : "button";
-        const attrs = storeDeleted ? 'role="group"' : `type="button" data-visit-store="${escapeAttr(storeId)}"`;
-        return `
-          <${tag} class="profile-activity-line ${storeDeleted ? "is-deleted-store" : ""}" ${attrs}>
-            <span class="profile-activity-kind">방문</span>
-            <span class="profile-activity-copy"><strong>${escapeHtml(storeName)}</strong><small>매장을 방문했습니다.</small></span>
-            <time>${escapeHtml(formatActivityTime(row.claimed_at || row.visited_at || row.created_at))}</time>
-          </${tag}>
-        `;
-      }
-      const copy=battleActivityCopy(row);
-      const { storeId, storeDeleted } = activityStoreState(row);
-      const tag = storeDeleted ? "div" : "button";
-      const attrs = storeDeleted ? 'role="group"' : `type="button" data-activity-store="${escapeAttr(storeId)}"`;
-      return `
-        <${tag} class="profile-activity-line ${storeDeleted ? "is-deleted-store" : ""}" ${attrs}>
-          <span class="profile-activity-kind">${escapeHtml(copy.title)}</span>
-          <span class="profile-activity-copy"><strong>${escapeHtml(copy.storeName)}</strong><small>${escapeHtml(copy.detail)}</small></span>
-          <time>${escapeHtml(formatActivityTime(row.created_at))}</time>
-        </${tag}>
-      `;
-    }).join("") || `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`;
+    box.innerHTML=visible.map(profileActivityLine).join("") || `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`;
 
     attachProfileRecentActivityHandlers(box);
   }
@@ -3628,28 +3648,7 @@
 
     body.innerHTML=`
       <div class="profile-activity-all">
-        ${pageItems.length ? pageItems.map(item => {
-          const row=item.row || {};
-          if(item.type === "visit"){
-            const { storeId, storeDeleted, storeName } = activityStoreState(row);
-            const tag = storeDeleted ? "div" : "button";
-            const attrs = storeDeleted ? 'role="group"' : `type="button" data-visit-store="${escapeAttr(storeId)}"`;
-            return `<${tag} class="profile-activity-line ${storeDeleted ? "is-deleted-store" : ""}" ${attrs}>
-              <span class="profile-activity-kind">방문</span>
-              <span class="profile-activity-copy"><strong>${escapeHtml(storeName)}</strong><small>매장을 방문했습니다.</small></span>
-              <time>${escapeHtml(formatActivityTime(row.claimed_at || row.visited_at || row.created_at))}</time>
-            </${tag}>`;
-          }
-          const copy=battleActivityCopy(row);
-          const { storeId, storeDeleted } = activityStoreState(row);
-          const tag = storeDeleted ? "div" : "button";
-          const attrs = storeDeleted ? 'role="group"' : `type="button" data-activity-store="${escapeAttr(storeId)}"`;
-          return `<${tag} class="profile-activity-line ${storeDeleted ? "is-deleted-store" : ""}" ${attrs}>
-            <span class="profile-activity-kind">${escapeHtml(copy.title)}</span>
-            <span class="profile-activity-copy"><strong>${escapeHtml(copy.storeName)}</strong><small>${escapeHtml(copy.detail)}</small></span>
-            <time>${escapeHtml(formatActivityTime(row.created_at))}</time>
-          </${tag}>`;
-        }).join("") : `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`}
+        ${pageItems.length ? pageItems.map(profileActivityLine).join("") : `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`}
       </div>
       ${items.length > PROFILE_ACTIVITY_ALL_PAGE_SIZE ? `
         <nav class="list-pagination profile-activity-pagination" aria-label="전체 활동 페이지">
@@ -3763,7 +3762,7 @@
         detail = actor;
       }else if(result === "boss_reclaim"){
         title = "재점령";
-        detail = "매장을 다시 점령했습니다.";
+        detail = "보스 자리를 이어가요";
       }
 
       if(compact){
@@ -4657,10 +4656,11 @@
   }
 
   function firstCaptureGuideMarkup(){
-    const icon=String(config.first_capture_guide_icon ?? "").trim().slice(0,8);
+    const icon=String(config.first_capture_guide_icon ?? "").trim();
     const title=String(config.first_capture_guide_title ?? "첫 점령 가이드").trim();
     const body=String(config.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.").trim();
-    const content=`${icon ? `<span class="guide-bulb" aria-hidden="true">${escapeHtml(icon)}</span>` : ""}<strong>${escapeHtml(title)}</strong>${body ? `<small>${escapeHtml(body)}</small>` : ""}`;
+    const mark=/^https:\/\//.test(icon) ? `<img src="${escapeAttr(icon)}" alt="" decoding="async" />` : icon ? escapeHtml(icon.slice(0,20)) : CROWN_SVG;
+    const content=`<span class="guide-mark" aria-hidden="true">${mark}</span><strong>${escapeHtml(title)}</strong>${body ? `<small>${escapeHtml(body)}</small>` : ""}`;
     const mode=String(config.first_capture_guide_link_mode || (config.first_capture_guide_post_id ? "internal" : (config.first_capture_guide_link_url ? "external" : "none"))).trim();
     const postId=String(config.first_capture_guide_post_id || "").trim();
     if(mode==="internal" && publicNewsPosts().some(post=>post.id===postId)){
@@ -5922,6 +5922,11 @@
         invitesBox.innerHTML = "";
       }
     }
+  }
+
+  function startCrewFromRank(){
+    if(!playerSession?.authenticated || Number(summary?.active_boss_count || 0) > 0) openOrganizationCreate();
+    else openTab("stores");
   }
 
   function openOrganizationCreate(){

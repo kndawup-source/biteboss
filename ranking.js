@@ -133,6 +133,41 @@
       });
     }
 
+    // Every crew tab opens with my own crew, or with the way to start one.
+    function showMyCrew({ index = -1, crew = null, value = "" } = {}){
+      const box = (0, bridge.$)("#myRankSummary");
+      if(!box) return;
+      const mine = bridge.organization;
+      const id = String(mine?.id || "").trim();
+      if(!id){
+        const ready = bridge.canStartCrew;
+        box.innerHTML = `
+          <span class="my-rank-avatar crew-start-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+          <div class="my-rank-copy">
+            <b>${ready ? "내 크루를 만들어 보세요" : "크루 만들기"}</b>
+            <small>${ready ? "친구와 함께 점령지를 늘려요" : "보스가 되면 열려요"}</small>
+          </div>
+          <button class="crew-start-btn" type="button">${ready ? "만들기" : "매장 보기"}</button>`;
+        box.querySelector(".crew-start-btn")?.addEventListener("click", () => bridge.startCrew());
+        box.classList.remove("hidden");
+        return;
+      }
+      const name = String(crew?.name || crew?.crew_name || mine.name || "내 크루").trim();
+      const avatar = String(crew?.avatar_url || mine.avatar_url || "").trim();
+      const members = Number(crew?.member_count ?? mine.member_count ?? 0);
+      const territories = Number(mine.territory_count ?? crew?.territory_count ?? 0);
+      const place = value || (index >= 0 ? `${index + 1}<i>위</i>` : "순위 없음");
+      const trigger = `class="crew-rank-profile-trigger" data-organization-profile="${(0, bridge.escapeAttr)(id)}" role="button" tabindex="0"`;
+      box.innerHTML = `
+        <strong class="my-rank-position ${!value && index < 0 ? "is-out" : ""}">${place}</strong>
+        <span ${trigger} aria-label="${(0, bridge.escapeAttr)(name)} 크루 프로필 열기">${(0, bridge.bossAvatarMarkup)(avatar, name, "my-rank-avatar")}</span>
+        <div class="my-rank-copy">
+          <b ${trigger}>${(0, bridge.escapeHtml)(name)}</b>
+          <small>${value ? `멤버 ${members}명` : `멤버 ${members}명 · 점령지 ${territories}곳`}</small>
+        </div>`;
+      box.classList.remove("hidden");
+    }
+
     async function loadRank(){
       const box = (0, bridge.$)("#rankList");
       const myBox = (0, bridge.$)("#myRankSummary");
@@ -161,6 +196,7 @@
         if(!isCurrentRequest()) return;
         if(!position){
           commitRankView();
+          showMyCrew();
           box.innerHTML = `<div class="app-state"><strong>위치 권한이 필요합니다.</strong><span>현재 위치를 허용하면 주변 크루 순위를 볼 수 있습니다.</span></div>`;
           return;
         }
@@ -184,6 +220,9 @@
         rows = await hydrateCrewLeaderNames(rows, ["crew_id", "id"]);
         if(!isCurrentRequest()) return;
         if(!commitRankView()) return;
+        const myCrewId = String(bridge.organization?.id || "");
+        const myLocalIndex = myCrewId ? rows.findIndex(row => String(row.crew_id || "") === myCrewId) : -1;
+        showMyCrew({ index:myLocalIndex, crew:rows[myLocalIndex] });
         setRankItems(rows.map((row,index)=>`
             <article class="rank-card local-crew-rank-card">
               <span class="rank-number">${index+1}</span>
@@ -242,36 +281,7 @@
           ? rows.findIndex(row => String(row.id || "").trim() === myOrganizationId)
           : -1;
 
-        if(myBox && myOrganizationId){
-          const me = myOrganizationIndex >= 0 ? rows[myOrganizationIndex] : bridge.organization;
-          const myCrewName = String(me?.name || bridge.organization?.name || "내 크루").trim();
-          const myCrewAvatar = String(me?.avatar_url || bridge.organization?.avatar_url || "").trim();
-          const myCrewLeader = crewLeaderName(me, bridge.organizationMembers)
-            || crewLeaderName(bridge.organization, bridge.organizationMembers)
-            || (bridge.organization?.is_leader ? String(bridge.profile?.nickname || "").trim() : "");
-          const myCrewMembers = Number(me?.member_count ?? bridge.organization?.member_count ?? 0);
-          const myCrewTerritories = Number(me?.territory_count ?? bridge.organization?.territory_count ?? 0);
-
-          myBox.innerHTML=`
-            <strong class="my-rank-position ${myOrganizationIndex < 0 ? "is-out" : ""}">${myOrganizationIndex >= 0 ? `${myOrganizationIndex + 1}<i>위</i>` : "순위 없음"}</strong>
-            <span
-              class="crew-rank-profile-trigger"
-              data-organization-profile="${(0, bridge.escapeAttr)(myOrganizationId)}"
-              role="button"
-              tabindex="0"
-              aria-label="${(0, bridge.escapeAttr)(myCrewName)} 크루 프로필 열기">
-              ${(0, bridge.bossAvatarMarkup)(myCrewAvatar, myCrewName, "my-rank-avatar")}
-            </span>
-            <div class="my-rank-copy">
-              <b
-                class="crew-rank-profile-trigger"
-                data-organization-profile="${(0, bridge.escapeAttr)(myOrganizationId)}"
-                role="button"
-                tabindex="0">${(0, bridge.escapeHtml)(myCrewName)}</b>
-              <small>${(0, bridge.escapeHtml)([myCrewLeader ? `개설자 ${myCrewLeader}` : "", `멤버 ${myCrewMembers}명`, usePeriodRanking ? `활동 ${Number(me?.score || 0)}` : `점령지 ${myCrewTerritories}`].filter(Boolean).join(" · "))}</small>
-            </div>`;
-          myBox.classList.remove("hidden");
-        }
+        showMyCrew({ index:myOrganizationIndex, crew:rows[myOrganizationIndex] });
 
         setRankItems(rows.map((row,index)=>`
           <article class="rank-card organization-rank-card">
@@ -303,6 +313,7 @@
 
       if(requestedRank === "territory"){
         if(!commitRankView()) return;
+        showMyCrew({ value:`${Number(bridge.organization?.territory_count || 0)}<i>곳</i>` });
         (0, bridge.syncTerritoryMapVisibility)();
         (0, bridge.loadTerritoryMap)();
         setRankItems(rows.map((row,index)=>{

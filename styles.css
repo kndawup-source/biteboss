@@ -93,7 +93,6 @@ body.user-app #page-home{position:fixed;inset:0;height:auto;min-height:0;padding
 .grid{display:grid}.grid.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
 
 /* challenge */
-.challenge-page{padding-bottom:14px!important}
 #page-stores,#page-rank{padding-bottom:calc(82px + var(--safe-bottom))}
 #page-rank .inner-page{padding-bottom:14px}
 .takeover-command{display:block;margin:0 0 12px;background:transparent;border:0;box-shadow:none}
@@ -1248,7 +1247,6 @@ body.user-app .page :is(.profile-game-stats .stat-card span,.organization-stats 
 .app-note.is-on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .2s}
 @media(prefers-reduced-motion:reduce){.app-note,.app-note.is-on{transition:none}}
 /* Guide line above the list */
-.challenge-page .game-pulse-item .guide-bulb{display:none}
 .challenge-page .game-pulse-item.is-hot{grid-template-columns:minmax(0,1fr)}
 .challenge-page .game-pulse-item.is-hot :is(strong,small){grid-column:1}
 .store-comment-pinned{padding:2px 6px;border-radius:5px;background:#f0f0f2;color:#55555d;font-weight:600}
@@ -1865,3 +1863,45 @@ body.user-app .page .crew-head .profile-section-title{margin:0}
 .page .crew-actions .crew-secondary-action{width:100%;min-height:48px;border-radius:14px;background:#f4f4f2;font-size:14px}
 .page .crew-actions .crew-secondary-action.hidden{display:none}
 .page .profile-recent-activity-section :is(.activity-empty,.profile-record-empty){margin:0;padding:8px 0 2px;min-height:0;font-size:13px;text-align:left}
+/* first-capture guide: a round mark in front, picture or emoji set by the operator */
+.challenge-page .game-pulse-item.is-guide{grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-content:center}
+.challenge-page .game-pulse-item.is-guide .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;overflow:hidden;background:#111;color:#fff;font-size:23px;line-height:1}
+.challenge-page .game-pulse-item.is-guide .guide-mark:not(:has(svg)){background:#f1f1ef}
+.guide-mark img{width:100%;height:100%;object-fit:cover}
+.guide-mark svg{width:24px;height:24px;fill:currentColor}
+.challenge-page .game-pulse-item.is-guide :is(strong,small){grid-column:2}
+/* activity: a sign, the store, one sentence */
+.activity-line{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 0;background:none;color:#111;text-align:left}
+button.activity-line{cursor:pointer}
+.activity-line+.activity-line{border-top:1px solid var(--row-line,#f0f0ee)}
+.activity-line>span{display:grid;gap:2px;min-width:0}
+.activity-line strong{font-size:15px;line-height:1.4;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+.activity-line small{font-size:13px;line-height:1.45;color:#66666e}
+.activity-line time{color:#77777f;font-size:12px;white-space:nowrap}
+.activity-mark{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#f1f1ef;color:#111}
+.activity-mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.activity-mark.is-crown{background:#111;color:#fff}
+.activity-mark.is-crown svg{fill:currentColor;stroke:none}
+.activity-mark.is-lost{color:var(--accent)}
+.page .profile-recent-activity-section .section-head{margin-bottom:4px}
+/* rank: one line under every name; my crew or the way to start one */
+#page-rank :is(.rank-meta,.my-rank-copy small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-rank .rank-copy{min-width:0}
+body.user-app #page-rank .rank-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-rank .crew-start-mark{display:grid;place-items:center;grid-column:1;grid-row:1;border-radius:50%;background:#2d2c33;color:#fff}
+.crew-start-mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.crew-start-btn{grid-column:3;grid-row:1;min-height:40px;padding:0 16px;border-radius:12px;background:#fff;color:#111;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
+.crew-start-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* wait game */
+.wait-game-start{min-height:44px;margin-top:18px;padding:0 18px;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.takeover-screen:is(.is-playing,[data-status="ready"],[data-status="cancelled"]) .wait-game-start,.takeover-count-wrap:has(.is-final) .wait-game-start{display:none}
+.wait-game{width:100%}
+.wait-game[hidden]{display:none}
+.wait-game canvas{display:block;width:100%;height:170px}
+.wait-game-score{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px;color:#fff;font-size:13px}
+.wait-game-score b{font-size:22px;font-weight:800;letter-spacing:-.03em}
+.wait-game-hint{margin:10px 0 0;color:#fff;font-size:13px;text-align:center;opacity:.8}
+.takeover-screen.is-playing{touch-action:none;user-select:none;-webkit-user-select:none}
+.takeover-screen.is-playing .takeover-count-wrap{align-content:center;gap:14px}
+.takeover-screen.is-playing .takeover-count,.takeover-screen.is-playing .takeover-count.is-final{font-size:64px!important;line-height:1}
+@media(max-height:700px){.wait-game canvas{height:100px}.wait-game-start{margin-top:10px}.takeover-screen.is-playing :is(.takeover-count,.takeover-count.is-final){font-size:40px!important}.takeover-screen.is-playing .takeover-count-wrap{gap:4px;padding:6px 0}.takeover-screen.is-playing .takeover-rival{display:none}.wait-game-hint{margin-top:4px}}

@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.20" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.22" } }
       })
     : null;
 
@@ -429,6 +429,10 @@
     $("#rulesForm")?.addEventListener("submit", saveRules);
     $("#splashForm")?.addEventListener("submit", saveSplash);
     $("#defaultProfileForm")?.addEventListener("submit", saveDefaultProfileImage);
+    $("#firstCaptureGuideIcon")?.addEventListener("input", event => setGuideMark(event.currentTarget.value));
+    $("#firstCaptureGuideFile")?.addEventListener("change", previewGuideFile);
+    $("#firstCaptureGuideMarkReset")?.addEventListener("click", () => setGuideMark(""));
+    $$("[data-guide-emoji]").forEach(button => button.addEventListener("click", () => setGuideMark(button.dataset.guideEmoji)));
     $("#homeCopyForm")?.addEventListener("submit", saveHomeCopy);
     $("#firstCaptureGuideForm")?.addEventListener("submit", saveFirstCaptureGuide);
     $("#firstCaptureGuideLinkMode")?.addEventListener("change", syncFirstCaptureGuideLinkFields);
@@ -1977,7 +1981,7 @@
     if($("#homeSecondaryCta")) $("#homeSecondaryCta").value = secondary;
 
     if($("#firstCaptureGuideEnabled")) $("#firstCaptureGuideEnabled").value = String(appConfig.first_capture_guide_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
-    if($("#firstCaptureGuideIcon")) $("#firstCaptureGuideIcon").value = String(appConfig.first_capture_guide_icon ?? "");
+    setGuideMark(String(appConfig.first_capture_guide_icon ?? ""));
     if($("#firstCaptureGuideTitle")) $("#firstCaptureGuideTitle").value = String(appConfig.first_capture_guide_title ?? "첫 점령 가이드");
     if($("#firstCaptureGuideBody")) $("#firstCaptureGuideBody").value = String(appConfig.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.");
     if($("#firstCaptureGuideLinkUrl")) $("#firstCaptureGuideLinkUrl").value = String(appConfig.first_capture_guide_link_url ?? "");
@@ -2346,12 +2350,51 @@
     }catch(error){ console.warn(error); setStatusText($("#newsStatus"),"삭제에 실패했습니다."); }
   }
 
+  // The mark in front of the notice: "" (crown), an emoji, or the address of an uploaded picture.
+  let guideMark="";
+  let guideMarkPreviewUrl="";
+
+  function paintGuideMark(source){
+    const box=$("#firstCaptureGuideMark");
+    if(!box) return;
+    box.classList.toggle("is-default",!source);
+    box.innerHTML=!source
+      ? '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'
+      : /^(https:|blob:)/.test(source) ? `<img src="${escapeAttr(source)}" alt="" />` : escapeHtml(source);
+  }
+
+  function setGuideMark(value){
+    guideMark=String(value || "").trim();
+    const isPicture=/^https:\/\//.test(guideMark);
+    if($("#firstCaptureGuideIcon")) $("#firstCaptureGuideIcon").value=isPicture ? "" : guideMark;
+    if($("#firstCaptureGuideFile")) $("#firstCaptureGuideFile").value="";
+    paintGuideMark(guideMark);
+  }
+
+  function previewGuideFile(event){
+    const file=event.currentTarget?.files?.[0];
+    if(guideMarkPreviewUrl) URL.revokeObjectURL(guideMarkPreviewUrl);
+    guideMarkPreviewUrl=file ? URL.createObjectURL(file) : "";
+    if(file && $("#firstCaptureGuideIcon")) $("#firstCaptureGuideIcon").value="";
+    paintGuideMark(guideMarkPreviewUrl || guideMark);
+  }
+
+  async function uploadGuideMark(file){
+    const blob=await imageFileToJpegBlob(file,360,360,0.9);
+    const path=`public/guide-mark-${Date.now()}.jpg`;
+    const { error }=await adminSb.storage.from("biteboss-assets").upload(path,blob,{ upsert:false, contentType:"image/jpeg", cacheControl:"31536000" });
+    if(error) throw error;
+    const url=String(adminSb.storage.from("biteboss-assets").getPublicUrl(path).data?.publicUrl || "").trim();
+    if(!url) throw new Error("GUIDE_MARK_URL_MISSING");
+    return url;
+  }
+
   async function saveFirstCaptureGuide(event){
     event.preventDefault();
     const status=$("#firstCaptureGuideStatus");
     const button=event.currentTarget?.querySelector('button[type="submit"]');
     const enabled=$("#firstCaptureGuideEnabled")?.value !== "false";
-    const icon=String($("#firstCaptureGuideIcon")?.value ?? "").trim().slice(0,8);
+    const guideFile=$("#firstCaptureGuideFile")?.files?.[0] || null;
     const title=String($("#firstCaptureGuideTitle")?.value ?? "").trim().slice(0,40);
     const body=String($("#firstCaptureGuideBody")?.value ?? "").trim().slice(0,100);
     const linkMode=String($("#firstCaptureGuideLinkMode")?.value || "none");
@@ -2383,7 +2426,6 @@
     const now=new Date().toISOString();
     const rows=[
       { key:"first_capture_guide_enabled", value:enabled, updated_by:session.user.id, updated_at:now },
-      { key:"first_capture_guide_icon", value:icon, updated_by:session.user.id, updated_at:now },
       { key:"first_capture_guide_title", value:title, updated_by:session.user.id, updated_at:now },
       { key:"first_capture_guide_body", value:body, updated_by:session.user.id, updated_at:now },
       { key:"first_capture_guide_link_mode", value:linkMode, updated_by:session.user.id, updated_at:now },
@@ -2392,8 +2434,11 @@
     ];
 
     try{
+      if(guideFile) guideMark=await uploadGuideMark(guideFile);
+      rows.push({ key:"first_capture_guide_icon", value:guideMark, updated_by:session.user.id, updated_at:now });
       await secureAdminConfigUpsert(rows);
       rows.forEach(row=>{ appConfig[row.key]=row.value; });
+      setGuideMark(guideMark);
       if(status) status.textContent="저장되었습니다.";
     }catch(error){
       console.warn(error);

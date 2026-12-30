@@ -175,3 +175,15 @@ body.admin-app #adminApp :is(.admin-page-body,.admin-page){row-gap:0}
 body.admin-app #adminApp .admin-page .admin-section-card.admin-collapsible,body.admin-app #adminApp .admin-page .admin-section-card:has(>.admin-collapsible:only-child){padding-top:10px!important;padding-bottom:10px!important}
 body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *){border-bottom:0}
 @media(max-width:899px){body.admin-app .admin-side{display:flow-root}body.admin-app .admin-main .admin-page-head{margin-top:0}}
+/* 앱 공지 앞 그림 */
+.guide-mark-field{display:grid;grid-template-columns:64px minmax(0,1fr);gap:16px;margin:0;padding:0;border:0}
+.guide-mark-field legend{margin-bottom:8px;padding:0;font-size:14px;font-weight:600}
+.guide-mark-preview{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;overflow:hidden;background:#f1f1ef;font-size:32px;line-height:1}
+.guide-mark-preview.is-default{background:#111;color:#fff}
+.guide-mark-preview svg{width:34px;height:34px;fill:currentColor}
+.guide-mark-preview img{width:100%;height:100%;object-fit:cover}
+.guide-mark-inputs{display:grid;gap:14px;justify-items:start;min-width:0}
+.guide-mark-inputs label{width:100%}
+.guide-mark-picks{display:flex;flex-wrap:wrap;gap:6px}
+.guide-mark-picks button{width:44px;height:44px;border-radius:12px;background:var(--console-soft);font-size:21px;cursor:pointer}
+
