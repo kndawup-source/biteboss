@@ -1147,7 +1147,7 @@
       const myNickname = String(bridge.profile?.nickname || data?.boss_nickname || "").trim();
       const previousBoss = storeBossLabel(store);
       (0, bridge.openModal)("점령 완료", victoryMarkup({
-        title:"이제 내가 보스",
+        title:"점령 완료",
         storeName,
         me:myFace(),
         rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : "",

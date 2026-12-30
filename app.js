@@ -694,6 +694,11 @@
         await openStoreDetail(resolvedStoreRoute.id,{historyMode:"replace",fromRoute:true});
       }
     }
+    const sharedStoreId=String(new URLSearchParams(location.search).get("store") || "").trim();
+    if(!initialStoreRoute && /^[0-9a-f-]{36}$/i.test(sharedStoreId)){
+      history.replaceState(history.state,"",location.pathname);
+      await openStoreDetail(sharedStoreId,{historyMode:"replace"});
+    }
 
     const initialPositionPromise = getPositionSafe(false, {
       timeout:RUNTIME.initialLocationTimeoutMs,
@@ -1807,6 +1812,12 @@
   }
 
 
+  // The server reports the distance to the store; what is left is the part outside the capture radius.
+  function metersToGo(presence){
+    const radius = Number(presence?.radius_m || config.gps_radius_m || 50);
+    return Math.max(1, Math.ceil(Number(presence?.distance_m || 0) - radius));
+  }
+
   function storeCard(store){
     const roleState = storeRoleMap.get(String(store.id)) || {};
     const managedByMe = isMyManagedStore(store);
@@ -1841,13 +1852,14 @@
       if(captureCooldownActive()){
         status = "";
       }else if(["tracking","grace"].includes(String(presence?.status || "")) && String(presence?.mode || "") === "reclaim"){
-        status = `자동 재점령 확인 중 · ${formatPresenceSeconds(remainingSeconds)} 남음`;
+        status = `재점령 확인 중 · ${formatPresenceSeconds(remainingSeconds)} 남음`;
       }else if(presence?.status === "outside"){
-        status = `${Math.round(Number(presence.distance_m || 0))}m · ${Math.max(1, Number(config.gps_radius_m || 50))}m 안에서 재점령 확인`;
+        // Still counting down: walking there changes nothing yet, so show the time instead.
+        status = reclaimAt && getOwnStoreReclaimRemainingSeconds(reclaimAt) > 0 ? storeReclaimLine(reclaimAt) : `${metersToGo(presence)}m 더 가까이 가면 재점령`;
       }else if(presence?.status === "low_accuracy"){
-        status = "재점령 GPS 정확도 확인 중";
+        status = "GPS 정확도 확인 중";
       }else if(reclaimAt){
-        status = `재점령 ${formatOwnStoreReclaim(reclaimAt)}`;
+        status = storeReclaimLine(reclaimAt);
       }else{
         // Protected state is folded into the metadata line so store cards stay compact.
         status = "";
@@ -1858,7 +1870,7 @@
     }else if(presence?.status === "tracking"){
       status = "자동 점령 진행 중";
     }else if(presence?.status === "outside"){
-      status = `${Math.round(Number(presence.distance_m || 0))}m 더 가까이 가면 자동 시작`;
+      status = `${metersToGo(presence)}m 더 가까이 가면 자동 시작`;
     }else if(presence?.status === "low_accuracy"){
       status = "GPS 정확도 확인 중";
     }
@@ -1885,7 +1897,7 @@
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${ownedByMe ? "내가 보스" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
+            ${details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
             ${status ? `<div class="store-card-status ${protectedNow ? "is-protected" : ""}" ${ownedByMe && reclaimAt && !presence?.status ? `data-store-reclaim-at="${escapeAttr(reclaimAt)}"` : ""}>${escapeHtml(status)}</div>` : ""}
           </div>
         </div>
@@ -2115,7 +2127,7 @@
     const availableAt = reclaim?.is_boss ? String(reclaim.available_at || "").trim() : "";
 
     card.classList.toggle("is-unavailable", !availableAt);
-    if(label) label.textContent = availableAt ? "재점령 가능까지" : "재점령";
+    if(label) label.textContent = getOwnStoreReclaimRemainingSeconds(availableAt) > 0 ? "재점령까지" : "재점령";
     if(value){
       value.id = availableAt ? "ownerReclaimCountdown" : "";
       if(availableAt){
@@ -2128,7 +2140,7 @@
     }
     if(note){
       note.textContent = availableAt
-        ? (reclaim?.eligible ? "재방문 시 자동 재점령" : "시간 종료 후 재방문 시 자동 재점령")
+        ? (reclaim?.eligible ? "매장에 가면 자동으로 진행" : "시간이 지난 뒤 매장에 가면 진행")
         : "현재 점령 상태를 확인할 수 없습니다.";
     }
     startOwnerReclaimCountdown();
@@ -2157,7 +2169,7 @@
       if(label) label.textContent = "재점령 확인";
       value.textContent = formatPresenceSeconds(remaining);
       delete value.dataset.reclaimAt;
-      if(note) note.textContent = "현재 위치를 유지하면 자동 재점령됩니다.";
+      if(note) note.textContent = "이 자리에 머물러 주세요.";
       card.classList.remove("is-unavailable");
       return;
     }
@@ -2392,35 +2404,7 @@
       && (Date.now() - storeCreatedAt) < NEW_STORE_WINDOW_MS;
     const reclaimAvailable = isBoss && reclaim?.eligible !== false && Number(reclaim?.remaining_seconds || 0) <= 0;
 
-    const relationshipBadge = wasPastBoss
-      ? {label:"과거 점령지",cls:"history"}
-      : isBoss
-        ? {label:hasVisitHistory ? "재방문" : "첫 점령",cls:"history"}
-        : hasVisitHistory
-          ? {label:"방문 이력",cls:"history"}
-          : {label:"첫 방문",cls:"history"};
-
-    const opportunityBadge = isNewStore
-      ? {label:"신규 매장",cls:"new"}
-      : isBoss
-        ? {label:reclaimAvailable ? "재점령 가능" : "재점령 대기",cls:reclaimAvailable ? "open" : "history"}
-        : canChallenge
-          ? {label:"도전 가능",cls:"open"}
-          : protectedNow
-            ? {label:"도전 대기",cls:"history"}
-            : cooldownNow || globalCaptureCooldownNow
-              ? {label:"대기 중",cls:"history"}
-              : bossExists
-                ? {label:"도전 준비",cls:"history"}
-                : {label:"첫 점령 가능",cls:"open"};
-
     const defaultBossPassEligible = !isPartner && (isBoss || isCrew);
-
-    const detailBadges=[
-      relationshipBadge,
-      opportunityBadge,
-      offers.length ? {label:"혜택",cls:"benefit"} : null
-    ].filter(Boolean);
 
     const offersHtml = isPartner ? `
       <section class="store-detail-section partner-benefits">
@@ -2553,12 +2537,6 @@
     const arenaCrew = String(arena.current_crew_name || "");
     const arenaCrewTerritory = Math.max(0, Number(arena.current_crew_territory || 0));
 
-    const historyHtml = history.length ? `
-      <section class="store-detail-section conquest-history">
-        <h4>점령 히스토리</h4>
-        <div class="conquest-history-list">${history.slice(0,8).map((row,index)=>`<div><span>${index===0 && !row.ended_at ? "지금" : formatDate(row.started_at)}</span><strong>${escapeHtml(row.boss_nickname||"보스")}</strong><small>${row.ended_at ? `${Number(row.hours||0).toFixed(1)}h` : "점령 중"}</small></div>`).join("")}</div>
-      </section>` : "";
-
     const impactVisits = Math.max(0, Number(publicGrowth.visits || 0));
     const impactUnique = Math.max(0, Number(publicGrowth.unique_visitors || 0));
     const impactRepeat = Math.max(0, Number(publicGrowth.repeat_visitors || 0));
@@ -2618,13 +2596,13 @@
                 : "점령 유지 중")}</small>
           </article>
           ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
-            <span>재점령 가능까지</span>
+            <span>${getOwnStoreReclaimRemainingSeconds(reclaimAvailableAt) > 0 ? "재점령까지" : "재점령"}</span>
             <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
-            <small>${reclaim?.eligible ? "재방문 시 자동 재점령" : "시간 종료 후 재방문 시 자동 재점령"}</small>
+            <small>${reclaim?.eligible ? "매장에 가면 자동으로 진행" : "시간이 지난 뒤 매장에 가면 진행"}</small>
           </article>` : `<article class="owner-store-reclaim is-unavailable">
             <span>재점령</span>
             <strong>—</strong>
-            <small>재점령 시간은 자동으로 갱신됩니다.</small>
+            <small>시간을 확인하고 있어요</small>
           </article>`)}
         </div>
       </section>
@@ -2650,98 +2628,66 @@
     const body = $("#modalBody");
     if(!body) return;
 
-    body.innerHTML = `
-      <div class="store-detail">
-        <div class="store-bar">
-          <strong aria-hidden="true">${escapeHtml(store.name || "매장")}</strong>
-          ${isPartner ? `<button id="detailShare" type="button" aria-label="매장 공유"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5 12 3.5l4 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg></button>` : ""}
-          <button id="detailClose" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-        </div>
-        <header class="store-detail-head compact-store-head store-detail-identity">
-          <div class="store-detail-primary-identity">
-            ${storeAvatarMarkup(store.photo_url || "", store.name || "매장", "store-detail-avatar")}
-            <div class="store-detail-identity-copy">
-              <strong>${escapeHtml(store.name || "매장")}</strong>
-              ${detailLine ? `<p>${escapeHtml(detailLine)}</p>` : ""}
-              ${businessInfo.status ? `<p class="store-detail-open${businessInfo.status.startsWith("영업 중") || businessInfo.status === "24시간 영업" ? " is-open" : ""}">${escapeHtml(businessInfo.status)}</p>` : ""}
+    // One screen for the essentials; everything else waits behind a tab.
+    const seatState = managedByMe || seatIsMine ? ""
+      : protectedNow ? `보호 ${formatRemaining(protectionUntil)}` : cooldownNow || globalCaptureCooldownNow ? "대기 중" : "도전 가능";
+    const mapPoint = normalizeStoreCoordinates(store);
+    const mainChannel = socialChannels.find(item => item.label === "Instagram") || socialChannels[0] || null;
+    const quick = [
+      store.phone ? `<a href="tel:${escapeAttr(String(store.phone).replace(/[^0-9+]/g,""))}">${STORE_ACTION_SVG.phone}<span>전화</span></a>` : "",
+      mapPoint ? `<a href="https://map.kakao.com/link/to/${encodeURIComponent(String(store.name || "매장").replace(/,/g," "))},${mapPoint.latitude},${mapPoint.longitude}" target="_blank" rel="noopener noreferrer">${STORE_ACTION_SVG.route}<span>길찾기</span></a>` : "",
+      `<button id="detailShare" type="button">${STORE_ACTION_SVG.share}<span>공유</span></button>`,
+      mainChannel ? `<a href="${escapeAttr(mainChannel.url)}" target="_blank" rel="noopener noreferrer">${STORE_ACTION_SVG.link}<span>${mainChannel.label === "Instagram" ? "인스타그램" : mainChannel.label === "웹사이트" ? "홈페이지" : escapeHtml(mainChannel.label)}</span></a>` : ""
+    ].filter(Boolean);
+    const statRow = (label, value, note = "") => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>${note ? `<small>${escapeHtml(note)}</small>` : ""}</div>`;
+    const hoursText = hours => `${hours.toFixed(hours < 10 ? 1 : 0)}시간`;
+    const recordHtml = `
+          <section class="store-detail-section">
+            <h4>지금 보스</h4>
+            <div class="store-more-stats">
+              ${bossExists ? statRow("보스", bossName || "보스", `Lv ${bossLevel}`) + statRow("방어력", String(bossDefense), defenseState) + statRow("크루", bossOrganizationName || arenaCrew || "없음", arenaCrew && arenaCrewTerritory ? `점령지 ${arenaCrewTerritory}개` : "") : statRow("보스", "아직 없음")}
+              ${arenaLongestHours ? statRow("최장 점령", arenaLongestBoss, hoursText(arenaLongestHours)) : ""}
             </div>
-          </div>
-          ${keywordsHtml}
-          ${detailBadges.length ? `
-            <div class="store-detail-status">
-              ${detailBadges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}
-            </div>` : ""}
-          <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
-            ${bossMarkMarkup(seat)}
-            <span><small>${bossExists ? "현재 보스" : "미점령"}</small><strong>${seatIsMine ? "내가 보스예요" : bossExists ? escapeHtml(storeBossName(seat)) : "아직 보스가 없어요"}</strong></span>
-          </div>
-        </header>
-
-        ${gallery}
-        ${videoHtml}
-
-        ${managedStoreHtml}
-        ${ownerStatusHtml}
-
-        ${noticeHtml}
-        ${offersHtml}
-        ${featuredMenuHtml}
-        ${menuHtml}
-        ${introHtml}
-        ${storeInfoHtml}
-        ${facilitiesHtml}
-
+          </section>
+          <section class="store-detail-section">
+            <h4>최근 30일</h4>
+            <div class="store-figures">
+              <div><strong>${Math.max(arenaMonthVisits, impactVisits)}</strong><span>방문</span></div>
+              <div><strong>${impactUnique}</strong><span>손님</span></div>
+              <div><strong>${impactRepeat}</strong><span>재방문</span></div>
+              <div><strong>${impactChallengers}</strong><span>도전</span></div>
+            </div>
+          </section>
+          ${history.length ? `
+          <section class="store-detail-section">
+            <h4>역대 보스</h4>
+            <div class="store-more-stats">
+              ${history.slice(0,8).map(row => statRow(row.boss_nickname || "보스", row.ended_at ? hoursText(Number(row.hours || 0)) : "점령 중", formatDate(row.started_at))).join("")}
+            </div>
+          </section>` : ""}`;
+    const tabs = [
+      {id:"info", label:"정보", html:`
+          ${noticeHtml}
+          ${introHtml}
+          ${storeInfoHtml}
+          ${facilitiesHtml}
         <section class="store-detail-section store-detail-location" aria-label="매장 위치">
           <h4>위치</h4>
           ${address ? `<p class="store-detail-address">${escapeHtml(address)}</p>` : ""}
           <div class="store-detail-map-section"><div id="storeDetailMap" class="store-detail-map" aria-label="${escapeAttr(store.name || "매장")} 지도"></div></div>
         </section>
 
-        ${nearbyHtml}
-
-        <details class="store-more">
-          <summary class="store-more-toggle">
-            <span class="store-more-label store-more-label-open">상세 정보 보기</span>
-            <span class="store-more-label store-more-label-close">상세 정보 닫기</span>
-            <b aria-hidden="true">
-              <span class="store-more-icon-open">+</span>
-              <span class="store-more-icon-close">−</span>
-            </b>
-          </summary>
-          <div class="store-more-body">
-            ${bossExists ? `
-              <section class="store-more-stats">
-                <div><span>점령자</span><strong>${escapeHtml(bossName || "보스")}</strong></div>
-                <div><span>레벨</span><strong>Lv ${bossLevel}</strong><small>보너스 +${bossLevelBonus}</small></div>
-                <div><span>방어력</span><strong>${bossDefense}</strong><small>${escapeHtml(defenseState)}</small></div>
-                <div><span>크루</span><strong>${escapeHtml(bossOrganizationName || "없음")}</strong></div>
-              </section>` : ""}
-
-            <section class="store-detail-subsection">
-              <div class="subsection-title">현재 점령</div>
-              <div class="store-more-stats arena-mini">
-                <div><span>최장 점령</span><strong>${escapeHtml(arenaLongestBoss)}</strong><small>${arenaLongestHours ? `${arenaLongestHours.toFixed(arenaLongestHours < 10 ? 1 : 0)}시간` : "—"}</small></div>
-                <div><span>오늘 도전자</span><strong>${arenaTodayChallengers}</strong></div>
-                <div><span>30일 방문</span><strong>${arenaMonthVisits}</strong></div>
-                <div><span>크루 점령지</span><strong>${arenaCrew ? `${arenaCrewTerritory}개` : "—"}</strong></div>
-              </div>
-              ${arenaCrew ? `<p class="detail-note">${escapeHtml(arenaCrew)}</p>` : ""}
-            </section>
-
-            <section class="store-detail-subsection">
-              <div class="subsection-title">최근 30일 기록</div>
-              <div class="store-more-stats">
-                <div><span>방문</span><strong>${impactVisits}</strong></div>
-                <div><span>사용자</span><strong>${impactUnique}</strong></div>
-                <div><span>재방문</span><strong>${impactRepeat}</strong></div>
-                <div><span>도전</span><strong>${impactChallengers}</strong></div>
-              </div>
-              ${impactShares ? `<p class="detail-note">최근 30일 공유 ${impactShares}회</p>` : ""}
-            </section>
-
+          ${nearbyHtml}
+          ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장인가요? 알려주기</button>`}
+        ${ownerClaimHtml ? `
+          <div class="store-owner-entry">
+            <p class="store-owner-entry-copy">이 매장의 관리자이신가요? 매장을 인증하면 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
+            ${ownerClaimHtml}
           </div>
-        </details>
-
+        ` : ""}`},
+      menu.length ? {id:"menu", label:"메뉴", html:`${featuredMenuHtml}${menuHtml}`} : null,
+      {id:"record", label:"기록", html:recordHtml},
+      {id:"talk", label:"한마디", html:`
         <section class="store-comments" data-store-comments="${escapeAttr(store.id)}" aria-label="매장 한마디">
           ${playerSession?.authenticated ? `
             <form class="store-comment-form" data-store-comment-form="${escapeAttr(store.id)}">
@@ -2761,22 +2707,46 @@
             <div class="app-state">한마디를 불러오는 중…</div>
           </div>
           <nav class="list-pagination store-comment-pagination hidden" data-store-comment-pagination aria-label="한마디 페이지"></nav>
-        </section>
+        </section>`}
+    ].filter(Boolean);
+    if(storeDetailTab.id !== String(store.id)) storeDetailTab = {id:String(store.id), tab:"info"};
+    const activeTab = tabs.some(item => item.id === storeDetailTab.tab) ? storeDetailTab.tab : "info";
 
-        ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장인가요? 알려주기</button>`}
-
-        ${ownerClaimHtml ? `
-          <div class="store-owner-entry">
-            <p class="store-owner-entry-copy">이 매장의 관리자이신가요? 매장을 인증하면 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
-            ${ownerClaimHtml}
+    body.innerHTML = `
+      <div class="store-detail">
+        <div class="store-bar">
+          <strong aria-hidden="true">${escapeHtml(store.name || "매장")}</strong>
+          <button id="detailClose" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+        ${gallery}
+        <header class="store-detail-head compact-store-head store-detail-identity">
+          <div class="store-detail-identity-copy">
+            <strong>${escapeHtml(store.name || "매장")}</strong>
+            ${detailLine ? `<p>${escapeHtml(detailLine)}</p>` : ""}
+            ${businessInfo.status ? `<p class="store-detail-open${businessInfo.status.startsWith("영업 중") || businessInfo.status === "24시간 영업" ? " is-open" : ""}">${escapeHtml(businessInfo.status)}</p>` : ""}
           </div>
-        ` : ""}
+          ${keywordsHtml}
+          <nav class="store-quick" aria-label="매장 바로가기">${quick.join("")}</nav>
+          <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}">
+            ${bossMarkMarkup(seat)}
+            <span class="boss-strip-copy"><small>${seatIsMine ? "내 점령지" : bossExists ? "현재 보스" : "미점령"}</small><strong>${bossExists ? escapeHtml(storeBossName(seat)) : "아직 보스가 없어요"}</strong></span>
+            ${seatState ? `<em>${escapeHtml(seatState)}</em>` : ""}
+          </div>
+        </header>
+        ${managedStoreHtml}
+        ${ownerStatusHtml}
+        ${offersHtml}
+        ${videoHtml}
+        <div class="store-tabs" role="tablist" aria-label="매장 상세">
+          ${tabs.map(item => `<button type="button" role="tab" id="storeTab-${item.id}" data-store-tab="${item.id}" aria-controls="storePanel-${item.id}" aria-selected="${item.id === activeTab}" tabindex="${item.id === activeTab ? 0 : -1}">${item.label}</button>`).join("")}
+        </div>
+        ${tabs.map(item => `<div class="store-panel" role="tabpanel" id="storePanel-${item.id}" data-store-panel="${item.id}" aria-labelledby="storeTab-${item.id}"${item.id === activeTab ? "" : " hidden"}>${item.html}</div>`).join("")}
 
         ${action ? `<div class="store-detail-bottom-action">${action}</div>` : ""}
       </div>
     `;
 
-    bindStoreDetailChrome(body, store);
+    bindStoreDetailChrome(body, store, String(data.seo?.slug || store.seo_slug || "").trim());
     void renderStoreDetailMap(store);
     bindStoreDetailPhotoGallery(body);
     bindStoreComments(store.id);
@@ -2866,28 +2836,64 @@
             const meta=escapeHtml([categoryLabel(item.category),formatDistance(Math.round(distance))].filter(Boolean).join(" · "));
             return `<button type="button" data-nearby-store="${escapeAttr(item.id)}">
               ${cards ? `<img src="${escapeAttr(item.photo_url)}" alt="" loading="lazy" decoding="async"/>` : bossMarkMarkup(item)}
-              <span><strong>${escapeHtml(item.name || "매장")}</strong><small>${boss || mine ? `<b class="store-card-boss${mine ? " is-mine" : ""}">${mine ? "내가 보스" : escapeHtml(boss)}</b> · ` : ""}${meta}</small></span>
+              <span><strong>${escapeHtml(item.name || "매장")}</strong><small>${boss || mine ? `<b class="store-card-boss${mine ? " is-mine" : ""}">${mine ? "내 점령지" : escapeHtml(boss)}</b> · ` : ""}${meta}</small></span>
             </button>`;
           }).join("")}
         </div>
       </section>`;
   }
 
-  async function shareStoreDetail(store){
-    const url=new URL(partnerStorePath(store),OFFICIAL_SITE_ORIGIN).href;
+  // Partner stores have their own page (/store/schwabing); every other store opens by id.
+  function storeShareUrl(store, seoSlug=""){
+    const path=String(store?.partnership_status || "")==="partnered" ? partnerStorePath(store,seoSlug) : "";
+    return `${OFFICIAL_SITE_ORIGIN}${path || `/stores?store=${encodeURIComponent(String(store?.id || ""))}`}`;
+  }
+
+  async function shareStoreDetail(store, seoSlug=""){
+    const url=storeShareUrl(store,seoSlug), name=String(store.name || "매장"), address=String(store.address || "").trim();
     try{
-      if(navigator.share){ await navigator.share({title:`${store.name || "매장"} | BiteBoss`,url}); return; }
-      await navigator.clipboard.writeText(url);
+      if(navigator.share){ await navigator.share({title:name,text:[name,address].filter(Boolean).join("\n"),url}); return; }
+      await navigator.clipboard.writeText([name,address,url].filter(Boolean).join("\n"));
       toast("매장 주소를 복사했습니다.");
     }catch(error){
-      if(error?.name!=="AbortError") toast("공유하지 못했습니다. 주소창의 주소를 복사해 주세요.");
+      if(error?.name!=="AbortError") toast("공유하지 못했습니다. 다시 시도해 주세요.");
     }
   }
 
   let storeBarObserver=null;
-  function bindStoreDetailChrome(body, store){
+  let storeDetailTab={id:"",tab:"info"};
+  const STORE_ACTION_SVG=Object.freeze({
+    phone:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z"/></svg>',
+    route:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>',
+    share:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.500 12 3.500l4 4M5 12v7a1.500 1.500 0 0 0 1.500 1.500h11A1.500 1.500 0 0 0 19 19v-7"/></svg>',
+    link:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c2.500 2.400 3.600 5.200 3.600 8.500s-1.100 6.100-3.600 8.500c-2.500-2.400-3.600-5.200-3.600-8.500s1.100-6.100 3.600-8.500z"/></svg>'
+  });
+  function bindStoreDetailChrome(body, store, seoSlug=""){
     $("#detailClose")?.addEventListener("click",()=>closeModal());
-    $("#detailShare")?.addEventListener("click",()=>void shareStoreDetail(store));
+    $("#detailShare")?.addEventListener("click",()=>void shareStoreDetail(store,seoSlug));
+    const tabButtons=[...body.querySelectorAll("[data-store-tab]")];
+    const showTab=(id,focus=false)=>{
+      storeDetailTab={id:String(store.id),tab:id};
+      tabButtons.forEach(button=>{
+        const on=button.dataset.storeTab===id;
+        button.setAttribute("aria-selected",String(on));
+        button.tabIndex=on ? 0 : -1;
+        if(on && focus) button.focus({preventScroll:true});
+      });
+      body.querySelectorAll("[data-store-panel]").forEach(panel=>{ panel.hidden=panel.dataset.storePanel!==id; });
+      // Keep the tabs in place when a shorter panel replaces a longer one.
+      const card=body.closest(".modal-card"), row=body.querySelector(".store-tabs");
+      if(card && row && row.getBoundingClientRect().top<=card.getBoundingClientRect().top+53) row.previousElementSibling?.scrollIntoView({block:"end"});
+    };
+    tabButtons.forEach((button,index)=>{
+      button.addEventListener("click",()=>showTab(button.dataset.storeTab));
+      button.addEventListener("keydown",event=>{
+        const step=event.key==="ArrowRight" ? 1 : event.key==="ArrowLeft" ? -1 : 0;
+        if(!step) return;
+        event.preventDefault();
+        showTab(tabButtons[(index+step+tabButtons.length)%tabButtons.length].dataset.storeTab,true);
+      });
+    });
     storeBarObserver?.disconnect();
     const bar=body.querySelector(".store-bar"), name=body.querySelector(".store-detail-identity-copy>strong");
     if(bar && name && "IntersectionObserver" in window){
@@ -3357,7 +3363,7 @@
     const storeName=String(store?.name||"매장").trim();
     const place=[store?.city,store?.district].filter(Boolean).join(" ");
     const owner=String(bossName||"").trim();
-    const headline=isBoss ? "이제 내가 보스" : owner ? "지금 보스는" : "보스를 기다리는 중";
+    const headline=isBoss ? "점령 완료" : owner ? "지금 보스는" : "보스를 기다리는 중";
     const dateText=new Intl.DateTimeFormat("ko-KR",{year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date());
     const family='"BiteBoss Sans",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
     try{ await document.fonts?.load?.(`800 120px ${family}`, headline+owner+storeName+place+dateText+"BiteBoss"); }catch{}
@@ -4929,6 +4935,13 @@
   }
 
 
+  // One phrase per state: "재점령까지 02:10:11", then "지금 재점령 가능".
+  function storeReclaimLine(availableAt){
+    const remaining = getOwnStoreReclaimRemainingSeconds(availableAt);
+    if(remaining === null) return "";
+    return remaining > 0 ? `재점령까지 ${formatOwnStoreReclaim(availableAt)}` : "지금 재점령 가능";
+  }
+
   function updateStoreListReclaimCountdowns(){
     let active = false;
     const captureCooldownNow = captureCooldownActive();
@@ -4941,7 +4954,7 @@
       const availableAt = String(node.dataset.storeReclaimAt || "").trim();
       if(!availableAt) return;
       const remaining = getOwnStoreReclaimRemainingSeconds(availableAt);
-      node.textContent = `재점령 ${formatOwnStoreReclaim(availableAt)}`;
+      node.textContent = storeReclaimLine(availableAt);
       if(remaining !== null && remaining > 0) active = true;
     });
     if(!active) storeListReclaimTimer = clearIntervalRef(storeListReclaimTimer);
@@ -8357,7 +8370,7 @@
       const label = card?.querySelector("span");
       const note = card?.querySelector("small");
       if(label) label.textContent = "재점령";
-      if(note) note.textContent = "매장에 다시 방문하면 자동 재점령됩니다.";
+      if(note) note.textContent = "매장에 가면 자동으로 진행";
       storeReclaimTimer = clearIntervalRef(storeReclaimTimer);
       return false;
     }
