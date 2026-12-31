@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.67" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.68" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.67"></script>
-  <script src="/vendor/supabase.js?v=1.0.67" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.67"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.67" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.67" />
+  <script src="./app-config.js?v=1.0.68"></script>
+  <script src="/vendor/supabase.js?v=1.0.68" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.68"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.68" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.68" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -78,7 +78,10 @@
     <section class="store-admin-page active" id="store-admin-overview">
       <div class="store-admin-head simple-head">
         <h2>매장 현황</h2>
-        <select id="storeImpactDays" class="input impact-period" aria-label="통계 기간"><option value="7">7일</option><option value="30" selected>30일</option><option value="90">90일</option></select>
+        <div class="head-tools">
+          <select id="storeImpactDays" class="input impact-period" aria-label="통계 기간"><option value="7">7일</option><option value="30" selected>30일</option><option value="90">90일</option></select>
+          <button id="storeImpactRefresh" class="head-refresh" type="button" aria-label="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19.2 3.8v4h-4"/></svg></button>
+        </div>
       </div>
 
       <section class="home-visits" aria-label="방문">
@@ -104,21 +107,30 @@
         <button id="quickPhotoBtn" class="secondary-btn" type="button">사진 추가</button>
       </section>
 
+      <button id="storeReportOpen" class="home-report" type="button">
+        <i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 19.5v-6M12 19.5v-15M18 19.5v-10"/></svg></i>
+        <strong>월별 보고서</strong>
+        <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+      </button>
+
       <section class="store-subsection home-views">
-        <div class="store-section-head"><h3 id="impactTrendTitle">매장 정보를 본 회원</h3></div>
+        <div class="store-section-head"><h3 id="impactTrendTitle">매장 조회</h3></div>
         <div class="home-view-numbers">
-          <div><span>본 회원</span><strong id="impactDetailUsers">—</strong><small id="impactDetailUsersDelta"></small></div>
-          <div><span>다시 본 회원</span><strong id="impactDetailRepeat">—</strong><small id="impactDetailRepeatDelta"></small></div>
-          <div><span>본 횟수</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta"></small></div>
+          <div><span class="is-member">회원</span><strong id="impactDetailDays">—</strong><small id="impactDetailDaysDelta"></small></div>
+          <div><span class="is-guest">게스트</span><strong id="impactDetailGuests">—</strong><small id="impactDetailGuestsDelta"></small></div>
         </div>
-        <section class="impact-trend" aria-label="날짜별로 본 횟수">
+        <section class="impact-trend" aria-label="날짜별 조회">
           <div id="impactTrendChart" class="impact-trend-chart"></div>
           <div id="impactTrendAxis" class="impact-trend-axis"></div>
           <p id="impactTrendNote" class="impact-trend-note">불러오는 중입니다.</p>
-          <details id="impactTrendDetails" hidden><summary>날짜별 숫자 보기</summary><div class="impact-trend-table-wrap"><table class="impact-trend-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">본 횟수</th></tr></thead><tbody id="impactTrendRows"></tbody></table></div></details>
         </section>
-        <details class="home-basis"><summary>숫자 기준</summary><p id="storeImpactStatus" role="status" aria-live="polite"></p></details>
-        <div class="home-links"><button id="storeReportOpen" class="text-btn" type="button">월별 보고서</button><button id="storeImpactRefresh" class="text-btn" type="button">새로고침</button><span id="storeSyncStatus" class="hidden"></span></div>
+        <div class="home-rows">
+          <div class="home-row"><span>본 회원</span><small id="impactDetailUsersDelta"></small><strong id="impactDetailUsers">—</strong></div>
+          <div class="home-row"><span>다시 본 회원</span><small id="impactDetailRepeatDelta"></small><strong id="impactDetailRepeat">—</strong></div>
+          <details id="impactTrendDetails" hidden><summary class="home-row">날짜별 조회</summary><div class="impact-trend-table-wrap"><table class="impact-trend-table"><thead><tr><th scope="col">날짜</th><th scope="col">회원</th><th scope="col">게스트</th></tr></thead><tbody id="impactTrendRows"></tbody></table></div></details>
+          <details class="home-basis"><summary class="home-row">집계 기준</summary><p id="storeImpactStatus" role="status" aria-live="polite"></p></details>
+        </div>
+        <span id="storeSyncStatus" class="hidden"></span>
       </section>
 
       <section class="store-subsection store-plan-line" id="storePlanCard">
@@ -373,10 +385,11 @@
   </main>
 </div>
 <dialog id="storeReportDialog" class="store-report-dialog" aria-label="월별 보고서">
-  <div class="rp-tools"><div class="rp-month"><button id="storeReportPrev" type="button" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><strong id="storeReportMonth" aria-live="polite"></strong><button id="storeReportNext" type="button" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div><button id="storeReportClose" class="rp-close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="rp-tools"><h2 id="storeReportTitle" tabindex="-1" autofocus>월별 보고서</h2><button id="storeReportClose" class="rp-close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+  <div class="rp-month"><button id="storeReportPrev" type="button" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><strong id="storeReportMonth" aria-live="polite"></strong><button id="storeReportNext" type="button" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div>
   <p id="storeReportStatus" role="status" aria-live="polite"></p>
   <article id="storeReportContent" hidden></article>
-  <button id="storeReportPrint" class="secondary-btn rp-print" type="button" disabled>인쇄 / PDF 저장</button>
+  <button id="storeReportPrint" class="rp-print" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 8.5V4h9v4.5M7.5 16.5H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2.5M7.5 13.5h9V20h-9z"/></svg>인쇄 · PDF 저장</button>
 </dialog>
 <dialog id="qrPrintDialog" class="store-report-dialog qr-print-dialog" aria-label="QR 인쇄">
   <div class="qr-print-tools">
@@ -387,13 +400,13 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.67"></script>
-<script src="./dialog.js?v=1.0.67"></script>
-<script src="./store-promo.js?v=1.0.67"></script>
-<script src="./store-profile.js?v=1.0.67"></script>
-<script src="./store-qr-print.js?v=1.0.67"></script>
-<script src="./store-pass-scan.js?v=1.0.67"></script>
-<script src="./store-report.js?v=1.0.67"></script>
-<script src="./store-admin.js?v=1.0.67"></script>
+<script src="./error-report.js?v=1.0.68"></script>
+<script src="./dialog.js?v=1.0.68"></script>
+<script src="./store-promo.js?v=1.0.68"></script>
+<script src="./store-profile.js?v=1.0.68"></script>
+<script src="./store-qr-print.js?v=1.0.68"></script>
+<script src="./store-pass-scan.js?v=1.0.68"></script>
+<script src="./store-report.js?v=1.0.68"></script>
+<script src="./store-admin.js?v=1.0.68"></script>
 </body>
 </html>

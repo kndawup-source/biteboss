@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.67" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.68" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.67");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.68");
 
   let session = null;
   let storeAccount = null;
@@ -351,7 +351,13 @@
     $("#copyQrBtn")?.addEventListener("click", copyQr);
     $("#rotateQrBtn")?.addEventListener("click", rotateQr);
     $("#storeImpactDays")?.addEventListener("change", () => void loadStorePerformance());
-    $("#storeImpactRefresh")?.addEventListener("click", () => void loadStorePerformance());
+    $("#storeImpactRefresh")?.addEventListener("click", async () => {
+      const button=$("#storeImpactRefresh");
+      if(button.disabled) return;
+      button.disabled=true; button.classList.add("is-loading");
+      try{ await Promise.all([loadStorePerformance(), new Promise(done=>setTimeout(done,500))]); }
+      finally{ button.disabled=false; button.classList.remove("is-loading"); }
+    });
     $("#storeReportOpen")?.addEventListener("click", openStoreReport);
     $("#storeReportClose")?.addEventListener("click", closeStoreReport);
     $("#storeReportDialog")?.addEventListener("close", clearStoreReport);
@@ -496,26 +502,28 @@
     chart.replaceChildren(); axis.replaceChildren(); rows.replaceChildren(); details.hidden=true; details.open=false;
     setText("#impactTrendNote",note || "불러오는 중입니다.");
     if(!Array.isArray(data?.daily) || data.daily.length!==days) return;
-    const daily=data.daily.map(r=>({day:String(r?.day || ""),count:impactNumber(r?.account_days)}));
+    const daily=data.daily.map(r=>({day:String(r?.day || ""),count:impactNumber(r?.account_days),guests:impactNumber(r?.anonymous_account_days)}));
     if(daily.some(r=>!/^\d{4}-\d{2}-\d{2}$/.test(r.day))) return;
-    const values=daily.map(r=>r.count).filter(n=>n!==null);
+    const values=daily.filter(r=>r.count!==null).map(r=>r.count+(r.guests || 0));
     const max=Math.max(1,...values);
     const ns="http://www.w3.org/2000/svg";
     const svg=document.createElementNS(ns,"svg");
     svg.setAttribute("viewBox",`0 0 ${days*10} 100`); svg.setAttribute("preserveAspectRatio","none");
-    svg.setAttribute("role","img"); svg.setAttribute("aria-label","일별 매장 상세 조회 기록. 정확한 수치는 날짜별 기록 표 참조.");
+    svg.setAttribute("role","img"); svg.setAttribute("aria-label","날짜별 회원과 게스트 조회. 정확한 숫자는 날짜별 조회 표에 있습니다.");
     const rect=(x,y,w,h,fill)=>{const el=document.createElementNS(ns,"rect"); for(const [k,v] of Object.entries({x,y,width:w,height:h,fill})) el.setAttribute(k,String(v)); svg.append(el);};
     rect(0,98,days*10,1,"#e5e5e8");
     daily.forEach((r,i)=>{
-      const h=r.count===null ? 0 : 92*r.count/max;
-      rect(i*10+1,r.count===null?92:98-Math.max(2,h),8,r.count===null?6:Math.max(2,h),r.count===null?"#e4e4e7":r.count===0?"#a3a3aa":i===days-1?"#b77777":"#d72f38");
-      const tr=document.createElement("tr"), date=document.createElement("td"), count=document.createElement("td");
-      date.textContent=r.day+(i===days-1?" (오늘)":""); count.textContent=r.count===null?"미확인":r.count.toLocaleString("ko-KR"); tr.append(date,count); rows.append(tr);
+      const members=94*(r.count || 0)/max, guests=94*(r.guests || 0)/max;
+      if(members) rect(i*10+1,98-members,8,members,"#d72f38");
+      if(guests) rect(i*10+1,98-members-guests,8,guests,"#c9c9ce");
+      const tr=document.createElement("tr");
+      for(const value of [`${Number(r.day.slice(5,7))}월 ${Number(r.day.slice(8))}일`,...[r.count,r.guests].map(n=>n===null?"—":n.toLocaleString("ko-KR"))]){const cell=document.createElement("td");cell.textContent=value;tr.append(cell);}
+      rows.prepend(tr);
     });
     chart.append(svg);
-    for(const i of [0,Math.floor((days-1)/2),days-1]){const el=document.createElement("span");el.textContent=daily[i].day.slice(5);axis.append(el);}
+    for(const i of [0,Math.floor((days-1)/2),days-1]){const el=document.createElement("span");el.textContent=`${Number(daily[i].day.slice(5,7))}/${Number(daily[i].day.slice(8))}`;axis.append(el);}
     details.hidden=false;
-    setText("#impactTrendNote",values.length ? `하루 최대 ${Math.max(...values).toLocaleString("ko-KR")}회${values.length<daily.length ? ". 회색은 기록을 시작하기 전입니다." : ""}` : "아직 본 기록이 없어요.");
+    setText("#impactTrendNote",values.some(Boolean) ? "" : "조회 기록 없음");
   }
   async function loadStorePerformance(){
     if(!currentStore?.id) return;
@@ -527,7 +535,7 @@
     const stillCurrent=()=>request===performanceRequest && Boolean(storeAccount) && String(currentStore?.id || "")===id && Number($("#storeImpactDays")?.value || 30)===days;
     showImpactMetric("impactVisits",null,null,"불러오는 중");
     for(const key of ["impactUnique","impactRepeat","impactBenefits"]) showImpactMetric(key,null,null,lockedNote);
-    for(const key of ["impactDetailDays","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
+    for(const key of ["impactDetailDays","impactDetailGuests","impactDetailUsers","impactDetailRepeat"]) showImpactMetric(key,null,null,"불러오는 중");
     renderImpactTrend(null,days); setText("#impactPeriod",`최근 ${days}일`); setText("#storeImpactStatus","불러오는 중입니다.");
     const safeRpc=async(name)=>{try{return await storeSb.rpc(name,{p_store_id:id,p_days:days});}catch{return {error:true};}};
     const [growth,detail,benefits,proMetrics]=await Promise.all([safeRpc("biteboss_store_public_growth_v63"),safeRpc("biteboss_store_performance_v841"),isPro?safeRpc("biteboss_store_benefit_performance_v850"):Promise.resolve(null),isPro?safeRpc("biteboss_store_pro_metrics_v102"):Promise.resolve(null)]);
@@ -547,13 +555,13 @@
     const comparable=d?.comparison_available===true;
     const detailNote=d ? "" : "불러오지 못함";
     showImpactMetric("impactDetailDays",d?.account_days,comparable?d.previous_account_days:null,detailNote);
+    showImpactMetric("impactDetailGuests",d?.anonymous_account_days,comparable?d.previous_anonymous_account_days:null,detailNote);
     showImpactMetric("impactDetailUsers",d?.unique_accounts,comparable?d.previous_unique_accounts:null,detailNote);
     showImpactMetric("impactDetailRepeat",d?.repeat_accounts,comparable?d.previous_repeat_accounts:null,detailNote);
-    renderImpactTrend(d,days,d?"아직 날짜별 기록이 없어요.":"지금은 불러오지 못했어요.");
-    const guestDays=impactNumber(d?.anonymous_account_days);
-    const guestText=d?.metric_scope==="members" && guestDays ? ` 로그인하지 않은 게스트가 본 ${guestDays.toLocaleString("ko-KR")}회는 빠져 있으며, 방문객·고유 인원이 아닙니다.` : "";
+    renderImpactTrend(d,days,d?"조회 기록 없음":"불러오지 못함");
+    const guestText=d?.metric_scope==="members" ? " 게스트는 로그인하지 않고 본 횟수이며, 방문객·고유 인원이 아닙니다." : "";
     const partial=d?.first_recorded_day && d.first_recorded_day>d.start_date ? ` 기록은 ${d.first_recorded_day}부터 있습니다.` : "";
-    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""}, 오늘까지의 숫자입니다.${partial} 본 횟수는 한 회원이 하루에 여러 번 봐도 1회로 셉니다. 다시 본 회원은 다른 날에 두 번 이상 본 회원입니다.${guestText} 방문은 앱에 남은 기록이며 결제나 매출이 아닙니다.` : "지금은 숫자를 불러오지 못했습니다. 잠시 후 새로고침해 주세요. 계속되면 고객지원에 알려주세요.");
+    setText("#storeImpactStatus",d ? `${d.start_date || ""} ~ ${d.end_date || ""}, 오늘까지의 숫자입니다.${partial} 조회는 한 사람이 하루에 여러 번 봐도 1회로 셉니다. 다시 본 회원은 다른 날에 두 번 이상 본 회원입니다.${guestText} 방문은 앱에 남은 기록이며 결제나 매출이 아닙니다.` : "지금은 숫자를 불러오지 못했습니다. 잠시 후 새로고침해 주세요. 계속되면 고객지원에 알려주세요.");
   }
 
   function clearStoreReport(){
@@ -575,7 +583,7 @@
     const dialog=$("#storeReportDialog");
     if(!storeAccount || !currentStore?.id || !dialog || dialog.open) return;
     reportMonth=thisMonth();
-    dialog.showModal(); void loadStoreReport();
+    dialog.showModal(); $("#storeReportTitle")?.focus({preventScroll:true}); void loadStoreReport();
   }
   function moveStoreReport(step){
     const next=monthShift(reportMonth,step), last=thisMonth();

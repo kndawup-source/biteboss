@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.67";
+  const BITEBOSS_BUILD = "1.0.68";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -230,7 +230,6 @@
   let benefitPassRequestInFlight = false;
   let benefitPassReturnFocus = null;
   let activeBenefitOfferId = "";
-  let activeDefaultBenefitStoreName = "";
   let gamePulseLoadedAt = 0;
   let activeBanner = null;
   const presenceState = new Map();
@@ -654,6 +653,15 @@
     bindUi();
     bindStaticUi();
     const initialTab = primaryTabFromPath(location.pathname);
+    if(initialTab === "home"){
+      setHomeViewportLocked(true);
+    }
+    // The browser puts back an old scroll position after a reload or "back"; the picture has one right place.
+    if(CUTS_FIXED_LAYERS){
+      window.addEventListener("scroll", () => {
+        if(document.documentElement.classList.contains("home-in-page") && Math.round(window.scrollY) !== HOME_ABOVE) showHomeTop();
+      }, { passive:true });
+    }
     setupNativeUrlListener();
     setupPushListeners();
     updateNetworkState();
@@ -940,14 +948,8 @@
     $("#benefitPassClose")?.addEventListener("click", closeBenefitPassScreen);
     $("#benefitPassRetry")?.addEventListener("click", () => {
       const retryKey=activeBenefitOfferId;
-      const defaultStoreName=activeDefaultBenefitStoreName;
       closeBenefitPassScreen({restoreFocus:false});
-      if(retryKey.startsWith("boss-pass:")){
-        const storeId=retryKey.slice("boss-pass:".length);
-        if(storeId) void createDefaultBossPass(storeId, defaultStoreName);
-      }else if(retryKey){
-        void createBenefitPass(retryKey);
-      }
+      if(retryKey) void createBenefitPass(retryKey);
     });
     document.addEventListener("keydown", event => {
       if(event.key !== "Escape" || event.defaultPrevented) return;
@@ -1120,7 +1122,15 @@
     syncViewportMetrics();
     document.body.classList.toggle("home-active", locked);
     document.documentElement.classList.toggle("home-active", locked);
-    if(locked) window.scrollTo(0, 0);
+    document.documentElement.classList.toggle("home-in-page", locked && CUTS_FIXED_LAYERS);
+    if(locked) showHomeTop();
+  }
+
+  // iPhone Safari cuts fixed layers at its clock and address bar, so there the picture lies in the page and runs past both.
+  const CUTS_FIXED_LAYERS = Boolean(window.CSS?.supports?.("-webkit-touch-callout", "none")) && window.navigator.standalone !== true && !window.Capacitor?.isNativePlatform?.();
+  const HOME_ABOVE = 70;
+  function showHomeTop(){
+    if(!document.body.classList.contains("modal-open")) window.scrollTo(0, document.documentElement.classList.contains("home-in-page") ? HOME_ABOVE : 0);
   }
 
   function blockHomeViewportScroll(event){
@@ -1275,7 +1285,7 @@
     }
 
     if(isHome){
-      window.scrollTo(0, 0);
+      showHomeTop();
       loadHome();
       loadBanner();
     }
@@ -2410,7 +2420,6 @@
 
     const history = Array.isArray(data.history) ? data.history : [];
 
-    const defaultBossPassEligible = !isPartner && (isBoss || isCrew);
 
     const offersHtml = isPartner ? `
       <section class="store-detail-section partner-benefits">
@@ -2447,18 +2456,6 @@
               </article>
             `;
           }).join("") : `<div class="store-detail-empty">현재 사용 가능한 혜택이 없습니다.</div>`}
-        </div>
-      </section>` : defaultBossPassEligible ? `
-      <section class="store-detail-section partner-benefits boss-pass-benefit">
-        <div class="partner-benefits-head"><h4>혜택</h4></div>
-        <div class="store-detail-offers">
-          <article class="partner-benefit is-eligible">
-            <div>
-              <strong>보스 혜택</strong>
-              <p>혜택 제공 여부는 매장 정책에 따라 달라질 수 있습니다.</p>
-            </div>
-            <button class="text-btn benefit-use-btn" type="button" data-default-benefit-store="${escapeAttr(store.id || "")}" data-default-benefit-name="${escapeAttr(store.name || "매장")}">인증하기</button>
-          </article>
         </div>
       </section>` : "";
 
@@ -2766,12 +2763,6 @@
 
     $$("[data-benefit-offer]", body).forEach(button => {
       button.addEventListener("click", () => createBenefitPass(button.dataset.benefitOffer));
-    });
-    $$("[data-default-benefit-store]", body).forEach(button => {
-      button.addEventListener("click", () => createDefaultBossPass(
-        button.dataset.defaultBenefitStore,
-        button.dataset.defaultBenefitName
-      ));
     });
   }
 
@@ -3377,7 +3368,6 @@
   function closeBenefitPassScreen(options = {}){
     benefitPassTimer = clearIntervalRef(benefitPassTimer);
     activeBenefitOfferId = "";
-    activeDefaultBenefitStoreName = "";
     const screen=$("#benefitPassScreen");
     screen?.classList.add("hidden");
     screen?.classList.remove("is-expired");
@@ -3418,26 +3408,23 @@
   function openBenefitPassScreen(data, offerId){
     const screen=$("#benefitPassScreen");
     if(!screen) return;
-    const isDefaultBossPass=String(offerId || "").startsWith("boss-pass:");
-    const token=isDefaultBossPass ? "" : benefitPassToken(data);
+    const token=benefitPassToken(data);
     const expiresAt=new Date(data?.expires_at || "").getTime();
-    if(!isDefaultBossPass && (!token || !Number.isFinite(expiresAt) || expiresAt<=Date.now())){
+    if(!token || !Number.isFinite(expiresAt) || expiresAt<=Date.now()){
       toast("혜택을 불러오지 못했습니다. 다시 시도해 주세요.");
       return;
     }
     benefitPassTimer = clearIntervalRef(benefitPassTimer);
     benefitPassReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     activeBenefitOfferId=String(offerId || "");
-    setText("#benefitPassLiveLabel",isDefaultBossPass ? "점령 중" : "사용 전");
+    setText("#benefitPassLiveLabel","사용 전");
     setText("#benefitPassCode",token);
     $("#benefitPassCodePanel")?.classList.toggle("hidden",!token);
     void renderBenefitQr(token);
     const role=String(data?.player_role || "").toLowerCase();
     setText("#benefitPassStore", data?.store_name || "매장");
-    setText("#benefitPassTitle", isDefaultBossPass
-      ? (String(data?.player_nickname || profile?.nickname || "").trim() || "보스")
-      : (data?.offer_title || "매장 혜택"));
-    const description=isDefaultBossPass ? "" : String(data?.offer_description || data?.description || "").trim();
+    setText("#benefitPassTitle", data?.offer_title || "매장 혜택");
+    const description=String(data?.offer_description || data?.description || "").trim();
     const descEl=$("#benefitPassDescription");
     if(descEl){
       descEl.textContent=description;
@@ -3445,11 +3432,9 @@
     }
     const nickname=String(data?.player_nickname || profile?.nickname || "").trim();
     const roleLabel=role === "crew" ? "보스 크루" : role === "boss" ? "보스" : "방문자";
-    setText("#benefitPassIdentity", isDefaultBossPass ? `이 매장의 ${roleLabel}` : [nickname, roleLabel].filter(Boolean).join(" · "));
+    setText("#benefitPassIdentity", [nickname, roleLabel].filter(Boolean).join(" · "));
 
-    const liveInstruction=isDefaultBossPass
-      ? "직원에게 이 화면을 보여주세요.\n혜택은 매장 사정에 따라 다를 수 있습니다."
-      : "직원에게 이 QR을 보여주세요.";
+    const liveInstruction="직원에게 이 QR을 보여주세요.";
     const retry=$("#benefitPassRetry");
     const fullTime=Math.max(1, expiresAt - Date.now());
     const tick=()=>{
@@ -3479,37 +3464,11 @@
     };
 
     screen.classList.remove("hidden","is-expired");
-    void renderBenefitPromo(isDefaultBossPass ? String(offerId).slice("boss-pass:".length) : data?.store_id || activeStoreDetailId);
+    void renderBenefitPromo(data?.store_id || activeStoreDetailId);
     retry?.classList.add("hidden");
     tick();
     if(expiresAt>Date.now()) benefitPassTimer=window.setInterval(tick,1000);
     $("#benefitPassClose")?.focus?.({preventScroll:true});
-  }
-
-  async function createDefaultBossPass(storeId, storeName){
-    const id=String(storeId || "").trim();
-    if(!id) return;
-    try{
-      const {data,error}=await sb.rpc("biteboss_my_store_status",{p_store_id:id});
-      if(error) throw error;
-      const role=String(data?.my_role || "visitor");
-      if(role!=="boss" && role!=="crew"){
-        toast("현재 보스와 보스 크루만 패스를 사용할 수 있습니다.");
-        return;
-      }
-      activeDefaultBenefitStoreName=String(storeName || data?.store_name || "매장");
-      openBenefitPassScreen({
-        ok:true,
-        pass_kind:"boss_pass",
-        player_role:role,
-        player_nickname:String(profile?.nickname || ""),
-        store_name:activeDefaultBenefitStoreName,
-        expires_at:new Date(Date.now()+60_000).toISOString()
-      },`boss-pass:${id}`);
-    }catch(error){
-      console.warn("BiteBoss default boss pass:",error);
-      toast("인증 화면을 열지 못했습니다.");
-    }
   }
 
   async function createBenefitPass(offerId){

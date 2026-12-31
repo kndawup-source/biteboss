@@ -1,7 +1,7 @@
 /* 매장 관리자: 손님의 혜택 QR을 카메라로 읽는다. 카메라를 쓸 수 없으면 코드 입력으로 넘긴다. */
 (() => {
   "use strict";
-  const LIBRARY = { src:"/vendor/html5-qrcode.min.js?v=1.0.67", integrity:"sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" };
+  const LIBRARY = { src:"/vendor/html5-qrcode.min.js?v=1.0.68", integrity:"sha384-c9d8RFSL+u3exBOJ4Yp3HUJXS4znl9f+z66d1y54ig+ea249SpqR+w1wyvXz/lk+" };
   const codeOf = text => (String(text || "").trim().toUpperCase().match(/^(?:BITEBOSS:PASS:)?([A-F0-9]{8})$/) || [])[1] || "";
   let loading = null, current = null;
 
@@ -48,6 +48,7 @@
     dialog.querySelector("[data-scan-manual]").addEventListener("click", () => void close(onManual));
     document.addEventListener("visibilitychange", away);
     dialog.showModal();
+    dialog.focus({ preventScroll:true });
 
     try{
       await library();

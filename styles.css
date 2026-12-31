@@ -2146,3 +2146,8 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 .benefit-pass-qr :is(img,canvas){width:100%!important;height:100%!important}
 .benefit-pass-qr:not([hidden])+strong{color:#fff;font-size:18px;font-weight:700;letter-spacing:0;margin:0}
 .benefit-pass-proof{margin-top:24px}
+/* home in iPhone Safari: the picture is part of the page, taller than the screen, so it shows behind the clock and the address bar */
+.boss-home-front{position:relative;z-index:3}
+html.home-active.home-in-page,html.home-in-page body.user-app.home-active,html.home-in-page body.user-app.home-active .app-shell{height:auto;overflow:visible}
+html.home-in-page body.user-app #page-home{position:absolute;top:0;right:0;bottom:auto;left:0;width:auto;height:calc(100dvh + 180px);transform:none}
+html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:min(100%,var(--page));margin:0 auto}

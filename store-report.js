@@ -14,6 +14,9 @@
     return node;
   };
 
+  // 조회는 회원과 게스트를 더한 값. 기록이 없으면 null.
+  const viewsOf = row => count(row?.account_days) === null && count(row?.anonymous_account_days) === null ? null : (count(row?.account_days) || 0) + (count(row?.anonymous_account_days) || 0);
+
   // 요일마다 지난 날 수가 달라서 하루 평균으로 견준다.
   function weekdays(daily){
     const sum = DAYS.map(() => ({ visits:0, days:0 }));
@@ -36,7 +39,7 @@
     if(setup.hours === false) tips.push({ title:"영업시간 없음", action:"영업시간 등록", page:"store" });
     if(setup.menu === 0) tips.push({ title:"메뉴 없음", action:"메뉴 등록", page:"store" });
     if(setup.photos !== null && setup.photos < 3) tips.push({ title:setup.photos ? `사진 ${setup.photos}장` : "사진 없음", action:"사진 추가", page:"store" });
-    const seen = count(views?.account_days);
+    const seen = viewsOf(views);
     if(seen >= 20 && visits < seen * 0.2) tips.push({ title:`조회 ${text(seen)}, 방문 ${text(visits)}`, action:"매장 소식 올리기", page:"promo" });
     return tips.slice(0, 3);
   }
@@ -74,7 +77,7 @@
     hero.append(make("span", "", "방문"), make("strong", "", text(visits)), make("p", "", change === null || !base && !visits ? "" : `${report.complete === true ? "지난달" : "지난달 같은 기간"}${change ? `보다 ${change > 0 ? "+" : "−"}${Math.abs(change).toLocaleString("ko-KR")}` : "과 같음"}`));
     out.push(hero);
 
-    const steps = [report.around ? ["근처", report.around] : null, ["조회", views?.account_days], ["방문", visits]].filter(Boolean);
+    const steps = [report.around ? ["근처", report.around] : null, ["조회", viewsOf(views)], ["방문", visits]].filter(Boolean);
     const funnel = make("div", "rp-steps");
     steps.forEach(([label, value]) => { const item = make("div"); item.append(make("strong", "", text(value)), make("span", "", label)); funnel.append(item); });
     out.push(card("손님 흐름", funnel));
@@ -106,20 +109,21 @@
       [pro ? text(returning) : "—", "다시 온 회원", pro ? (visitors ? `${Math.round(returning / visitors * 100)}%` : "") : "PRO"],
       [views?.benefits_allowed === true ? text(views.recorded_redemptions) : "—", "혜택 사용", views?.benefits_allowed === true ? "" : "PRO"]
     ])));
+    out.push(card("매장 조회", figures([[text(views?.account_days), "회원"], [text(views?.anonymous_account_days), "게스트"]])));
     out.push(card("게임", figures([[text(now.challenges), "도전"], [text(report.bosses), "새 보스"]]), boss ? make("p", "rp-boss", `지금 보스 ${boss}`) : null));
 
     if(daily.length){
-      const values = daily.map(row => count(row.visits) || 0), seen = new Map((views?.daily || []).map(row => [String(row.day), count(row.account_days)]));
+      const values = daily.map(row => count(row.visits) || 0), seen = new Map((views?.daily || []).map(row => [String(row.day), row]));
       const details = make("details", "rp-days"), table = make("table"), body = make("tbody"), top = make("tr");
-      ["날짜", "방문", "조회"].forEach(label => { const cell = make("th", "", label); cell.scope = "col"; top.append(cell); });
-      daily.forEach(row => { const line = make("tr"), at = String(row.day); line.append(make("td", "", `${Number(at.slice(8))}일 ${DAYS[weekdayOf(at)]}`), make("td", "", text(row.visits)), make("td", "", text(seen.get(at) ?? null))); body.append(line); });
+      ["날짜", "방문", "회원 조회", "게스트 조회"].forEach(label => { const cell = make("th", "", label); cell.scope = "col"; top.append(cell); });
+      daily.forEach(row => { const line = make("tr"), at = String(row.day); line.append(make("td", "", `${Number(at.slice(8))}일 ${DAYS[weekdayOf(at)]}`), make("td", "", text(row.visits)), make("td", "", text(seen.get(at)?.account_days)), make("td", "", text(seen.get(at)?.anonymous_account_days))); body.append(line); });
       const thead = make("thead"); thead.append(top); table.append(thead, body);
       details.append(make("summary", "", "날짜별 숫자"), table);
       out.push(card("날짜별 방문", visits ? bars(values, { labels:["1일", `${daily.length}일`], name:"날짜별 방문" }) : make("p", "rp-lead", "방문 기록 없음"), details));
     }
 
     const notes = make("details", "rp-notes");
-    notes.append(make("summary", "", "집계 기준"), make("p", "", "방문과 도전은 회원이 앱에서 남긴 기록입니다. 조회는 회원이 매장 화면을 본 횟수로, 같은 회원은 하루에 한 번만 셉니다. 게스트가 본 것은 빼며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 근처는 앱을 켠 사람이 매장 100m 안을 지나간 횟수입니다. 요일별 숫자는 하루 평균입니다. 앱을 쓰지 않은 손님, 매출, 보안관은 포함하지 않습니다."));
+    notes.append(make("summary", "", "집계 기준"), make("p", "", "방문과 도전은 회원이 앱에서 남긴 기록입니다. 조회는 매장 화면을 본 횟수로, 같은 사람은 하루에 한 번만 셉니다. 게스트는 로그인하지 않고 본 횟수이며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 근처는 앱을 켠 사람이 매장 100m 안을 지나간 횟수입니다. 요일별 숫자는 하루 평균입니다. 앱을 쓰지 않은 손님, 매출, 보안관은 포함하지 않습니다."));
     out.push(notes);
     root.replaceChildren(...out);
   }

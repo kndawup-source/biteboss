@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.67: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.68: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -267,8 +267,11 @@ body.store-admin-app{background:#f1f1ef}
 /* monthly report: made for a phone first, printed on paper as it is */
 #storeReportDialog{width:min(100%,560px);max-width:none;height:100dvh;max-height:none;margin:0 auto;padding:0 16px calc(24px + env(safe-area-inset-bottom,0px));border:0;border-radius:0;background:#f1f1ef;overflow-x:hidden}
 .rp-tools{position:sticky;z-index:2;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -16px;padding:calc(8px + env(safe-area-inset-top,0px)) 6px 8px;background:#f1f1ef}
-.rp-month{display:flex;align-items:center}
-.rp-month strong{min-width:104px;font-size:17px;font-weight:700;text-align:center;letter-spacing:-.02em}
+.rp-tools h2{margin:0;padding-left:14px;outline:0;font-size:18px;font-weight:800;letter-spacing:-.03em}
+.rp-month{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;height:52px;margin:0 0 12px;border-radius:18px;background:#fff}
+.rp-month button{display:grid;place-items:center;height:52px;color:#111}.rp-month button:disabled{opacity:.2}
+.rp-month svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rp-month strong{font-size:16px;font-weight:700;text-align:center;letter-spacing:-.02em}
 .rp-tools button{display:grid;place-items:center;width:44px;height:44px;color:#111}
 .rp-tools button:disabled{opacity:.25}
 .rp-tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -307,7 +310,7 @@ body.store-admin-app{background:#f1f1ef}
 .rp-bars i.is-peak{background:var(--accent)}
 .rp-axis{display:flex;justify-content:space-between;margin-top:8px;color:#66666e;font-size:12px}
 .rp-axis.is-each{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:3px;text-align:center}
-:is(.rp-days,.rp-notes) summary{display:flex;align-items:center;min-height:44px;color:#66666e;font-size:14px;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}
+:is(.rp-days,.rp-notes) summary{display:flex;align-items:center;min-height:44px;color:#66666e;font-size:14px;cursor:pointer;list-style:none}
 :is(.rp-days,.rp-notes) summary::-webkit-details-marker{display:none}
 .rp-days{margin:10px 0 -10px}
 .rp-days table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
@@ -316,14 +319,50 @@ body.store-admin-app{background:#f1f1ef}
 .rp-days th{color:#66666e;font-weight:500}
 .rp-notes{padding:0 4px}
 .rp-notes p{margin:0 0 8px;color:#66666e;font-size:13px;line-height:1.7}
-.rp-print{width:100%;min-height:52px;margin-top:12px;background:#fff}
+.rp-print{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:12px;border-radius:18px;background:#111;color:#fff;font-size:15px;font-weight:700}
+.rp-print:disabled{display:none}.rp-print svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 @media(min-width:760px){#storeReportDialog{height:auto;max-height:90dvh;margin:auto;border-radius:24px}}
 @media print{
   #storeReportDialog[open]{height:auto!important;background:#fff!important}
-  .rp-tools,.rp-print,#storeReportDialog .rp-tips button,#storeReportDialog summary{display:none!important}
+  .rp-tools,.rp-month,.rp-print,#storeReportDialog .rp-tips button,#storeReportDialog summary{display:none!important}
   #storeReportContent{gap:8px}
   .rp-card{padding:14px 0;border-top:1px solid #ddd;border-radius:0;break-inside:avoid}
   .rp-hero{border-radius:12px;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .rp-bars i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .rp-tips>div{min-height:36px}
 }
+/* overview: refresh in the head, the report as its own card, one kind of row for everything that opens */
+.head-tools{display:flex;align-items:center;gap:8px}
+.head-refresh{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:#fff;color:#111}
+.head-refresh svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.head-refresh.is-loading svg{animation:head-refresh .8s linear infinite}
+@keyframes head-refresh{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.head-refresh.is-loading svg{animation:none;opacity:.35}}
+.store-admin-app .head-tools .impact-period{height:48px;border-radius:14px}
+.home-report{display:grid;grid-template-columns:52px minmax(0,1fr) 22px;align-items:center;gap:14px;width:100%;margin:0 0 12px;padding:18px;border-radius:24px;background:#fff;color:#111;text-align:left}
+.home-report i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff}
+.home-report svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.home-report .go{width:22px;height:22px;color:#8a8a92;stroke-width:1.9}
+.home-report strong{font-size:18px;font-weight:800;letter-spacing:-.03em}
+.home-view-numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+.home-view-numbers strong{font-size:30px;font-weight:800;letter-spacing:-.04em}
+.home-view-numbers span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:var(--accent)}
+.home-view-numbers .is-guest::before{background:#c9c9ce}
+.impact-trend-note:empty{display:none}
+.home-rows{margin:18px 0 -10px}
+.home-views .home-row{display:flex;align-items:center;gap:10px;min-height:54px;border-top:1px solid #f0f0ee;color:#111;font-size:15px;font-weight:600}
+.home-row>span{flex:1}.home-row small{color:#66666e;font-size:13px;font-weight:500}.home-row strong{font-size:17px;font-weight:800}
+.home-basis{border-top:0}
+.home-views summary.home-row::after,:is(.rp-days,.rp-notes) summary::after{content:"";flex:none;width:8px;height:8px;margin:-5px 4px 0 auto;border-right:1.8px solid #8a8a92;border-bottom:1.8px solid #8a8a92;transform:rotate(45deg)}
+.home-views [open]>summary.home-row::after,:is(.rp-days,.rp-notes)[open] summary::after{margin-top:5px;transform:rotate(225deg)}
+.home-views .impact-trend-table{table-layout:fixed;font-size:14px}
+.home-views .impact-trend-table :is(th,td){padding:10px 0;border-top:1px solid #f0f0ee;border-bottom:0;text-align:right}
+.home-views .impact-trend-table :is(th,td):first-child{text-align:left}
+.home-views .impact-trend-table th{color:#66666e;font-weight:500}
+:is(.rp-days,.rp-notes) summary{min-height:54px;color:#111;font-size:15px;font-weight:600}
+.rp-days{margin:18px 0 -14px;border-top:1px solid #f0f0ee}
+.rp-notes{padding:4px 18px;border-radius:24px;background:#fff}
+.rp-notes p{margin-bottom:16px}
+.pass-scan:focus{outline:0}
+@media screen{.rp-head :is(p,span){display:none}.rp-head h2{margin:0;font-size:24px}}
+.home-view-numbers strong{font-variant-numeric:normal}
