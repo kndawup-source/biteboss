@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.76: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.80: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -367,7 +367,7 @@ body.store-admin-app{background:#f1f1ef}
 @media screen{.rp-head :is(p,span){display:none}.rp-head h2{margin:0;font-size:24px}}
 .home-view-numbers strong{font-variant-numeric:normal}
 /* registered benefits: what it is, whether it runs, and two clear actions */
-#offerList{display:grid;gap:0}
+#offerList,#menuList{display:grid;gap:0}
 .offer-row{padding:18px 0;border-top:1px solid #f0f0ee}
 .offer-row:first-child{padding-top:0;border-top:0}.offer-row:last-child{padding-bottom:0}
 .offer-row-view{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 12px;align-items:start}
@@ -414,12 +414,7 @@ body.store-admin-app{background:#f1f1ef}
 .store-photo-card>span{position:absolute;bottom:6px;left:6px;padding:3px 8px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:600}
 .store-photo-card>button{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px}
 .store-photo-card>button svg{width:26px;height:26px;padding:5px;border-radius:50%;background:rgba(17,17,17,.72);fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
-#menuList{gap:0;margin-bottom:22px}
-.menu-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #f0f0ee}
-.menu-row strong{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:16px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
-.menu-row em{padding:2px 7px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-style:normal;font-weight:600}
-.menu-row span{color:#44444b;font-size:14px}.menu-row p{margin:2px 0 0;color:#66666e;font-size:13px;line-height:1.5}
-.menu-row button{min-height:44px;padding:0 14px;border-radius:14px;background:#f1f1ef;color:var(--accent);font-size:14px;font-weight:600}
+#menuList{margin-bottom:22px;padding-bottom:22px;border-bottom:1px solid #f0f0ee}
 /* boss page */
 #storeBossCard{grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px}
 #storeBossCard i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#111;color:#fff}

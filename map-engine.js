@@ -79,7 +79,7 @@
       pixel(point){ const p = map.getProjection().containerPointFromCoords(at(point)); return [p.x, p.y]; },
       pin(point, node, { onClick, title = "", z = 0 } = {}){
         const overlay = new K.CustomOverlay({ map, position:at(point), content:pressable(node, onClick, title), xAnchor:.5, yAnchor:.5, zIndex:z, clickable:Boolean(onClick) });
-        return () => overlay.setMap(null);
+        return Object.assign(() => overlay.setMap(null), { move:next => overlay.setPosition(at(next)) });
       },
       circle(point, radius){
         const circle = new K.Circle({ map, center:at(point), radius, strokeWeight:1, strokeColor:"#2f6fed", strokeOpacity:.25, fillColor:"#2f6fed", fillOpacity:.08 });
@@ -115,7 +115,7 @@
         holder.className = "map-pin-holder";
         holder.append(pressable(node, onClick, title));
         const marker = L.marker(point, { icon:L.divIcon({ className:"map-pin-wrap", html:holder, iconSize:[0, 0] }), keyboard:false, interactive:Boolean(onClick), zIndexOffset:z }).addTo(map);
-        return () => marker.remove();
+        return Object.assign(() => marker.remove(), { move:next => marker.setLatLng(next) });
       },
       circle(point, radius){
         const circle = L.circle(point, { radius, weight:1, color:"#2f6fed", opacity:.25, fillColor:"#2f6fed", fillOpacity:.08, interactive:false }).addTo(map);

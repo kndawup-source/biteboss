@@ -132,7 +132,7 @@
       if(mode==="reclaim") return "";
       const boss=storeBossLabel(store);
       const sheriff=boss ? null : bridge.sheriffs?.of(store);
-      if(sheriff) return `<span class="boss-face is-small is-sheriff" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><span>지키는 보안관<b>${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(sheriff.name))}</b></span>`;
+      if(sheriff) return `<span class="boss-face is-small is-sheriff${sheriff.hunter ? " is-hunter" : ""}" aria-hidden="true">${window.BiteBossSheriff.iconOf(sheriff)}</span><span>${sheriff.hunter ? "차지한 헌터" : "지키는 가드"}<b>${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(sheriff.name))}</b></span>`;
       if(!boss) return "";
       return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
     }
@@ -1174,7 +1174,7 @@
         title:"점령 완료",
         storeName,
         me:myFace(),
-        rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : sheriff ? `<span class="boss-face is-rival is-sheriff">${window.BiteBossSheriff.STAR_SVG}</span>` : "",
+        rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : sheriff ? `<span class="boss-face is-rival is-sheriff${sheriff.hunter ? " is-hunter" : ""}">${window.BiteBossSheriff.iconOf(sheriff)}</span>` : "",
         copy:previousBoss && previousBoss !== myNickname ? `${previousBoss} 격파` : bossPower ? "보스 격파" : sheriff ? `${sheriff.name} 격파` : "첫 점령",
         power:myPower ? `<dl><div><dt>내 파워</dt><dd>${myPower}</dd></div>${bossPower ? `<div><dt>이전 방어력</dt><dd>${bossPower}</dd></div>` : ""}</dl>` : "",
         actions:`<button id="victoryOkBtn" class="primary-btn" type="button">확인</button>

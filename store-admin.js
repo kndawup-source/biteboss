@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.76" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.80" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.76");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.80");
 
   let session = null;
   let storeAccount = null;
@@ -1149,46 +1149,84 @@
     infoState("menu", storeSetup.menu ? `${storeSetup.menu}개` : "");
     const box = $("#menuList");
     if(!box) return;
-    box.innerHTML = (data || []).map(item => `
-      <article class="menu-row"><div><strong>${escapeHtml(item.name)}${item.is_signature ? `<em>대표</em>` : ""}</strong><span>${item.price ? `${Number(item.price).toLocaleString("ko-KR")}원` : "가격 미정"}</span>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div><button data-delete-menu="${escapeAttr(item.id)}" type="button" aria-label="${escapeAttr(item.name)} 삭제">삭제</button></article>
+    const rows = data || [];
+    box.innerHTML = rows.map(item => `
+      <article class="offer-row" data-menu="${escapeAttr(item.id)}">
+        <div class="offer-row-view">
+          <div class="offer-row-copy">
+            <strong>${escapeHtml(item.name)}</strong>
+            <span>${item.price ? `${Number(item.price).toLocaleString("ko-KR")}원` : "가격 미정"}</span>
+            ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+          </div>
+          ${item.is_signature ? `<em class="is-active">대표</em>` : ""}
+          <div class="offer-row-actions">
+            <button data-edit type="button" aria-label="${escapeAttr(item.name)} 수정">수정</button>
+            <button class="is-delete" data-delete-menu type="button" aria-label="${escapeAttr(item.name)} 삭제">삭제</button>
+          </div>
+        </div>
+      </article>
     `).join("");
-    $$("[data-delete-menu]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
-      if(!await confirm("이 메뉴를 삭제할까요?")) return;
-      const result = await storeSb.from("biteboss_menu_items").delete().eq("id", btn.dataset.deleteMenu).eq("store_id", currentStore.id).select("id");
-      try{
-        requireAffectedRows(result, "메뉴 삭제");
-      }catch(error){
-        alert(error.message);
-      }
-      await loadMenu();
-    }));
+    box.querySelectorAll("[data-menu]").forEach(row => {
+      const item = rows.find(menu => String(menu.id) === row.dataset.menu), remove = row.querySelector("[data-delete-menu]");
+      row.querySelector("[data-edit]").onclick = () => editMenu(row, item);
+      remove.onclick = () => withButtonLock(remove, async () => {
+        if(!await confirm(`'${item.name}' 메뉴를 삭제할까요?`)) return;
+        const result = await storeSb.from("biteboss_menu_items").delete().eq("id", item.id).eq("store_id", currentStore.id).select("id");
+        try{
+          requireAffectedRows(result, "메뉴 삭제");
+        }catch(error){
+          alert(error.message);
+        }
+        await loadMenu();
+      });
+    });
   }
 
   async function addMenu(event){
     event.preventDefault();
     const formEl = event.currentTarget;
-    return withFormLock(formEl, async () => {
-      if(!currentStore) return;
-      const form = new FormData(formEl);
-      const isSignature = String(form.get("is_signature")) === "true";
-      const name = String(form.get("name") || "").trim();
-      const rawPrice = String(form.get("price") || "").trim();
-      const price = rawPrice ? Number(rawPrice) : null;
-      if(!name) return alert("메뉴 이름을 입력하세요.");
-      if(price !== null && (!Number.isFinite(price) || price < 0)) return alert("가격은 0 이상의 숫자로 입력하세요.");
-      const description = String(form.get("description") || "").trim();
+    return withFormLock(formEl, () => saveMenu(formEl, null));
+  }
 
-      try{
-        await saveMenuItem({ name, price, description, isSignature });
-      }catch(error){
-        console.error("BiteBoss menu save:", error);
-        await loadMenu();
-        return alert(error?.message || "메뉴를 저장하지 못했습니다.");
-      }
-      formEl.reset();
-      await loadMenu();
-      toast("메뉴를 추가했습니다");
-    });
+  async function saveMenu(formEl, item){
+    if(!currentStore) return;
+    const form = new FormData(formEl);
+    const isSignature = String(form.get("is_signature")) === "true";
+    const name = String(form.get("name") || "").trim();
+    const rawPrice = String(form.get("price") || "").trim();
+    const price = rawPrice ? Number(rawPrice) : null;
+    if(!name) return alert("메뉴 이름을 입력하세요.");
+    if(price !== null && (!Number.isFinite(price) || price < 0)) return alert("가격은 0 이상의 숫자로 입력하세요.");
+    const description = String(form.get("description") || "").trim();
+
+    try{
+      if(item) await changeMenuItem(item, { name, price, description, is_signature:isSignature });
+      else await saveMenuItem({ name, price, description, isSignature });
+    }catch(error){
+      console.error("BiteBoss menu save:", error);
+      return alert("메뉴를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    }
+    if(!item) formEl.reset();
+    await loadMenu();
+    toast(item ? "저장했습니다" : "메뉴를 추가했습니다");
+  }
+
+  // A store has one signature menu at most, so the present one steps aside first and comes back if saving fails.
+  async function changeMenuItem(item, values){
+    let before = [];
+    if(values.is_signature && !item.is_signature){
+      const cleared = await storeSb.from("biteboss_menu_items").update({ is_signature:false })
+        .eq("store_id", currentStore.id).eq("is_signature", true).select("id");
+      if(cleared.error) throw cleared.error;
+      before = (cleared.data || []).map(row => row.id);
+    }
+    try{
+      const saved = await storeSb.from("biteboss_menu_items").update(values).eq("id", item.id).eq("store_id", currentStore.id).select("id");
+      requireAffectedRows(saved, "메뉴 저장");
+    }catch(error){
+      if(before.length) await storeSb.from("biteboss_menu_items").update({ is_signature:true }).in("id", before);
+      throw error;
+    }
   }
 
   // Signature change = "clear previous + insert new" in one DB transaction
@@ -1386,7 +1424,7 @@
             </div>
             <em class="is-${escapeAttr(OFFER_STATUS[item.status] ? item.status : "active")}">${status}</em>
             <div class="offer-row-actions">
-              <button data-edit-offer type="button" aria-label="${escapeAttr(item.title)} 수정">수정</button>
+              <button data-edit type="button" aria-label="${escapeAttr(item.title)} 수정">수정</button>
               <button class="is-delete" data-delete-offer type="button" aria-label="${escapeAttr(item.title)} 삭제">삭제</button>
             </div>
           </div>
@@ -1396,7 +1434,7 @@
 
     box.querySelectorAll("[data-offer]").forEach(row => {
       const item = rows.find(offer => String(offer.id) === row.dataset.offer);
-      row.querySelector("[data-edit-offer]").onclick = () => editOffer(row, item);
+      row.querySelector("[data-edit]").onclick = () => editOffer(row, item);
       const remove = row.querySelector("[data-delete-offer]");
       remove.onclick = () => withButtonLock(remove, async () => {
         if(!await confirm(`'${item.title}' 혜택을 삭제할까요?`)) return;
@@ -1419,28 +1457,35 @@
   const offerRole = item => String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
 
   // The row turns into the same form it was made with, filled in.
-  function editOffer(row, item){
-    $("#offerList form [data-cancel-offer]")?.click();
-    const view = row.querySelector(".offer-row-view"), form = $("#offerForm").cloneNode(true);
+  function editInPlace(row, source, values, save){
+    $("form [data-cancel-edit]")?.click();
+    const view = row.querySelector(".offer-row-view"), form = $(source).cloneNode(true);
     form.removeAttribute("id");
     delete form.dataset.busy;
     form.reset();
-    form.elements.title.value = item.title || "";
-    form.elements.description.value = item.description || "";
-    form.elements.status.value = OFFER_STATUS[item.status] ? item.status : "active";
-    form.elements.minimum_role.value = OFFER_AUDIENCE[offerRole(item)] ? offerRole(item) : "visitor";
-    const save = form.querySelector('button[type="submit"]'), actions = document.createElement("div"), cancel = document.createElement("button");
-    save.disabled = false;
-    save.className = "primary-btn"; save.textContent = "저장";
-    cancel.type = "button"; cancel.className = "secondary-btn"; cancel.textContent = "취소"; cancel.dataset.cancelOffer = "";
+    Object.entries(values).forEach(([name, value]) => { form.elements[name].value = value; });
+    const submit = form.querySelector('button[type="submit"]'), actions = document.createElement("div"), cancel = document.createElement("button");
+    submit.disabled = false;
+    submit.className = "primary-btn"; submit.textContent = "저장";
+    cancel.type = "button"; cancel.className = "secondary-btn"; cancel.textContent = "취소"; cancel.dataset.cancelEdit = "";
     actions.className = "offer-edit-actions wide";
-    save.replaceWith(actions); actions.append(cancel, save);
-    cancel.addEventListener("click", () => { form.remove(); view.hidden = false; view.querySelector("[data-edit-offer]").focus({ preventScroll:true }); });
-    form.addEventListener("submit", event => { event.preventDefault(); void withFormLock(form, () => saveOffer(form, item.id)); });
+    submit.replaceWith(actions); actions.append(cancel, submit);
+    cancel.addEventListener("click", () => { form.remove(); view.hidden = false; view.querySelector("[data-edit]").focus({ preventScroll:true }); });
+    form.addEventListener("submit", event => { event.preventDefault(); void withFormLock(form, () => save(form)); });
     view.hidden = true;
     row.append(form);
-    form.elements.title.focus({ preventScroll:true });
+    form.elements[Object.keys(values)[0]].focus({ preventScroll:true });
   }
+
+  const editOffer = (row, item) => editInPlace(row, "#offerForm", {
+    title:item.title || "", description:item.description || "",
+    status:OFFER_STATUS[item.status] ? item.status : "active",
+    minimum_role:OFFER_AUDIENCE[offerRole(item)] ? offerRole(item) : "visitor"
+  }, form => saveOffer(form, item.id));
+
+  const editMenu = (row, item) => editInPlace(row, "#menuForm", {
+    name:item.name || "", price:item.price ?? "", description:item.description || "", is_signature:String(Boolean(item.is_signature))
+  }, form => saveMenu(form, item));
 
   async function addOffer(event){
     event.preventDefault();

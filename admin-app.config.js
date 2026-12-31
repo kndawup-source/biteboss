@@ -17,7 +17,8 @@ window.ADMIN_APP = Object.freeze({
     { id:"game", label:"게임", pages:[
       { id:"gameops", label:"게임 운영" },
       { id:"rules", label:"게임 규칙" },
-      { id:"sheriff", label:"보안관" }
+      { id:"sheriff", label:"가드" },
+      { id:"hunter", label:"헌터" }
     ]},
     { id:"ads", label:"광고", pages:[
       { id:"ads", label:"광고 관리" },

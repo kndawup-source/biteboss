@@ -1,4 +1,4 @@
-/* 보안관 NPC 관리. 회원·점령 통계와 섞이지 않는 별도 화면. */
+/* 가드 NPC 관리. 회원·점령 통계와 섞이지 않는 별도 화면. */
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
@@ -16,18 +16,18 @@
       <section class="admin-section-card">
         <div class="gameops-summary sheriff-summary">
           <div><span>상태</span><strong id="sheriffState">—</strong></div>
-          <div><span>보안관</span><strong id="sheriffPeople">—</strong></div>
+          <div><span>가드</span><strong id="sheriffPeople">—</strong></div>
           <div><span>근무 매장</span><strong id="sheriffPosts">—</strong></div>
           <div><span>오늘 활동</span><strong id="sheriffToday">—</strong></div>
           <div><span>오늘 점령지 도전</span><strong id="sheriffAttacks">—</strong></div>
           <div><span>오늘 유저가 이긴 수</span><strong id="sheriffDefeats">—</strong></div>
         </div>
-        <p class="field-help">보안관은 게임 캐릭터입니다. 이 숫자는 방문·도전·점령 통계, 순위, 사장님 보고서에 들어가지 않습니다.</p>
+        <p class="field-help">가드는 게임 캐릭터입니다. 이 숫자는 방문·도전·점령 통계, 순위, 사장님 보고서에 들어가지 않습니다.</p>
       </section>
       <section class="admin-section-card">
         <div class="admin-section-title"><h3>설정</h3></div>
         <form id="sheriffForm" class="form-grid">
-          <label>보안관<select id="sheriffEnabled" class="input"><option value="false">끄기 (앱에 안 보임)</option><option value="true">켜기</option></select></label>
+          <label>가드<select id="sheriffEnabled" class="input"><option value="false">끄기 (앱에 안 보임)</option><option value="true">켜기</option></select></label>
           <label>점령지 도전<select id="sheriffAttack" class="input"><option value="true">켜기</option><option value="false">끄기</option></select><small id="sheriffWeak" class="field-help"></small></label>
           <label>하루 이동 횟수<input id="sheriffDaily" class="input" type="number" inputmode="numeric" min="0" max="200" required><small class="field-help">날마다 이 숫자의 80~120% 사이로 움직입니다. 0이면 제자리를 지킵니다.</small></label>
           <label>쉬는 기준 (%)<input id="sheriffRatio" class="input" type="number" inputmode="numeric" min="5" max="100" required><small class="field-help">지역의 점령 매장 중 실제 유저 비율이 이만큼 되면 그 지역에는 새로 서지 않습니다.</small></label>
@@ -41,18 +41,18 @@
         <p id="sheriffPaused" class="field-help"></p>
       </section>
       <section class="admin-section-card">
-        <div class="admin-section-title"><h3>보안관 명단</h3></div>
+        <div class="admin-section-title"><h3>가드 명단</h3></div>
         <input id="sheriffSearch" class="input" type="search" autocomplete="off" placeholder="이름 · 지역 검색">
         <div id="sheriffList" class="sheriff-rows"></div>
-        <nav id="sheriffPages" class="list-pagination" aria-label="보안관 명단 페이지"><button type="button" class="pagination-btn">이전</button><span class="pagination-status"></span><button type="button" class="pagination-btn">다음</button></nav>
+        <nav id="sheriffPages" class="list-pagination" aria-label="가드 명단 페이지"><button type="button" class="pagination-btn">이전</button><span class="pagination-status"></span><button type="button" class="pagination-btn">다음</button></nav>
       </section>
       <section class="admin-section-card">
-        <div class="admin-section-title"><h3>보안관 활동 기록</h3></div>
+        <div class="admin-section-title"><h3>가드 활동 기록</h3></div>
         <div id="sheriffEvents" class="sheriff-rows"></div>
       </section>
       <section class="admin-section-card">
         <div class="admin-maintenance-row"><div><strong>빈자리 채우기</strong><p>비어 있는 자리를 처음 목표(약 3,000곳)까지 다시 채웁니다.</p></div><button id="sheriffFill" class="secondary-btn" type="button">채우기</button></div>
-        <div class="admin-maintenance-row"><div><strong>모두 철수</strong><p>보안관을 끄고, 모든 근무 자리와 활동 기록을 지웁니다. 실제 유저 기록은 그대로입니다.</p></div><button id="sheriffClear" class="danger-outline secondary-btn" type="button">모두 철수</button></div>
+        <div class="admin-maintenance-row"><div><strong>모두 철수</strong><p>가드를 끄고, 모든 근무 자리와 활동 기록을 지웁니다. 실제 유저 기록은 그대로입니다.</p></div><button id="sheriffClear" class="danger-outline secondary-btn" type="button">모두 철수</button></div>
       </section>`;
     $("#sheriffSearch").addEventListener("input", () => { page = 1; paintPeople(); });
     const [previous, , next] = $("#sheriffPages").children;
@@ -83,7 +83,7 @@
     $("#sheriffEnabled").value = String(Boolean(set.enabled));
     $("#sheriffDaily").value = Number(set.daily_move_limit ?? 75);
     $("#sheriffRatio").value = Math.round(Number(set.auto_pause_human_ratio ?? .2) * 100);
-    $("#sheriffRegions").replaceChildren(...(data.regions || []).map(item => row(item.region, `보안관 ${num(item.people)}명`, `${num(item.posts)}곳`)));
+    $("#sheriffRegions").replaceChildren(...(data.regions || []).map(item => row(item.region, `가드 ${num(item.people)}명`, `${num(item.posts)}곳`)));
     const paused = data.paused || [];
     $("#sheriffPaused").textContent = paused.length ? `새로 서지 않는 지역: ${paused.join(", ")}` : "";
     const events = data.events || [];
@@ -95,7 +95,7 @@
     const rows = people.filter(item => (!query || `${item.name} ${item.region}`.includes(query)));
     const last = Math.max(1, Math.ceil(rows.length / PAGE));
     page = Math.min(Math.max(1, page), last);
-    $("#sheriffList").replaceChildren(...(rows.length ? rows.slice((page - 1) * PAGE, page * PAGE).map(item => row(item.name, `${item.region} · Lv ${item.level} · 유저가 이긴 횟수 ${num(item.defeats)}`, `${num(item.posts)}곳`)) : [el("p", "issue-empty", "해당하는 보안관이 없습니다.")]));
+    $("#sheriffList").replaceChildren(...(rows.length ? rows.slice((page - 1) * PAGE, page * PAGE).map(item => row(item.name, `${item.region} · Lv ${item.level} · 유저가 이긴 횟수 ${num(item.defeats)}`, `${num(item.posts)}곳`)) : [el("p", "issue-empty", "해당하는 가드가 없습니다.")]));
     const nav = $("#sheriffPages"), [previous, status, next] = nav.children;
     nav.classList.toggle("hidden", last < 2);
     status.textContent = `${page} / ${last}`;
@@ -109,7 +109,7 @@
     const [overview, list, attack] = await Promise.all([call("biteboss_admin_npc_overview_v1023", {}), call("biteboss_admin_npc_people_v1023", {}), call("biteboss_admin_npc_challenge_v1045", {})]);
     if(overview.error || !overview.data?.ok){
       console.warn("BiteBoss sheriff:", overview.error);
-      say("보안관 정보를 불러오지 못했습니다. 보안관 SQL을 실행했는지 확인해 주세요.");
+      say("가드 정보를 불러오지 못했습니다. 가드 SQL을 실행했는지 확인해 주세요.");
       return;
     }
     paint(overview.data);
@@ -125,7 +125,7 @@
   async function save(event){
     event.preventDefault();
     const enabled = $("#sheriffEnabled").value === "true";
-    if(enabled && !saved?.enabled && !await BiteBossDialog.confirm("보안관을 켤까요? 모든 이용자의 앱에 바로 보입니다.")) return;
+    if(enabled && !saved?.enabled && !await BiteBossDialog.confirm("가드를 켤까요? 모든 이용자의 앱에 바로 보입니다.")) return;
     const button = event.target.querySelector("button[type=submit]");
     button.disabled = true; say("저장 중…");
     const { data, error } = await call("biteboss_admin_npc_save_v1023", { p_enabled:enabled, p_daily_move_limit:Math.round(Number($("#sheriffDaily").value)), p_auto_pause_human_ratio:Number($("#sheriffRatio").value) / 100 });
@@ -141,7 +141,7 @@
   async function reset(action, button){
     const clear = action === "clear";
     const ok = clear
-      ? await BiteBossDialog.confirm("보안관을 모두 철수시킬까요? 근무 자리와 보안관 활동 기록이 삭제되고, 되돌릴 수 없습니다. 실제 유저 기록은 그대로입니다.")
+      ? await BiteBossDialog.confirm("가드를 모두 철수시킬까요? 근무 자리와 가드 활동 기록이 삭제되고, 되돌릴 수 없습니다. 실제 유저 기록은 그대로입니다.")
       : await BiteBossDialog.confirm("빈자리를 다시 채울까요?");
     if(!ok) return;
     button.disabled = true; say("처리 중…");

@@ -36,9 +36,9 @@
       const near = report.around_hours.map(Number), nearPeak = near.indexOf(Math.max(...near)), peak = hours.indexOf(Math.max(...hours)), gap = Math.abs(nearPeak - peak);
       if(Math.min(gap, 24 - gap) >= 3) tips.push({ title:`근처는 ${clock(nearPeak)}, 방문은 ${clock(peak)} 최다`, action:`${partOf(nearPeak)} 혜택`, page:"offers" });
     }
-    if(setup.hours === false) tips.push({ title:"영업시간 없음", action:"영업시간 등록", page:"store" });
-    if(setup.menu === 0) tips.push({ title:"메뉴 없음", action:"메뉴 등록", page:"store" });
-    if(setup.photos !== null && setup.photos < 3) tips.push({ title:setup.photos ? `사진 ${setup.photos}장` : "사진 없음", action:"사진 추가", page:"store" });
+    if(setup.hours === false) tips.push({ title:"영업시간 없음", action:"영업시간 등록", page:"store", item:"hours" });
+    if(setup.menu === 0) tips.push({ title:"메뉴 없음", action:"메뉴 등록", page:"store", item:"menu" });
+    if(setup.photos !== null && setup.photos < 3) tips.push({ title:setup.photos ? `사진 ${setup.photos}장` : "사진 없음", action:"사진 추가", page:"store", item:"photos" });
     const seen = viewsOf(views);
     if(seen >= 20 && visits < seen * 0.2) tips.push({ title:`조회 ${text(seen)}, 방문 ${text(visits)}`, action:"매장 소식 올리기", page:"promo" });
     return tips.slice(0, 3);
@@ -85,7 +85,7 @@
     const tips = advise({ report, views, setup });
     if(tips.length){
       const list = make("div", "rp-tips");
-      tips.forEach(tip => { const row = make("div"), go = make("button", "", tip.action); go.type = "button"; go.addEventListener("click", () => onGo(tip.page)); row.append(make("strong", "", tip.title), go); list.append(row); });
+      tips.forEach(tip => { const row = make("div"), go = make("button", "", tip.action); go.type = "button"; go.addEventListener("click", () => onGo(tip.page, tip.item)); row.append(make("strong", "", tip.title), go); list.append(row); });
       out.push(card("지금 할 일", list));
     }
 
@@ -123,7 +123,7 @@
     }
 
     const notes = make("details", "rp-notes");
-    notes.append(make("summary", "", "집계 기준"), make("p", "", "방문과 도전은 회원이 앱에서 남긴 기록입니다. 조회는 매장 화면을 본 횟수로, 같은 사람은 하루에 한 번만 셉니다. 게스트는 로그인하지 않고 본 횟수이며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 근처는 앱을 켠 사람이 매장 100m 안을 지나간 횟수입니다. 요일별 숫자는 하루 평균입니다. 앱을 쓰지 않은 손님, 매출, 보안관은 포함하지 않습니다."));
+    notes.append(make("summary", "", "집계 기준"), make("p", "", "방문과 도전은 회원이 앱에서 남긴 기록입니다. 조회는 매장 화면을 본 횟수로, 같은 사람은 하루에 한 번만 셉니다. 게스트는 로그인하지 않고 본 횟수이며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 근처는 앱을 켠 사람이 매장 100m 안을 지나간 횟수입니다. 요일별 숫자는 하루 평균입니다. 앱을 쓰지 않은 손님, 매출, 가드는 포함하지 않습니다."));
     out.push(notes);
     root.replaceChildren(...out);
   }

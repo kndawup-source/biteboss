@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.77" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.80" } }
       })
     : null;
 
@@ -542,7 +542,7 @@
     const { data, error } = await adminRpc("biteboss_admin_npc_overview_v1023", {});
     if(!box || error || !data?.ok) return;
     const count = value => Number(value || 0).toLocaleString("ko-KR");
-    box.textContent = `보안관 ${data.settings?.enabled ? "켜짐" : "꺼짐"} · 근무 ${count(data.posts)}곳 · 오늘 활동 ${count(data.today_moves)}건 (위 숫자에 포함되지 않습니다)`;
+    box.textContent = `가드 ${data.settings?.enabled ? "켜짐" : "꺼짐"} · 근무 ${count(data.posts)}곳 · 오늘 활동 ${count(data.today_moves)}건 (위 숫자에 포함되지 않습니다)`;
     box.classList.remove("hidden");
   }
 
@@ -580,6 +580,7 @@
     if(page === "partner-requests") await Promise.all([loadPartnerRequests(), BiteBossInquiries.load(adminRpc)]);
     if(page === "comments") await loadAdminComments();
     if(page === "sheriff") await BiteBossSheriffAdmin.load(adminRpc);
+    if(page === "hunter") await BiteBossHunterAdmin.load(adminRpc);
     if(page === "issues") await BiteBossIssues.load(adminRpc, () => Promise.all([loadStores(), loadDashboard()]));
   }
 
@@ -1453,7 +1454,7 @@
             <div class="admin-store-thumb-wrap">${store.photo_url ? `<img class="admin-store-thumb" src="${escapeAttr(store.photo_url)}" alt="" loading="lazy" decoding="async" />` : `<span class="admin-store-thumb admin-store-thumb-empty" aria-hidden="true">${escapeHtml(storeInitial(store.name))}</span>`}</div>
             <div class="admin-store-copy">
               <div class="admin-store-title-line"><strong>${escapeHtml(store.name)}</strong><span class="partner-badge ${partnershipClass(store.partnership_status)}">${escapeHtml(partnershipLabel(store.partnership_status))}</span>${isPartner ? `<span class="store-plan-badge ${plan==="pro" ? "is-pro" : ""}">${plan==="pro" ? "PRO" : "PARTNER"}</span>` : ""}${(() => { const state = bannerOperationalState(store, bannerEnabled); return `<span class="admin-banner-state ${state.className}">${escapeHtml(state.label)}</span>`; })()}</div>
-              <p>${escapeHtml(location)} · ${escapeHtml(categoryLabel(store.category))}${sheriffPosts[store.id] ? ` · <span class="sheriff-tag">보안관</span> ${escapeHtml(sheriffPosts[store.id])}` : ""}</p>
+              <p>${escapeHtml(location)} · ${escapeHtml(categoryLabel(store.category))}${sheriffPosts[store.id] ? ` · <span class="sheriff-tag">가드</span> ${escapeHtml(sheriffPosts[store.id])}` : ""}</p>
             </div>
           </div>
           <div class="admin-store-actions">
