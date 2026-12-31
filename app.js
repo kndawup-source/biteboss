@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.82";
+  const BITEBOSS_BUILD = "1.0.83";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2631,7 +2631,9 @@
             <ol class="store-reigns has-faces"><li><span class="boss-mark is-past game-top-face" aria-hidden="true">${bossAvatarMarkup(data.gameTop.avatar_url, data.gameTop.name, "game-top-avatar")}</span><span><strong>${escapeHtml(data.gameTop.name)}</strong><small>${escapeHtml(data.gameTop.game)}${data.gameTop.mine ? " · 내 기록" : ""}</small></span><b>${Number(data.gameTop.score || 0)}점</b></li></ol>
           </section>` : "";
     const figure = (value,label) => `<div><strong>${value}</strong><span>${label}</span></div>`;
-    const hunterLog = data.hunterLog || [];
+    // A hunter that took the seat stands in the same record, between the bosses before and after it.
+    const hunterLog = (data.hunterLog || []).filter(row => row.event_type === "stole").map(row => ({ hunter:true, name:row.name, started_at:row.started_at || row.created_at, ended_at:row.ended_at || null, now:Boolean(row.now) }));
+    const seatLog = [...reigns, ...hunterLog].sort((left,right) => new Date(right.started_at) - new Date(left.started_at)).slice(0,8);
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length || hunterLog.length ? `
           ${(longestText || reigns.length) && allReigns.length !== 1 ? `
           <section class="store-detail-section" aria-label="매장 기록">
@@ -2641,22 +2643,19 @@
               ${reigns.length ? figure(`${bossCount}${historyIsFull ? "+" : ""}`,"역대 보스") : ""}
             </div>
           </section>` : ""}
-          ${reigns.length ? `
+          ${seatLog.length ? `
           <section class="store-detail-section">
             <h4>점령 기록</h4>
             <ol class="store-reigns has-faces">
-              ${reigns.map(row => {
-                const now = !row.ended_at, from = dayText(row.started_at), to = now ? "" : dayText(row.ended_at);
+              ${seatLog.map(row => {
+                const now = row.hunter ? row.now : !row.ended_at, from = dayText(row.started_at), to = row.ended_at ? dayText(row.ended_at) : "";
+                const days = now ? `${from}부터` : !to || from === to ? from : `${from} – ${from.slice(0,5) === to.slice(0,5) && from[4] === "년" ? to.slice(6) : to}`;
+                if(row.hunter) return `<li${now ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff is-hunter" aria-hidden="true"><i>${window.BiteBossSheriff.HUNTER_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${escapeHtml(days)}</small></span><b>${now || to ? spanText(hoursBetween(row.started_at,row.ended_at)) : ""}</b></li>`;
                 const mark = now && bossExists ? bossMarkMarkup(seat) : `<span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(row.boss_nickname || "보스").trim())[0])}</span>`;
-                return `<li${now ? ` class="is-now"` : ""}>${mark}<span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${escapeHtml(now ? `${from}부터` : from === to ? from : `${from} – ${to}`)}${row.captures > 1 ? ` · 점령 ${row.captures}회` : ""}</small></span><b>${spanText(hoursBetween(row.started_at,row.ended_at))}</b></li>`;
+                return `<li${now ? ` class="is-now"` : ""}>${mark}<span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${escapeHtml(days)}${row.captures > 1 ? ` · 점령 ${row.captures}회` : ""}</small></span><b>${spanText(hoursBetween(row.started_at,row.ended_at))}</b></li>`;
               }).join("")}
             </ol>
-            ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull ? `<p class="store-reigns-note">빼앗긴 적 없음</p>` : ""}
-          </section>` : ""}
-          ${hunterLog.length ? `
-          <section class="store-detail-section">
-            <h4>헌터</h4>
-            <ol class="store-reigns has-faces">${hunterLog.map(row => `<li><span class="boss-mark is-sheriff is-hunter" aria-hidden="true"><i>${window.BiteBossSheriff.HUNTER_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${dayText(row.created_at)}</small></span><b>${row.event_type === "stole" ? "뺏음" : "쫓겨남"}</b></li>`).join("")}</ol>
+            ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull && !hunterLog.length ? `<p class="store-reigns-note">빼앗긴 적 없음</p>` : ""}
           </section>` : ""}
           ${visitCount || impactChallengers ? `
           <section class="store-detail-section">
@@ -3737,9 +3736,10 @@
       return;
     }
 
-    const [activityResult,reclaimResult] = await Promise.all([
+    const [activityResult,reclaimResult,hunterResult] = await Promise.all([
       sb.rpc("biteboss_game_activity", { p_limit:30 }),
-      sb.rpc("biteboss_reclaim_activity_v8280", { p_limit:30 })
+      sb.rpc("biteboss_reclaim_activity_v8280", { p_limit:30 }),
+      Promise.resolve(sb.rpc("biteboss_my_hunter_losses_v1083")).catch(error => ({ error }))
     ]);
 
     if(activityResult.error){
@@ -3755,7 +3755,8 @@
     const baseRows = Array.isArray(activityResult.data) ? activityResult.data : [];
     const reclaimRows = Array.isArray(reclaimResult.data) ? reclaimResult.data : [];
     const seenReclaims = new Set();
-    const rows = [...baseRows,...reclaimRows]
+    const hunterRows = Array.isArray(hunterResult?.data) ? hunterResult.data : [];
+    const rows = [...baseRows,...reclaimRows,...hunterRows]
       .sort((a,b) => new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime())
       .filter(row => {
         if(String(row?.result || "") !== "boss_reclaim") return true;
@@ -4824,7 +4825,7 @@
     const partnerBanner=currentPartnerBanner();
     paintImmediatePartnerBanner();
 
-    const attackPromise = playerSession?.authenticated ? sheriffs?.currentAttack() : null, comingPromise = playerSession?.authenticated ? sheriffs?.comingToMe() : null;
+    const comingPromise = playerSession?.authenticated ? sheriffs?.comingToMe() : null;
     let data=null;
     try{
       const result=await sb.rpc("biteboss_game_pulse_v71");
@@ -4862,10 +4863,8 @@
       items.push(firstCaptureGuideMarkup());
     }
     if(partnerBanner) items.push(partnerBannerMarkup(partnerBanner));
-    const attack = playerSession?.authenticated ? await attackPromise : null;
     const coming = playerSession?.authenticated ? await comingPromise : null;
     if(coming) items.push(`<button class="game-pulse-item is-attack is-coming" type="button" data-pulse-store="${escapeAttr(coming.store_id)}" data-pulse-name="${escapeAttr(coming.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.HUNTER_SVG}</span><strong>${escapeHtml(coming.store_name||"내 점령지")}</strong><small>${escapeHtml(coming.name)} BOT · ${coming.minutes}분 후 도착</small></button>`);
-    if(attack && !coming) items.push(`<button class="game-pulse-item is-attack" type="button" data-pulse-store="${escapeAttr(attack.store_id)}" data-pulse-name="${escapeAttr(attack.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.GUARD_SVG}</span><strong>${escapeHtml(attack.store_name||"내 점령지")}</strong><small>가드 도전 방어 · 방어력 낮음</small></button>`);
     updateChallengeCommand(storeBaseRows);
     if(retakes[0]){
       items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>뺏긴 매장</small></button>`);

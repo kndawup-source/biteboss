@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const $ = selector => document.querySelector(selector);
-  const EVENT = { stole:"뺏음", settled:"빈 매장 차지", defeated:"이용자가 되찾음" };
+  const EVENT = { stole:"뺏음", defeated:"이용자가 되찾음" };
   let call = null, built = false, saved = null;
 
   const el = (tag, className, text) => { const node = document.createElement(tag); if(className) node.className = className; if(text != null) node.textContent = text; return node; };
@@ -40,7 +40,7 @@
         <div id="hunterEvents" class="sheriff-rows"></div>
       </section>
       <section class="admin-section-card">
-        <div class="admin-maintenance-row"><div><strong>모두 철수</strong><p>헌터를 끄고 차지한 매장과 활동 기록을 지웁니다. 이미 뺏은 매장은 빈 매장이 됩니다.</p></div><button id="hunterClear" class="danger-outline secondary-btn" type="button">모두 철수</button></div>
+        <div class="admin-maintenance-row"><div><strong>모두 철수</strong><p>헌터를 끄고 뺏은 매장을 빈 매장으로 돌립니다. 뺏은 기록은 남습니다.</p></div><button id="hunterClear" class="danger-outline secondary-btn" type="button">모두 철수</button></div>
       </section>`;
     $("#hunterForm").addEventListener("submit", save);
     $("#hunterClear").addEventListener("click", clear);
@@ -87,7 +87,7 @@
   async function save(event){
     event.preventDefault();
     const enabled = $("#hunterEnabled").value === "true";
-    if(enabled && !saved?.enabled && !await BiteBossDialog.confirm("헌터를 켤까요? 모든 이용자의 지도에 바로 보이고, 방어력이 줄어든 점령지를 실제로 뺏습니다. 가드의 점령지 도전은 꺼집니다.")) return;
+    if(enabled && !saved?.enabled && !await BiteBossDialog.confirm("헌터를 켤까요? 모든 이용자의 지도에 바로 보이고, 방어력이 줄어든 점령지를 실제로 뺏습니다.")) return;
     const button = event.target.querySelector("button[type=submit]");
     button.disabled = true; say("저장 중…");
     const { data, error } = await call("biteboss_admin_hunter_save_v1079", { p_enabled:enabled, p_people:Math.round(Number($("#hunterPeople").value)), p_daily_limit:Math.round(Number($("#hunterLimit").value)) });
@@ -101,7 +101,7 @@
   }
 
   async function clear(){
-    if(!await BiteBossDialog.confirm("헌터를 모두 철수시킬까요? 차지한 매장과 활동 기록이 삭제되고, 되돌릴 수 없습니다.")) return;
+    if(!await BiteBossDialog.confirm("헌터를 모두 철수시킬까요? 뺏은 매장이 빈 매장이 되고, 되돌릴 수 없습니다. 기록은 남습니다.")) return;
     const button = $("#hunterClear");
     button.disabled = true; say("처리 중…");
     const { data, error } = await call("biteboss_admin_hunter_clear_v1079", {});

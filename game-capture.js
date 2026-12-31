@@ -132,7 +132,7 @@
       if(mode==="reclaim") return "";
       const boss=storeBossLabel(store);
       const sheriff=boss ? null : bridge.sheriffs?.of(store);
-      if(sheriff) return `<span class="boss-face is-small is-sheriff${sheriff.hunter ? " is-hunter" : ""}" aria-hidden="true">${window.BiteBossSheriff.iconOf(sheriff)}</span><span>${sheriff.hunter ? "차지한 헌터" : "지키는 가드"}<b>${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(sheriff.name))}</b></span>`;
+      if(sheriff) return `<span class="boss-face is-small is-sheriff${sheriff.hunter ? " is-hunter" : ""}" aria-hidden="true">${window.BiteBossSheriff.iconOf(sheriff)}</span><span>${sheriff.hunter ? "뺏은 헌터" : "지키는 가드"}<b>${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(sheriff.name))}</b></span>`;
       if(!boss) return "";
       return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
     }

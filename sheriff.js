@@ -85,23 +85,11 @@
       }catch{ return []; }
     }
 
-    // While hunters are off, a guard may try one weakened seat of mine a day and fail. The notice
-    // stays for a day or until I visit the store again.
-    let attack = null, attackAt = 0;
-    async function currentAttack(){
-      if(Date.now() - attackAt <= FRESH_MS) return attack;
-      try{
-        const { data, error } = await sb.rpc("biteboss_npc_challenges_v1045", {});
-        if(!error && data){ attack = data.mine || null; attackAt = Date.now(); }
-      }catch{ /* No notice then. */ }
-      return attack;
-    }
     const calm = id => {
-      if(attack && String(attack.store_id) === String(id || "")) attack = null;
       if(coming && String(coming.store_id) === String(id || "")) coming = null;
     };
 
-    return Object.freeze({ of, at, sync, syncHunters, hunters:() => walking, placeOf, comingToMe, logOf, currentAttack, calm,
+    return Object.freeze({ of, at, sync, syncHunters, hunters:() => walking, placeOf, comingToMe, logOf, calm,
       leave:id => { posts.delete(String(id || "")); holds.delete(String(id || "")); } });
   }
 
