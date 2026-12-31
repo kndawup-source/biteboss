@@ -18,6 +18,7 @@
     const RANK_PAGE_SIZE = 10;
 
     let rankViewItems = [];
+    let rankHeading = null;
 
     function rankingPlayerName(row = {}){
       const nickname = String(row?.nickname || "").trim();
@@ -32,7 +33,9 @@
       if(!box) return;
       const view = (0, bridge.pageSlice)(rankViewItems, rankPage, RANK_PAGE_SIZE);
       rankPage = view.page;
-      box.innerHTML = view.rows.join("") || `<div class="app-state">표시할 순위가 없습니다.</div>`;
+      // What the numbers count is said once, above the list.
+      const heading = rankHeading ? `<p class="rank-list-head${rankPage === 1 ? " is-top" : ""}"><span>${(0, bridge.escapeHtml)(rankHeading[0])}</span><span>${(0, bridge.escapeHtml)(rankHeading[1])}</span></p>` : "";
+      box.innerHTML = view.rows.length ? heading + view.rows.join("") : `<div class="app-state">표시할 순위가 없습니다.</div>`;
       (0, bridge.renderPagination)("#rankPagination", rankPage, rankViewItems.length, RANK_PAGE_SIZE, nextPage => {
         rankPage = nextPage;
         renderRankPage();
@@ -40,7 +43,8 @@
       });
     }
 
-    function setRankItems(items, emptyText){
+    function setRankItems(items, emptyText, heading = null){
+      rankHeading = heading;
       rankViewItems = Array.isArray(items) ? items : [];
       rankPage = 1;
       if(!rankViewItems.length){
@@ -195,9 +199,9 @@
               <strong class="rank-title crew-rank-name-link crew-rank-profile-trigger" data-organization-profile="${id}" role="button" tabindex="0">${name}</strong>
               <div class="rank-meta meta">${crewMetaMarkup(row)}</div>
             </div>
-            <div class="rank-result"><b>${Number(row.score || 0).toLocaleString("ko-KR")}</b><span>곳</span></div>
+            <div class="rank-result"><b>${Number(row.score || 0).toLocaleString("ko-KR")}</b></div>
           </article>`;
-      }), "이번 주 첫 점령을 노려보세요.");
+      }), "이번 주 첫 점령을 노려보세요.", ["크루", "점령한 매장"]);
     }
 
     async function loadRank(){
@@ -277,10 +281,9 @@
               </div>
               <div class="rank-result">
                 <b>${Number(row.territory_count || 0)}</b>
-                <span>점령지</span>
               </div>
             </article>
-          `), "주변에 점령지를 가진 크루가 아직 없습니다.");
+          `), "주변에 점령지를 가진 크루가 아직 없습니다.", ["크루", "점령지"]);
         return;
       }
 
@@ -344,10 +347,9 @@
             </div>
             <div class="rank-result">
               <b>${Number(usePeriodRanking ? row.score : (row.territory_count || 0)).toLocaleString("ko-KR")}</b>
-              <span>${usePeriodRanking ? "활동" : "점령지"}</span>
             </div>
           </article>
-        `), "아직 크루 순위가 없습니다.");
+        `), "아직 크루 순위가 없습니다.", ["크루", usePeriodRanking ? "활동 점수" : "점령지"]);
         return;
       }
 
@@ -376,10 +378,9 @@
               </div>
               <div class="rank-result territory-rank-result">
                 <b>${Number(row.store_count || 0)}</b>
-                <span>매장</span>
               </div>
             </article>`;
-        }), "아직 현재 점령 순위가 없습니다.");
+        }), "아직 현재 점령 순위가 없습니다.", ["지역", "점령한 매장"]);
         return;
       }
 
@@ -442,10 +443,9 @@
             </div>
             <div class="rank-result">
               <b>${Number(usePeriodRanking ? row.score : (row.xp || 0)).toLocaleString("ko-KR")}</b>
-              <span>${usePeriodRanking ? "활동" : "XP"}</span>
             </div>
           </article>`;
-      }), "아직 사용자 순위가 없습니다.");
+      }), "아직 사용자 순위가 없습니다.", ["사용자", usePeriodRanking ? "활동 점수" : "XP"]);
     }
 
     function battleCount(value){

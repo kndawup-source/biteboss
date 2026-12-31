@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.33";
+  const BITEBOSS_BUILD = "1.0.35";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2619,12 +2619,12 @@
           </section>` : "";
     const figure = (value,label) => `<div><strong>${value}</strong><span>${label}</span></div>`;
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
-          ${longestText || reigns.length ? `
+          ${(longestText || reigns.length) && allReigns.length !== 1 ? `
           <section class="store-detail-section" aria-label="매장 기록">
             <div class="store-figures">
-              ${longestText ? figure(longestText,"최장 기록") : ""}
-              ${reigns.length ? figure(`${history.length}${historyIsFull ? "+" : ""}번`,"점령") : ""}
-              ${reigns.length ? figure(`${bossCount}${historyIsFull ? "+" : ""}명`,"역대 보스") : ""}
+              ${longestText ? figure(arenaLongestHours < 1 ? "1 미만" : Math.floor(arenaLongestHours < 24 ? arenaLongestHours : arenaLongestHours / 24).toLocaleString("ko-KR"),arenaLongestHours < 24 ? "최장 시간" : "최장 일수") : ""}
+              ${reigns.length ? figure(`${history.length}${historyIsFull ? "+" : ""}`,"점령 횟수") : ""}
+              ${reigns.length ? figure(`${bossCount}${historyIsFull ? "+" : ""}`,"역대 보스") : ""}
             </div>
           </section>` : ""}
           ${reigns.length ? `
@@ -2643,8 +2643,8 @@
           <section class="store-detail-section">
             <h4>최근 30일</h4>
             <div class="store-figures">
-              ${visitCount ? figure(`${visitCount}번`,"방문") : ""}
-              ${impactChallengers ? figure(`${impactChallengers}번`,"도전") : ""}
+              ${visitCount ? figure(visitCount.toLocaleString("ko-KR"),"방문") : ""}
+              ${impactChallengers ? figure(Number(impactChallengers).toLocaleString("ko-KR"),"도전") : ""}
             </div>
           </section>` : ""}` : `
           <p class="store-record-empty">아직 기록이 없어요.${bossExists ? "" : "<br>이 매장의 첫 보스가 되어 보세요."}</p>`;
@@ -3735,8 +3735,10 @@
     const visible=Number.isFinite(Number(limit)) ? items.slice(0,Number(limit)) : items;
     const allBtn=$("#profileActivityAllBtn");
     if(allBtn) allBtn.classList.toggle("hidden",items.length <= 5);
+    // An empty card says nothing: the section appears with the first record.
+    $("#profileRecentActivitySection")?.classList.toggle("hidden",!items.length);
 
-    box.innerHTML=visible.map(profileActivityLine).join("") || `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`;
+    box.innerHTML=visible.map(profileActivityLine).join("");
 
     attachProfileRecentActivityHandlers(box);
   }

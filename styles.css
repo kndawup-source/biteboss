@@ -2028,3 +2028,25 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar{margin-bottom:0}
 .store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar:not(.is-stuck) button{width:44px;height:44px;margin-right:0;border-radius:0;background:none}
 .store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar:not(.is-stuck) svg{width:24px;height:24px}
+/* record figures: equal columns across the card */
+.store-detail-modal .store-figures{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0}
+.store-detail-modal .store-figures>div{display:grid;gap:4px;justify-items:center;min-width:0;padding:2px 6px;text-align:center}
+.store-detail-modal .store-figures>div+div{border-left:1px solid #ececea}
+.store-detail-modal .store-figures strong{font-size:24px;font-weight:800;line-height:1.25;letter-spacing:-.04em;white-space:nowrap}
+.store-detail-modal .store-figures span{margin:0;color:#6b6b73;font-size:13px;line-height:1.4}
+@media(max-width:360px){.store-detail-modal .store-figures strong{font-size:21px}}
+/* ranking: periods across the full width, the unit said once */
+.page-sheet .rank-tabs.rank-period-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;width:100%;margin:0 0 4px;padding:0;border-bottom:1px solid #ececea;background:none}
+.page-sheet .rank-tabs.rank-period-tabs .chip{position:relative;min-height:44px;padding:0;border-radius:0;color:#6b6b73;font-size:14px;font-weight:500;text-align:center}
+.page-sheet .rank-tabs.rank-period-tabs .chip.active{color:#111;font-weight:700}
+.page-sheet .rank-tabs.rank-period-tabs .chip.active::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#111}
+.page-sheet .rank-tabs.rank-period-tabs.hidden{display:none}
+.page-sheet .rank-tabs.rank-period-tabs{border-radius:0}
+.rank-list-head.is-top+.rank-card .rank-number{color:var(--accent)}
+.rank-list-head{display:flex;justify-content:space-between;gap:12px;margin:0;padding:14px 0 4px;color:#6b6b73;font-size:12px;line-height:1.5}
+.rank-list .rank-result{align-self:center}
+.rank-list .rank-result b{font-size:17px;line-height:1.3;letter-spacing:-.03em}
+/* profile figures: number first, like the store record */
+body.user-app .page .profile-top .profile-game-stats .stat-card b{order:-1}
+#profileRecentActivitySection.hidden{display:none!important}
+.rank-list .rank-list-head~.rank-card:nth-child(4) .rank-number{color:#111;font-size:16px;font-weight:800}
