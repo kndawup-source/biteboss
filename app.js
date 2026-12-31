@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.88";
+  const BITEBOSS_BUILD = "1.0.89";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -5252,6 +5252,8 @@
     }
   }
 
+  const memberAgreed = () => { const boxes = $$(".member-agree input"); return boxes.length === 4 && boxes.every(box => box.checked); };
+
   function openMemberRegister(){
     const suggestionSeed = `register-${Date.now()}-${Math.random()}`;
     const suggestedNickname = generateDefaultNickname(suggestionSeed, 0);
@@ -5261,13 +5263,17 @@
         <label class="wide">닉네임<input id="memberRegisterNick" class="input" maxlength="40" value="${escapeAttr(suggestedNickname)}" placeholder="${escapeAttr(suggestedNickname)}" /></label>
         <p class="member-nickname-hint wide">나중에 프로필에서 바꿀 수 있습니다.</p>
         <label class="wide">숫자 6자리 비밀번호<input id="memberRegisterPin" class="input" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" placeholder="000000" /></label>
-        <p class="member-consent wide">만 14세 이상만 가입할 수 있습니다. 계정을 만들면 <a href="${escapeAttr(appPageHref("./terms.html"))}" target="_blank" rel="noopener">이용약관</a>과 <a href="${escapeAttr(appPageHref("./location-terms.html"))}" target="_blank" rel="noopener">위치기반서비스 이용약관</a>에 동의하고 <a href="${escapeAttr(appPageHref("./privacy-policy.html"))}" target="_blank" rel="noopener">개인정보 처리방침</a>을 확인한 것으로 봅니다.</p>
-        <button id="memberRegisterSubmit" class="primary-btn wide" type="button">계정 만들기</button>
+        <fieldset class="member-agree wide"><legend>필수 동의</legend>
+          ${[["Age", "만 14세 이상입니다.", ""], ["Terms", "이용약관에 동의합니다.", "./terms.html"], ["Location", "위치기반서비스 이용약관에 동의합니다.", "./location-terms.html"], ["Privacy", "개인정보 수집·이용에 동의합니다.", "./privacy-policy.html"]]
+            .map(([key, text, page]) => `<div><label><input id="memberAgree${key}" type="checkbox" /><span>[필수] ${text}</span></label>${page ? `<a href="${escapeAttr(appPageHref(page))}" target="_blank" rel="noopener" aria-label="${text.replace(/에 동의합니다\.$/, "")} 보기">보기</a>` : ""}</div>`).join("")}
+        </fieldset>
+        <button id="memberRegisterSubmit" class="primary-btn wide" type="button" disabled>계정 만들기</button>
         <button id="memberAuthSwitchToLogin" class="auth-switch-btn wide" type="button">이미 계정이 있나요? 로그인</button>
         <p id="memberAuthStatus" class="inline-status wide" aria-live="polite"></p>
       </div>
     `);
     $("#memberRegisterSubmit").onclick = registerMember;
+    $$(".member-agree input").forEach(box => box.addEventListener("change", () => { $("#memberRegisterSubmit").disabled = !memberAgreed(); }));
     $("#memberAuthSwitchToLogin").onclick = openMemberLogin;
 
     void findAvailableDefaultNickname(suggestionSeed).then(uniqueNickname => {
@@ -5285,15 +5291,17 @@
     if(!/^[a-z0-9][a-z0-9._-]{2,31}$/.test(username)) return setStatus(status, "ID는 영문 소문자/숫자/._- 조합 3~32자입니다.");
     if(!/^\d{6}$/.test(pin)) return setStatus(status, "비밀번호는 숫자 6자리입니다.");
     if(isWeakPin(pin)) return setStatus(status, "너무 쉬운 번호입니다. 다른 번호를 입력해 주세요.");
+    if(!memberAgreed()) return setStatus(status, "필수 항목에 모두 동의해 주세요.");
     if(button) button.disabled = true;
     setStatus(status, "계정을 만드는 중…");
     try{
       const finalNickname = nickname || await findAvailableDefaultNickname(username);
       if(!(await nicknameAvailable(finalNickname))) throw new Error("NICKNAME_TAKEN");
-      const { data, error } = await sb.rpc("biteboss_member_register", { p_username:username, p_pin:pin, p_nickname:finalNickname });
+      const { data, error } = await sb.rpc("biteboss_member_register_v1089", { p_username:username, p_pin:pin, p_nickname:finalNickname, p_age_14:true, p_terms:true, p_location:true, p_privacy:true });
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.error || "REGISTER_FAILED");
       playerSession = data;
+      locationConsent.accept();
       await loadCanonicalMemberProfile();
       closeModal();
       updateProfileUi();
@@ -5324,12 +5332,14 @@
         ? "이미 사용 중인 ID입니다."
         : code.includes("NICKNAME_TAKEN") || isNicknameConflict(error)
           ? "이미 사용 중인 닉네임입니다."
+          : code.includes("CONSENT_REQUIRED")
+            ? "필수 항목에 모두 동의해 주세요."
           : code.includes("ALREADY_REGISTERED")
             ? "이 기기에서 이미 회원 계정이 만들어져 있습니다."
             : "계정을 만들지 못했습니다.";
       setStatus(status, message);
     }finally{
-      if(button) button.disabled = false;
+      if(button) button.disabled = !memberAgreed();
     }
   }
 

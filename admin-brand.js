@@ -10,8 +10,9 @@
     ["email", "문의 메일", 80, "help@example.com"],
     ["phone", "문의 전화", 30, "선택"],
     ["address", "사업장 주소", 120, "", true],
-    ["privacy_officer", "개인정보 보호책임자", 40, ""],
-    ["location_officer", "위치정보 관리책임자", 40, ""]
+    ["privacy_officer", "개인정보 보호책임자", 40, "강찬희 (DASAFT 운영 총괄)"],
+    ["location_officer", "위치정보 관리책임자", 40, "강찬희 (DASAFT 운영 총괄)"],
+    ["data_region", "개인정보 보관 국가", 80, "예: 싱가포르(Supabase), 미국(Vercel, Apple)", true]
   ];
   const ICONS = [["icon_512", 512, 1], ["icon_192", 192, 1], ["icon_180", 180, 1], ["icon_maskable", 512, .78]];
 

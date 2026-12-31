@@ -21,11 +21,13 @@
 
   // Business information is managed in the admin and served by /brand/company.json.
   const OFFICIAL = "https://biteboss.dasaft.com";
-  const LABELS = [["operator", "운영사"], ["representative", "대표"], ["business_number", "사업자등록번호"], ["mail_order_number", "통신판매업"], ["address", "주소"], ["phone", "전화"], ["email", "메일"]];
+  const LABELS = [["operator", "상호"], ["representative", "대표"], ["business_number", "사업자등록번호"], ["address", "주소"], ["phone", "전화"], ["email", "이메일"], ["mail_order_number", "통신판매업"]];
 
   function fill(company){
     document.querySelectorAll("[data-operator]").forEach(node => { if(company.operator) node.textContent = company.operator; });
     document.querySelectorAll("[data-company-value]").forEach(node => { const value = company[node.dataset.companyValue]; if(value) node.textContent = value; });
+    // A line without its value yet stays out of sight instead of showing a blank.
+    document.querySelectorAll("[data-company-row]").forEach(node => { node.hidden = !company[node.dataset.companyRow]; });
     if(company.email) document.querySelectorAll("[data-contact-email]").forEach(node => {
       const subject = node.dataset.subject ? `?subject=${encodeURIComponent(node.dataset.subject)}` : "";
       node.href = `mailto:${company.email}${subject}`;

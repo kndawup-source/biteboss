@@ -14,8 +14,8 @@ const IMAGES = {
   "apple-touch-icon.png":["icon_180", "/icon-default-192.png"],
   "share.jpg":["share", "/share-default.jpg"]
 };
-const COMPANY_FIELDS = ["operator", "representative", "business_number", "mail_order_number", "email", "phone", "address", "privacy_officer", "location_officer", "price_partner", "price_pro"];
-const DEFAULT_COMPANY = { operator:"DASAFT", email:"aufdass@gmail.com" };
+const COMPANY_FIELDS = ["operator", "representative", "business_number", "mail_order_number", "email", "phone", "address", "privacy_officer", "location_officer", "data_region", "price_partner", "price_pro"];
+const DEFAULT_COMPANY = { operator:"DASAFT", representative:"강찬희", email:"aufdass@gmail.com", data_region:"싱가포르(Supabase), 싱가포르·미국(Vercel), 미국(Apple)" };
 
 async function loadBrand(){
   if(!KEY) return {};

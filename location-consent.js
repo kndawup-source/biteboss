@@ -72,7 +72,14 @@
       return true;
     }
 
-    return Object.freeze({ has, ask, withdraw, sync:() => void save(isMember()) });
+    // Agreed on the sign-up form, so the sheet does not ask the same again.
+    function accept(){
+      if(has()) return;
+      declined = false; keep({ version:VERSION, at:new Date().toISOString() });
+      onAgree();
+    }
+
+    return Object.freeze({ has, ask, accept, withdraw, sync:() => void save(isMember()) });
   }
 
   window.BiteBossLocationConsent = Object.freeze({ create });

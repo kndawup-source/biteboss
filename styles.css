@@ -95,11 +95,7 @@ body.user-app #page-home{position:fixed;inset:0;height:auto;min-height:0;padding
 /* challenge */
 #page-stores,#page-rank{padding-bottom:calc(82px + var(--safe-bottom))}
 #page-rank .inner-page{padding-bottom:14px}
-.takeover-command{display:block;margin:0 0 12px;background:transparent;border:0;box-shadow:none}
 .takeover-command-primary{width:100%;min-height:104px;padding:18px 18px 16px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:var(--accent);color:#fff;border:0;border-radius:18px;box-shadow:none;min-width:0;text-align:left;cursor:pointer}.takeover-command-primary:disabled{cursor:default}.takeover-command-primary:not(:disabled):active{transform:scale(.996)}
-.takeover-command-primary span{color:rgba(255,255,255,.72);font-size:12px;line-height:1;font-weight:700;letter-spacing:0}
-.takeover-command-primary strong{display:block;margin-top:7px;max-width:100%;color:#fff;font-size:16px;line-height:1.1;font-weight:800;letter-spacing:-.03em;white-space:normal;overflow:visible;word-break:keep-all;overflow-wrap:anywhere}
-.takeover-command-primary small{display:block;margin-top:6px;max-width:100%;color:rgba(255,255,255,.78);font-size:12px;line-height:1.3;white-space:normal;overflow:visible;word-break:keep-all;overflow-wrap:anywhere}
 
 .challenge-login-note{margin:0 0 14px;padding:13px 14px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-radius:15px;background:#fff;color:#111;box-shadow:0 8px 22px rgba(0,0,0,.025)}
 .challenge-login-note>div{min-width:0;display:grid;gap:3px}.challenge-login-note strong{font-size:12px;line-height:1.3;font-weight:700}.challenge-login-note span{color:#66666e;font-size:12px;line-height:1.35}.challenge-login-btn{flex:0 0 auto;min-width:64px;height:34px;padding:0 12px;border-radius:11px;background:#111;color:#fff;font-size:12px;font-weight:700}
@@ -260,16 +256,8 @@ html.modal-open,body.modal-open{overflow:hidden;overscroll-behavior:none}body.mo
 .store-owner-conversion>summary::-webkit-details-marker{display:none}
 .store-owner-manage-btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:0 16px;border:0;border-radius:14px;background:#f3f3f4;color:#333338;font-size:12px;font-weight:700;line-height:1;cursor:pointer}.store-owner-manage-direct{width:100%;cursor:pointer}
 .store-owner-conversion[open] .store-owner-manage-btn{margin-bottom:12px}
-.store-owner-body{display:grid;gap:8px;padding:0 2px 2px}
-.store-owner-body-head{display:grid;gap:2px}
 .store-owner-kicker{color:#99999f;font-size:12px;font-weight:700;line-height:1.2}
-.store-owner-body>strong{font-size:12px;line-height:1.35;word-break:keep-all}
 .store-owner-body>p,.store-owner-share{margin:0;color:#66666e;font-size:12px;line-height:1.45}
-.store-owner-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #ececef;border-bottom:1px solid #ececef}
-.store-owner-stats article{display:grid;gap:3px;min-width:0;padding:9px 5px}
-.store-owner-stats article+article{border-left:1px solid #ececef}
-.store-owner-stats span{color:#99999f;font-size:12px}
-.store-owner-stats strong{font-size:12px;line-height:1;font-variant-numeric:tabular-nums}
 .store-owner-auth-btn{width:100%;min-height:38px;padding:0 2px;border:0;border-top:1px solid #e2e2e5;background:transparent;color:#111;font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer}
 .store-owner-conversion.approved,.store-owner-conversion.pending{display:grid;gap:8px;padding:12px 2px;border-radius:0}
 .store-owner-conversion.approved>strong,.store-owner-conversion.pending>strong{font-size:12px}
@@ -640,8 +628,14 @@ body.biteboss-info-page{min-height:100dvh;background:var(--bg);color:#111}.info-
 .bb-dialog-actions .is-danger{background:#c72a32}
 .bb-dialog-actions button:focus-visible,.bb-dialog-input:focus-visible{outline:2px solid #111;outline-offset:2px}
 .bottom-nav .nav-btn.hidden{display:none}
-.member-consent{margin:0;color:#66666e;font-size:12px;line-height:1.6;word-break:keep-all}
-.member-consent a{color:#111;text-decoration:underline;text-underline-offset:2px}
+.member-agree{display:grid;margin:0;padding:4px 14px;border:0;border-radius:16px;background:#f5f5f3}
+.member-agree legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.member-agree div{display:flex;align-items:center;gap:8px}
+.member-agree div+div{border-top:1px solid #e6e6e3}
+body.user-app .modal .form-grid .member-agree label{display:flex;flex:1;align-items:center;gap:10px;min-width:0;min-height:46px;color:#111;font-size:13px;font-weight:500;line-height:1.4;word-break:keep-all;cursor:pointer}
+.member-agree input{flex:none;width:20px;height:20px;margin:0;accent-color:#111}
+.member-agree a{flex:none;padding:12px 0;color:#6b6b73;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+.member-auth-form #memberRegisterSubmit:disabled{background:#e4e4e1;color:#77777f;opacity:1}
 /* Type roles: page title 28, section 20, item title 16, body 15, support 14, caption 13 */
 .inner-head h2,.challenge-head h2,.legal-page-head h1{font-size:20px;line-height:1.25;font-weight:700}
 .inner-head p,.challenge-head p,.legal-page-head p{margin-top:6px;font-size:13px;line-height:1.55;color:#55555d}
@@ -651,8 +645,6 @@ body.user-app .rank-card .rank-title{font-size:13px;font-weight:700}
 
 body.user-app .challenge-login-note strong,body.user-app .game-pulse-item strong,body.user-app .activity-title{font-size:13px;line-height:1.35;font-weight:700}
 body.user-app .challenge-login-note span,body.user-app .game-pulse-item small,body.user-app .profile-subline{font-size:12px;line-height:1.45}
-body.user-app .takeover-command-primary span,body.user-app .takeover-command-primary small{font-size:12px;font-weight:500}
-body.user-app .takeover-command-primary strong{font-size:17px;line-height:1.25;font-weight:700}
 body.user-app .profile-setting-row{min-height:44px;font-size:13px}
 body.user-app .takeover-store-name{line-height:1.15}
 body.user-app .profile-panel h3,body.user-app .profile-record-section h3{font-size:14px}
@@ -854,8 +846,6 @@ body.store-map-open{overflow:hidden}
 .rank-tabs.rank-type-tabs .chip.active::after{content:"";position:absolute;left:0;right:0;bottom:5px;height:2px;border-radius:2px;background:#111}
 .rank-tabs.rank-period-tabs .chip{min-height:36px;font-size:12px;font-weight:600}
 /* Next target: distance and state lead, arrow says it opens */
-.takeover-command-primary{position:relative;padding-right:52px}
-.takeover-command-primary:not(:disabled)::after{content:"";position:absolute;right:22px;top:50%;width:9px;height:9px;margin-top:-5px;border-top:2px solid #fff;border-right:2px solid #fff;transform:rotate(45deg)}
 /* Guest profile: one clear step instead of empty records */
 .profile-guest-card{margin:0 0 18px;padding:24px 20px;border-radius:18px;background:#fff}
 .profile-guest-card h3{margin:0;font-size:16px;line-height:1.4;letter-spacing:-.03em}
@@ -1083,18 +1073,8 @@ body.user-app .modal .player-profile-hero-copy p{margin:3px 0 0;font-size:13px;l
 .modal .crew-profile-overview>div{flex-direction:column}
 body.user-app .modal :is(.player-profile-stats,.crew-profile-overview) strong{margin:0;font-size:17px;line-height:1.35;font-weight:800;letter-spacing:-.03em}
 body.user-app .modal :is(.player-profile-stats,.crew-profile-overview) span{margin:0;font-size:12px;font-weight:400;color:#66666e}
-.modal .player-profile-record,.modal .player-profile-history{gap:12px;padding:24px 0;border-bottom:1px solid #ececef}
-.modal .player-profile-history{border-bottom:0}
 body.user-app .modal .player-profile-section-head span{color:#111;font-size:15px;font-weight:700}
 body.user-app .modal .player-profile-section-head strong{color:#66666e;font-size:12px;font-weight:400}
-.modal .player-profile-record-grid{gap:0}
-.modal .player-profile-record-grid p{display:flex;align-items:baseline;gap:10px;padding:0;border-radius:0;background:none}
-body.user-app .modal .player-profile-record-grid span{font-size:13px;color:#55555d}
-body.user-app .modal .player-profile-record-grid strong{margin:0;font-size:18px;font-weight:800}
-.modal .player-profile-history-list{display:block}
-.modal .player-profile-history-row{padding:14px 0;border-radius:0;background:none;border-top:1px solid #f0f0f2}
-.modal .player-profile-history-row:first-child{border-top:0;padding-top:4px}
-body.user-app .modal .player-profile-history-row strong{font-size:14px;font-weight:600}
 body.user-app .modal .player-profile-history-row :is(span,time){font-size:12px;color:#66666e}
 .modal .crew-detail-tabs{display:flex;gap:22px;margin:0;padding:0;border-radius:0;background:none;border-bottom:1px solid #ececef}
 .modal .crew-detail-tab{min-height:48px;padding:0;border-radius:0;background:none;box-shadow:none;color:#66666e;font-size:14px;font-weight:500;border-bottom:2px solid transparent}
@@ -1146,7 +1126,6 @@ body.user-app .page .profile-game-stats .stat-card b{font-size:16px;line-height:
 body.user-app .page .organization-member-list-head span{font-size:14px;color:#111;font-weight:700}body.user-app .page .organization-member-list-head strong{font-size:12px;font-weight:400;color:#66666e}
 .page .organization-member-list-head{padding:0 0 10px}
 .page .profile-identity{grid-template-columns:72px minmax(0,1fr)}
-.modal .player-profile-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left}
 .page .organization-member-actions :is(.organization-transfer-btn,.organization-kick-btn){min-height:44px;padding:0 4px;border:0;border-radius:0;background:none!important;color:#55555d;font-size:12px;font-weight:500}
 .page .crew-profile-avatar,.page .crew-profile-avatar>span{background:#ececef}
 .page .organization-panel-head .crew-profile-avatar>span{font-size:16px;color:#55555d}
