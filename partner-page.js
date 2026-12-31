@@ -90,7 +90,7 @@
   const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
   function pitchHero(content, pitch){
     const hours = pitch.hours.map(count => Math.max(0, Number(count) || 0)), top = Math.max(...hours, 1), peak = hours.indexOf(Math.max(...hours)), total = Number(pitch.total) || 0;
-    return `<section class="partner-hero is-store"><p class="partner-store">${esc(pitch.name)}</p><h1>${total ? total.toLocaleString("ko-KR") : clock(peak)}</h1><p>${total ? "최근 7일 매장 앞을 지나간 횟수" : "매장 근처가 가장 붐비는 시간"}</p><div class="partner-bars" role="img" aria-label="시간대별 그래프, ${clock(peak)}에 가장 많음">${hours.map((count, hour) => `<i${hour === peak ? ' class="is-peak"' : ""} style="--level:${Math.round(count / top * 100)}"></i>`).join("")}</div><div class="partner-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div><a class="partner-cta" href="#inquiry">${esc(content.cta)}</a></section>`;
+    return `<section class="partner-hero is-store"><p class="partner-store">${esc(pitch.name)}</p><h1>${total ? total.toLocaleString("ko-KR") : clock(peak)}</h1><p>${total ? "최근 7일 매장 앞을 지나간 횟수" : "매장 주변이 가장 혼잡한 시간"}</p><div class="partner-bars" role="img" aria-label="시간대별 그래프, ${clock(peak)}에 가장 많음">${hours.map((count, hour) => `<i${hour === peak ? ' class="is-peak"' : ""} style="--level:${Math.round(count / top * 100)}"></i>`).join("")}</div><div class="partner-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div><a class="partner-cta" href="#inquiry">${esc(content.cta)}</a></section>`;
   }
 
   function html(content, pitch = null){

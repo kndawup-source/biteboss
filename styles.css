@@ -1992,7 +1992,11 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack)
 .store-busy p{margin:4px 0 0;color:#6b6b73;font-size:14px;line-height:1.5}
 .store-busy-bars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:end;gap:3px;height:96px;margin-top:20px}
 .store-busy-bars i{display:block;height:max(4px,calc(var(--level)*1%));border-radius:4px;background:#d9d9d5}
-.store-busy-bars i.is-now{background:var(--accent)}
+.store-busy-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.store-detail-modal .store-busy .store-busy-head h4{padding:0;line-height:28px}
+.store-busy-head span{flex:none;padding:5px 11px;border-radius:999px;background:#ececea;color:#4a4a52;font-size:13px;font-weight:600;line-height:1.4}
+.store-busy-head span.is-high{background:var(--accent);color:#fff}
+.store-busy-bars i.is-now{min-height:14px;background:var(--accent)}
 .store-busy-hours{display:flex;justify-content:space-between;margin-top:8px;color:#6b6b73;font-size:12px;line-height:1.4}
 .store-busy small{display:block;margin-top:12px;color:#6b6b73;font-size:12px;line-height:1.5}
 .store-busy-form{gap:0}

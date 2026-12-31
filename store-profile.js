@@ -15,7 +15,7 @@
   };
   const splitKeywords = value => [...new Set(String(value || "").split(/[,\n#]/).map(item => item.trim()).filter(Boolean))];
 
-  function mount(root, { client, storeId }){
+  function mount(root, { client, storeId, onState }){
     if(!root || !client || !storeId || root.dataset.storeId === String(storeId)) return;
     root.dataset.storeId = String(storeId);
     root.innerHTML = `
@@ -38,6 +38,7 @@
       const on = new Set(profile?.facilities || []);
       form.querySelectorAll('[name="facility"]').forEach(input => { input.checked = on.has(input.value); });
       count();
+      onState?.(Boolean(profile?.intro || profile?.keywords?.length || on.size));
     }
     form.elements.intro.addEventListener("input", count);
     form.addEventListener("submit", async event => {
@@ -60,7 +61,7 @@
       if(result.error) return say(fail(result.error));
       if(!result.data?.ok) return say(ERRORS[result.data?.error] || "저장하지 못했습니다.");
       apply(result.data.profile);
-      say("저장했습니다. 매장 상세에 표시됩니다.");
+      say("저장했습니다.");
     });
     // Locked until loaded: saving over unread text could erase it.
     form.inert = true;
@@ -74,7 +75,7 @@
 
   // Busy times: five parts of the day, each quiet, normal or busy.
   const BUSY_PARTS = Object.freeze([["아침",6,11],["점심",11,14],["오후",14,17],["저녁",17,21],["밤",21,26]].map(([label, from, to]) => Object.freeze({ label, from, to })));
-  const BUSY_LEVELS = ["한산", "보통", "붐빔"];
+  const BUSY_LEVELS = ["여유","보통","혼잡"];
   const busyPartOf = hour => BUSY_PARTS.findIndex(part => (hour >= part.from && hour < part.to) || hour + 24 < part.to);
 
   function busyHours(parts){
@@ -82,7 +83,16 @@
     return Array.from({ length:24 }, (_, hour) => { const at = busyPartOf(hour); return at < 0 ? 0 : [24, 58, 100][parts[at]]; });
   }
 
-  function mountBusy(root, { client, storeId }){
+  // Twenty-four bars with the present hour in red, whether the store is open or not.
+  function busyChart(levels){
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { hour:"2-digit", hourCycle:"h23", timeZone:"Asia/Seoul" }).format(new Date()));
+    return `<div class="store-busy-chart" role="img" aria-label="시간대별 혼잡도, 지금 ${hour}시">
+        <div class="store-busy-bars">${levels.map((value, at) => `<i${at === hour ? ' class="is-now"' : ""} style="--level:${value}"></i>`).join("")}</div>
+        <div class="store-busy-hours"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+      </div>`;
+  }
+
+  function mountBusy(root, { client, storeId, onState }){
     if(!root || !client || !storeId || root.dataset.storeId === String(storeId)) return;
     root.dataset.storeId = String(storeId);
     const clock = hour => `${hour % 24}시`;
@@ -114,6 +124,7 @@
       if(!current()) return;
       if(result.error || !result.data?.ok) return say(ERRORS[result.data?.error] || "저장하지 못했습니다. 잠시 후 다시 시도하세요.");
       clear.hidden = !parts.length;
+      onState?.(Boolean(parts.length));
       if(!parts.length) form.reset();
       paint();
       say(done);
@@ -123,7 +134,7 @@
       event.preventDefault();
       const parts = chosen();
       if(parts.includes(null)) return say(`${BUSY_PARTS.filter((_, at) => parts[at] === null).map(part => part.label).join(", ")}도 골라 주세요.`);
-      void save(parts, "저장했습니다. 매장 상세에 표시됩니다.");
+      void save(parts, "저장했습니다.");
     });
     clear.addEventListener("click", () => void save([], "지웠습니다."));
     form.inert = true;
@@ -135,9 +146,10 @@
         clear.hidden = false;
       }
       paint();
+      onState?.(!clear.hidden);
       form.inert = false;
     }).catch(() => { if(current()){ delete root.dataset.storeId; say("불러오지 못했습니다. 잠시 후 다시 열어 주세요."); } });
   }
 
-  window.BiteBossStoreProfile = Object.freeze({ FACILITIES, mount, mountBusy, BUSY_PARTS, busyHours, busyPartOf });
+  window.BiteBossStoreProfile = Object.freeze({ FACILITIES, mount, mountBusy, BUSY_PARTS, busyHours, busyPartOf, busyChart });
 })();

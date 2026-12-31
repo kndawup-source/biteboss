@@ -43,11 +43,9 @@
     const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
     const inner = list => {
       const hours = list.map(count => Math.max(0, Number(count) || 0)), top = Math.max(...hours), peak = hours.indexOf(top);
-      const now = Number(new Intl.DateTimeFormat("en-GB", { hour:"2-digit", hourCycle:"h23", timeZone:"Asia/Seoul" }).format(new Date()));
-      return `<h4>근처 붐비는 시간</h4>
-        <p>${clock(peak)} 가장 붐빔</p>
-        <div class="store-busy-bars" aria-hidden="true">${hours.map((count, hour) => `<i${hour === now ? ' class="is-now"' : ""} style="--level:${Math.round(count / top * 100)}"></i>`).join("")}</div>
-        <div class="store-busy-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>`;
+      return `<h4>주변 혼잡 시간대</h4>
+        <p>${clock(peak)}</p>
+        ${window.BiteBossStoreProfile.busyChart(hours.map(count => Math.round(count / top * 100)))}`;
     };
     const markup = id => `<section class="store-detail-section store-busy" data-store-around="${String(id).replace(/[^\w-]/g, "")}" hidden></section>`;
     function fill(key){

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.85";
+  const BITEBOSS_BUILD = "1.0.87";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1846,22 +1846,20 @@
     const shown = levels.map((value,hour) => isOpen(hour) ? value : 0);
     const peak = shown.indexOf(Math.max(...shown));
     if(!shown[peak]) return "";
-    const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
-    const closed = info.closedToday || /^(영업 전|영업 종료|브레이크)/.test(info.status || "");
+    const status = String(info.status || "").split(" · ")[0];
+    const closed = info.closedToday || /^(영업 전|영업 종료|브레이크)/.test(status);
     const level = parts ? parts[tool.busyPartOf(now)] ?? 0 : shown[now] >= 80 ? 2 : shown[now] >= 40 ? 1 : 0;
-    const title = !info.closedToday && /^브레이크/.test(info.status || "") ? "브레이크 타임" : closed ? "영업 시간 아님" : ["평소 한산한 시간", "평소 보통인 시간", "평소 붐비는 시간"][level];
-    // The store named parts of the day, not hours, so the sentence does too.
-    const openParts = parts ? tool.BUSY_PARTS.map((part,at) => ({ label:part.label, level:parts[at], open:Array.from({length:part.to - part.from},(_,i) => (part.from + i) % 24).some(isOpen) })).filter(part => part.open) : [];
+    const state = info.closedToday ? "오늘 휴무" : closed ? status : ["여유","보통","혼잡"][level];
+    // The store named parts of the day, so its answer is those parts with their hours; its own visits name one hour.
+    const openParts = parts ? tool.BUSY_PARTS.map((part,at) => ({ ...part, level:parts[at], open:Array.from({length:part.to - part.from},(_,i) => (part.from + i) % 24).some(isOpen) })).filter(part => part.open) : [];
     const high = Math.max(...openParts.map(part => part.level)), busiest = openParts.filter(part => part.level === high);
-    const summary = !parts ? `${clock(peak)} 가장 붐빔` : busiest.length === openParts.length ? ["하루 종일 한산","하루 종일 보통","하루 종일 붐빔"][high] : `${busiest.map(part => part.label).join("·")} ${high === 2 ? "가장 붐빔" : "손님 많음"}`;
-    const basis = parts ? "매장 제공" : "최근 90일 회원 방문 기준";
+    const when = !parts ? `${peak < 12 ? "오전" : "오후"} ${peak % 12 || 12}시` : busiest.length === openParts.length ? "하루 종일 비슷함" : busiest.map(part => `${part.label} ${part.from}–${part.to % 24 || 24}시`).join(" · ");
     return `
           <section class="store-detail-section store-busy">
-            <h4>${title}</h4>
-            <p>${summary}</p>
-            <div class="store-busy-bars" aria-hidden="true">${shown.map((value,hour) => `<i${hour === now && !closed ? ' class="is-now"' : ""} style="--level:${value}"></i>`).join("")}</div>
-            <div class="store-busy-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
-            <small>${escapeHtml(basis)}</small>
+            <div class="store-busy-head"><h4>혼잡 시간대</h4><span${!closed && level === 2 ? ' class="is-high"' : ""}>${escapeHtml(state)}</span></div>
+            <p>${when}</p>
+            ${tool.busyChart(shown)}
+            <small>${parts ? "매장 제공" : "최근 90일 회원 방문 기준"}</small>
           </section>`;
   }
 
@@ -2638,8 +2636,8 @@
     const figure = (value,label) => `<div><strong>${value}</strong><span>${label}</span></div>`;
     // A hunter that took the seat stands in the same record, between the bosses before and after it.
     const hunterLog = (data.hunterLog || []).filter(row => row.event_type === "stole").map(row => ({ hunter:true, name:row.name, started_at:row.started_at || row.created_at, ended_at:row.ended_at || null, now:Boolean(row.now) }));
-    const seatLog = [...reigns, ...hunterLog].sort((left,right) => new Date(right.started_at) - new Date(left.started_at)).slice(0,8);
-    const patrols = (data.patrols || []).slice(0,5);
+    const patrols = (data.patrols || []).slice(0,5).map(row => ({ ...row, guard:true }));
+    const seatLog = [...reigns, ...hunterLog, ...patrols].sort((left,right) => new Date(right.started_at) - new Date(left.started_at)).slice(0,13);
     const clockText = value => dateText(value,{ hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
     const patrolEnd = row => row.beaten ? "패배" : !row.ended_at ? "지키는 중" : (minutes => minutes < 60 ? `${minutes}분` : `${Math.floor(minutes / 60)}시간`)(Math.max(1, Math.round(hoursBetween(row.started_at,row.ended_at) * 60)));
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length || hunterLog.length || patrols.length ? `
@@ -2656,6 +2654,7 @@
             <h4>점령 기록</h4>
             <ol class="store-reigns has-faces">
               ${seatLog.map(row => {
+                if(row.guard) return `<li${!row.ended_at ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff" aria-hidden="true"><i>${window.BiteBossSheriff.GUARD_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${dayText(row.started_at)} ${clockText(row.started_at)}</small></span><b>${patrolEnd(row)}</b></li>`;
                 const now = row.hunter ? row.now : !row.ended_at, from = dayText(row.started_at), to = row.ended_at ? dayText(row.ended_at) : "";
                 const days = now ? `${from}부터` : !to || from === to ? from : `${from} – ${from.slice(0,5) === to.slice(0,5) && from[4] === "년" ? to.slice(6) : to}`;
                 if(row.hunter) return `<li${now ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff is-hunter" aria-hidden="true"><i>${window.BiteBossSheriff.HUNTER_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${escapeHtml(days)}</small></span><b>${now || to ? spanText(hoursBetween(row.started_at,row.ended_at)) : ""}</b></li>`;
@@ -2664,11 +2663,6 @@
               }).join("")}
             </ol>
             ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull && !hunterLog.length ? `<p class="store-reigns-note">빼앗긴 적 없음</p>` : ""}
-          </section>` : ""}
-          ${patrols.length ? `
-          <section class="store-detail-section">
-            <h4>순찰 기록</h4>
-            <ol class="store-reigns has-faces">${patrols.map(row => `<li${!row.ended_at ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff" aria-hidden="true"><i>${window.BiteBossSheriff.GUARD_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${dayText(row.started_at)} ${clockText(row.started_at)}</small></span><b>${patrolEnd(row)}</b></li>`).join("")}</ol>
           </section>` : ""}
           ${visitCount || impactChallengers ? `
           <section class="store-detail-section">
