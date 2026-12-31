@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.71" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.72" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.71");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.72");
 
   let session = null;
   let storeAccount = null;
@@ -1311,7 +1311,7 @@
     });
   }
 
-  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 한마디"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
+  const PINNED_MARK = '<span class="store-comment-pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg>고정됨</span>';
   const OFFER_STATUS = Object.freeze({ active:"진행 중", draft:"준비 중", ended:"종료" });
   const OFFER_AUDIENCE = Object.freeze({ visitor:"모든 방문자", crew:"크루 + 보스", boss:"보스만" });
   const offerRole = item => String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
@@ -1578,7 +1578,7 @@
       list.innerHTML=items.length?items.map(item=>`
         <article class="store-list-row" data-admin-comment="${escapeAttr(item.id)}">
           <div class="store-list-main">
-            <strong>${escapeHtml(item.nickname||"사용자")}${item.is_pinned?PINNED_MARK:""}${item.is_hidden?" · 숨김":""}</strong>
+            ${item.is_pinned?PINNED_MARK:""}<strong>${escapeHtml(item.nickname||"사용자")}${item.is_hidden?" · 숨김":""}</strong>
             <p>${escapeHtml(item.body||"")}</p>
             <small>${escapeHtml(formatDate(item.created_at))}${item.edited_at?" · 수정됨":""}${Number(item.report_count||0)>0?` · 신고 ${Number(item.report_count||0)}건`:""}</small>
           </div>

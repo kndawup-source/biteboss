@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.71";
+  const BITEBOSS_BUILD = "1.0.72";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -3029,7 +3029,7 @@
       .trim();
   }
 
-  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 한마디"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
+  const PINNED_MARK = '<span class="store-comment-pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg>고정됨</span>';
   function storeCommentMarkup(comment){
     const nickname = String(comment.nickname || "사용자");
     const time = formatCommentTime(comment.created_at);
@@ -3040,11 +3040,10 @@
           ${bossAvatarMarkup(comment.avatar_url || "", nickname, "store-comment-avatar")}
         </button>
         <div class="store-comment-copy">
+          ${comment.is_pinned ? PINNED_MARK : ''}
           <div class="store-comment-topline">
             <div class="store-comment-identity">
               <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || "")}">${escapeHtml(nickname)}</button>
-              
-              ${comment.is_pinned ? PINNED_MARK : ""}
               <time>${escapeHtml(time + edited)}</time>
             </div>
             <div class="store-comment-actions">
@@ -4538,10 +4537,10 @@
         ${bossAvatarMarkup(comment.avatar_url || '',nickname,'store-comment-avatar')}
       </button>
       <div class="store-comment-copy">
+        ${comment.is_pinned ? PINNED_MARK : ''}
         <div class="store-comment-topline">
           <div class="store-comment-identity">
             <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || '')}">${escapeHtml(nickname)}</button>
-            ${comment.is_pinned ? PINNED_MARK : ''}
             <time>${escapeHtml(time + edited)}</time>
           </div>
           <div class="store-comment-actions">

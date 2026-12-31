@@ -2158,6 +2158,6 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .store-detail-modal .store-detail-head .store-detail-keywords{margin-top:6px}
 .store-detail-modal .store-detail-head{padding:18px 18px 12px!important}
 .store-detail-modal .store-detail-head .store-quick{margin-top:12px;padding-top:10px}
-/* pinned comment: a small pin instead of a word */
-.store-comment-pinned{padding:0;border-radius:0;background:none;color:var(--accent);transform:none}
-.store-comment-pinned svg{display:block;width:15px;height:15px;fill:currentColor}
+/* pinned comment: a quiet line above the name, so the pin belongs to the comment and not to the person */
+.store-comment-pinned{display:flex;justify-content:flex-start;gap:4px;margin:0 0 5px;padding:0;border-radius:0;background:none;color:#66666e;font-size:12px;line-height:1.3;font-weight:600;transform:none}
+.store-comment-pinned svg{flex:none;width:13px;height:13px;fill:var(--accent)}
