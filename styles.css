@@ -731,8 +731,6 @@ body.user-app .store-detail-section .app-state{padding:0;font-size:12px}
 .store-promo-form [data-promo="status"]{margin:0}
 .store-promo-form [data-promo="status"]:empty{display:none}
 
-.store-closed-report{display:block;margin:18px auto 0;min-height:44px;padding:0 12px;color:#66666e;font-size:12px;text-decoration:underline;text-underline-offset:3px}
-.store-closed-report:disabled{text-decoration:none;opacity:1}
 
 /* Capture screen: store, timer, one instruction */
 .takeover-screen-inner{grid-template-rows:auto auto minmax(0,1fr) auto}
@@ -2133,8 +2131,6 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 .store-map-view.is-page .store-map-canvas>div:has(a[href*="map.kakao.com"]){bottom:188px!important}
 .store-map-view.is-page :is(.store-map-top,.store-map-bottom){position:fixed}
 /* the owner's way in: one quiet button under everything guests came for */
-.store-detail-modal .store-owner-entry:has(>#detailPartnerRequest){padding:0;background:none}
-.store-detail-modal .store-owner-entry>#detailPartnerRequest{background:none;color:#66666e;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 /* benefit screen: one paper ticket, the QR on its tear-off half */
 .benefit-pass-code-panel{position:relative;gap:12px;padding:36px 0 26px;border-top:2px dashed rgba(255,255,255,.55)}
 .benefit-pass-code-panel::before,.benefit-pass-code-panel::after{content:"";position:absolute;top:-10px;width:18px;height:18px;border-radius:50%;background:#fff}
@@ -2182,3 +2178,20 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .bot-pin.is-far.is-hunter{transform:translate(24px,-24px)}
 .bot-pin.is-far svg{width:18px;height:18px}
 .game-pulse-item.is-coming .guide-mark svg{fill:currentColor;stroke:none}
+/* last rows of a store page: the same list rows as the settings */
+.store-detail-modal .store-panel>.store-detail-section.store-more{padding:4px 18px!important}
+.location-consent .bb-dialog-card:focus{outline:0}
+.store-more button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0;background:none;color:#111;font-size:15px;font-weight:500;text-align:left}
+.store-more button+button{border-top:1px solid #ececea}
+.store-more i{color:#b4b4bb;font-style:normal;font-size:18px}
+.store-more button:disabled{color:#6b6b73;opacity:1}
+/* agreement to use the location */
+.location-consent .bb-dialog-card{padding-top:30px;text-align:center}
+.location-consent i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:50%;background:#111;color:#fff}
+.location-consent i svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.location-consent h2{margin:0;font-size:19px;font-weight:700;line-height:1.35;letter-spacing:-.03em}
+.location-consent p{margin:8px 0 0;color:#6b6b73;font-size:14px;line-height:1.5}
+.location-consent a{display:inline-block;margin-top:6px;padding:8px 0;color:#111;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.location-consent .bb-dialog-actions{margin-top:18px}
+.location-consent .bb-dialog-actions button{font-size:15px}
+.page .profile-setting-row span.is-value{color:#6b6b73;font-size:13px}

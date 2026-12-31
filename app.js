@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.87";
+  const BITEBOSS_BUILD = "1.0.88";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -258,7 +258,27 @@
 
 
   // Runtime composition: factories only capture accessors during creation.
+  const locationConsent = window.BiteBossLocationConsent.create({
+    sb:{ rpc:(...args) => sb.rpc(...args) },
+    isMember:() => playerSession?.authenticated ? String(playerSession.player_user_id || "") : "",
+    termsHref:() => appPageHref("./location-terms.html"),
+    onAgree(){
+      paintLocationConsent();
+      startNearbyLocationWatch();
+      startPresenceTracking();
+      void getPositionSafe(false).then(position => position && refreshStoresForPosition(position, { force:true }));
+    },
+    onWithdraw(){
+      stopNearbyLocationWatch();
+      stopPresenceTracking();
+      lastPosition = null;
+      paintLocationConsent();
+      void loadStores();
+    }
+  });
+
   const { markBenefits, shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe } = window.BiteBossStoreDiscovery.createStoreDiscovery({
+    get locationConsent(){ return locationConsent; },
     get notePasses(){ return position => storePasses?.note(position); },
     get $(){ return $; },
     get config(){ return config; },
@@ -764,6 +784,8 @@
       nearbyLastRefreshAt = Date.now();
     }
     startNearbyLocationWatch();
+    locationConsent.sync();
+    if(["stores","rank"].some(tab => $(`#page-${tab}`)?.classList.contains("active"))) void locationConsent.ask();
 
     // Cleanup is non-critical. Never delay app readiness for maintenance work.
 
@@ -988,6 +1010,7 @@
     });
     storeMapView = window.BiteBossMapView?.create({
       $, sb, categoryLabel, formatDistance, toast, markBenefits,
+      askLocation:async () => !locationConsent.has() && locationConsent.ask({ again:true }),
       getStores:() => stores,
       getPosition:() => lastPosition,
       onFilter:() => renderStores(storeBaseRows,{resetPage:true}),
@@ -1091,6 +1114,8 @@
     $("#deleteAccountBtn")?.addEventListener("click", openDeleteAccount);
     $("#logoutBtn")?.addEventListener("click", logout);
     $("#changePinBtn")?.addEventListener("click", () => openChangePin());
+    $("#locationConsentBtn")?.addEventListener("click", changeLocationConsent);
+    paintLocationConsent();
     $("#blockedUsersBtn")?.addEventListener("click", () => void openBlockedUsers());
     $("#profileLoginBtn")?.addEventListener("click", () => openMemberLogin());
     $("#profileRegisterBtn")?.addEventListener("click", () => openMemberRegister());
@@ -1266,6 +1291,15 @@
     history[method]({ ...(history.state || {}), bitebossTab:tab }, "", next);
   }
 
+  function paintLocationConsent(){
+    setText("#locationConsentState", locationConsent.has() ? "동의함" : "동의 안 함");
+  }
+  async function changeLocationConsent(){
+    if(!locationConsent.has()) return void await locationConsent.ask({ again:true });
+    if(!await confirm("위치 정보 이용 동의를 철회할까요?\n점령과 거리 표시를 쓸 수 없고, 저장된 위치 이용 기록이 삭제됩니다.")) return;
+    toast(await locationConsent.withdraw() ? "동의를 철회했습니다." : "철회하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+
   function openTab(tab, options = {}){
     if(!tab) return;
     const isHome = tab === "home";
@@ -1289,6 +1323,7 @@
       loadHome();
       loadBanner();
     }
+    if(tab === "stores" || tab === "rank") void locationConsent.ask();
     if(tab === "stores"){
       const storeList = $("#storeList");
       if(storeList && !storeList.children.length) renderStores();
@@ -2687,12 +2722,12 @@
         </section>
 
           ${nearbyHtml}
-          ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장이라면 알려주세요</button>`}
-        ${ownerClaimHtml ? `
-          <div class="store-owner-entry">
-            ${ownerClaimHtml}
-          </div>
-        ` : ""}`},
+        ${ownerClaimHtml && !ownerClaimHtml.includes("detailPartnerRequest") ? `<div class="store-owner-entry">${ownerClaimHtml}</div>` : ""}
+        ${isPartner || managedByMe ? "" : `
+        <section class="store-detail-section store-more" aria-label="매장 관련 요청">
+          ${ownerClaimHtml.includes("detailPartnerRequest") ? ownerClaimHtml : ""}
+          <button data-report-closed="${escapeAttr(store.id)}" type="button"><span>폐업 신고</span><i aria-hidden="true">›</i></button>
+        </section>`}`},
       menu.length ? {id:"menu", label:"메뉴", html:menuHtml} : null,
       {id:"record", label:"기록", html:recordHtml + gameTopHtml},
       {id:"talk", label:"한마디", html:`
@@ -2956,7 +2991,8 @@
     try{ result = await sb.rpc("biteboss_store_report_closed_v109",{p_store_id:store.id}); }catch(error){ result = {error}; }
     const code = String(result.data?.error || "");
     if(result.data?.ok || code === "ALREADY_REPORTED"){
-      button.textContent = code ? "이미 알려주신 매장입니다" : "알려주셔서 고맙습니다. 확인할게요.";
+      button.querySelector("span").textContent = code ? "이미 신고한 매장입니다" : "폐업 신고를 보냈습니다";
+      button.querySelector("i").remove();
       return;
     }
     button.disabled = false;
@@ -3282,9 +3318,7 @@
     }
 
     return `
-      <button id="detailPartnerRequest" class="store-owner-manage-btn store-owner-manage-direct" type="button">
-        제휴 안내
-      </button>`;
+      <button id="detailPartnerRequest" type="button"><span>매장 제휴 안내</span><i aria-hidden="true">›</i></button>`;
   }
 
   async function recordGrowthEvent(storeId, eventType, payload = {}){
@@ -5183,6 +5217,7 @@
         nearbyLastRefreshPosition = lastPosition;
         nearbyLastRefreshAt = Date.now();
       }
+      locationConsent.sync();
       startNearbyLocationWatch();
 
       startPresenceTracking();
@@ -5274,6 +5309,7 @@
         nearbyLastRefreshPosition = lastPosition;
         nearbyLastRefreshAt = Date.now();
       }
+      locationConsent.sync();
       startNearbyLocationWatch();
       startPresenceTracking();
       await refreshNotificationState({ registerIfGranted:true });

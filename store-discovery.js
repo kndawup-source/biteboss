@@ -71,7 +71,7 @@
     }
 
     function startNearbyLocationWatch(){
-      if(nearbyWatchId !== null) return;
+      if(nearbyWatchId !== null || !bridge.locationConsent.has()) return;
       if(!navigator.geolocation?.watchPosition) return;
 
       try{
@@ -269,17 +269,25 @@
       return [...rows, ...result.data];
     }
 
+    // The v1088 call answers the same and notes that a member's location was used, as the law asks.
+    let noteless = false;
+    async function nearbyStores(){
+      const args = { p_lat:bridge.lastPosition.coords.latitude, p_lng:bridge.lastPosition.coords.longitude,
+        p_radius_m:Number(bridge.config.nearby_radius_m || 3000), p_limit:bridge.NEARBY_STORE_FETCH_LIMIT };
+      if(!noteless){
+        const noted = await sb.rpc("biteboss_nearby_stores_v1088", args);
+        if(!noted.error && Array.isArray(noted.data)) return noted;
+        noteless = true;
+      }
+      return sb.rpc("biteboss_nearby_stores_v631", args);
+    }
+
     async function loadStores(){
       let result;
       const held = heldStoresRequest(), benefits = loadBenefitStores();
 
       if(bridge.lastPosition){
-        result = await sb.rpc("biteboss_nearby_stores_v631", {
-          p_lat:bridge.lastPosition.coords.latitude,
-          p_lng:bridge.lastPosition.coords.longitude,
-          p_radius_m:Number(bridge.config.nearby_radius_m || 3000),
-          p_limit:bridge.NEARBY_STORE_FETCH_LIMIT
-        });
+        result = await nearbyStores();
       }else{
         result = await sb.rpc("biteboss_list_stores_v631", { p_limit:100 });
       }
@@ -330,12 +338,7 @@
 
       const sync = await importTask;
       if(sync?.ok && bridge.lastPosition){
-        const refreshed = await sb.rpc("biteboss_nearby_stores_v631", {
-          p_lat:bridge.lastPosition.coords.latitude,
-          p_lng:bridge.lastPosition.coords.longitude,
-          p_radius_m:Number(bridge.config.nearby_radius_m || 3000),
-          p_limit:bridge.NEARBY_STORE_FETCH_LIMIT
-        });
+        const refreshed = await nearbyStores();
 
         if(!refreshed.error){
           const nextStores = Array.isArray(refreshed.data) ? await withBenefitStores(await withHeldStores(refreshed.data)) : bridge.stores;
@@ -673,6 +676,8 @@
     }
 
     async function getPositionSafe(showErrors = false, options = {}){
+      // Only a request the person made waits for the agreement; the app itself goes on without a place.
+      if(!bridge.locationConsent.has() && !(showErrors && await bridge.locationConsent.ask({ again:true }))) return null;
       const timeout = Math.max(1000, Number(options.timeout || 10000));
       const maximumAge = Math.max(0, Number(options.maximumAge ?? 10000));
       const enableHighAccuracy = options.enableHighAccuracy !== false;

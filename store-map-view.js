@@ -19,7 +19,7 @@
   function hasBenefit(store){ return Boolean(store?.has_benefit || Number(store?.active_offer_count || 0) > 0); }
 
   function create(deps){
-    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, sheriffs, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast, markBenefits } = deps;
+    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, sheriffs, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast, markBenefits, askLocation } = deps;
     let filter = "all", drawn = "", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, walkers = new Map(), walking = 0, chosen = "", isOpen = false, movedByUser = false, opening = null;
 
     const active = () => FILTERS.find(item => item.id === filter) || FILTERS[0];
@@ -330,7 +330,8 @@
     $("#storeMapOpen")?.addEventListener("click", () => void open());
     $("#storeMapClose")?.addEventListener("click", () => { close(); $("#storeMapOpen")?.focus({ preventScroll:true }); });
     $("#storeMapSearch")?.addEventListener("click", () => void searchHere());
-    $("#storeMapLocate")?.addEventListener("click", () => {
+    $("#storeMapLocate")?.addEventListener("click", async () => {
+      if(!getPosition() && await askLocation()) return;
       if(!getPosition()) return toast("현재 위치를 확인하지 못했습니다. 위치 권한을 허용해 주세요.");
       drawUser(); home();
     });
