@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.35";
+  const BITEBOSS_BUILD = "1.0.42";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -117,6 +117,21 @@
   });
   config.default_profile_image_url = readCachedDefaultProfileImage();
   void preloadDefaultProfileImage(config.default_profile_image_url);
+
+  // The guide is written by the operator. Until those words are known (saved from the
+  // last visit or just loaded) nothing is shown, so built-in text never flashes first.
+  const GUIDE_CACHE_KEY = "biteboss-first-guide-v1";
+  const GUIDE_DEFAULTS = Object.fromEntries(Object.entries(config).filter(([key]) => key.startsWith("first_capture_guide_")));
+  let guideKnown = false;
+  try{
+    const saved = JSON.parse(localStorage.getItem(GUIDE_CACHE_KEY) || "null");
+    if(saved && typeof saved === "object"){
+      Object.keys(GUIDE_DEFAULTS).forEach(key => { if(Object.hasOwn(saved, key)) config[key] = saved[key]; });
+      guideKnown = true;
+      const picture = String(config.first_capture_guide_icon || "");
+      if(/^https:\/\//.test(picture)) new Image().src = picture;
+    }
+  }catch{}
 
   let newsPublicPosts = [];
 
@@ -303,6 +318,7 @@
     get organization(){ return organization; },
     set organization(value){ organization = value; },
     get pageSlice(){ return pageSlice; },
+    get regionLabel(){ return regionLabel; },
     get renderPagination(){ return renderPagination; },
     get storeDetailCoordinateCache(){ return storeDetailCoordinateCache; },
     get storeDetailMap(){ return storeDetailMap; },
@@ -438,6 +454,7 @@
     get organizationMembers(){ return organizationMembers; },
     set organizationMembers(value){ organizationMembers = value; },
     get pageSlice(){ return pageSlice; },
+    get regionLabel(){ return regionLabel; },
     get playerSession(){ return playerSession; },
     set playerSession(value){ playerSession = value; },
     get profile(){ return profile; },
@@ -642,8 +659,7 @@
 
     // Home copy must be available on the first frame. Use the last confirmed
     // admin-configured value immediately, then reconcile with Supabase below.
-    restoreCachedHomeCopy();
-    renderHomeCopy();
+    if(restoreCachedHomeCopy()) renderHomeCopy();
 
     // Paint the last successful hero immediately while auth/config load in the background.
     renderHomeSplashImage({ preferCached:true, allowEmpty:false });
@@ -1339,6 +1355,7 @@
 
     if(error){
       console.warn("BiteBoss config:", error);
+      guideKnown = true;
       return;
     }
 
@@ -1346,6 +1363,9 @@
     Object.keys(config).forEach(key => {
       if(Object.prototype.hasOwnProperty.call(rows, key)) config[key] = rows[key];
     });
+    Object.keys(GUIDE_DEFAULTS).forEach(key => { if(!Object.hasOwn(rows, key)) config[key] = GUIDE_DEFAULTS[key]; });
+    guideKnown = true;
+    try{ localStorage.setItem(GUIDE_CACHE_KEY, JSON.stringify(Object.fromEntries(Object.keys(GUIDE_DEFAULTS).map(key => [key, config[key]])))); }catch{}
     cacheHomeCopy();
     if(Array.isArray(rows.partner_banners)){
       config.partner_banners = rows.partner_banners;
@@ -1464,10 +1484,11 @@
 
   function restoreCachedHomeCopy(){
     const cached = readCachedHomeCopy();
-    if(!cached) return;
+    if(!cached) return false;
     for(const key of ["home_hook_enabled","home_hook_text","home_primary_cta","home_secondary_cta"]){
       if(Object.prototype.hasOwnProperty.call(cached, key)) config[key] = cached[key];
     }
+    return true;
   }
 
   function cacheHomeCopy(){
@@ -2536,30 +2557,17 @@
       </section>
     ` : "";
 
-    const ownerStatusHtml = isBoss && bossExists && !managedByMe ? `
-      <section class="owner-store-status" aria-label="내 점령 상태">
-        <div class="owner-store-status-grid">
-          <article>
-            <span>방어력</span>
-            <strong>${bossDefense}</strong>
-            <small>${protectedNow
-              ? `보호 ${escapeHtml(formatRemaining(protectionUntil))} 남음`
-              : (nextDefenseAt
-                ? `${escapeHtml(formatRemaining(nextDefenseAt))} 뒤 약해져요`
-                : "")}</small>
-          </article>
-          ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
-            <span>${getOwnStoreReclaimRemainingSeconds(reclaimAvailableAt) > 0 ? "재점령까지" : "재점령"}</span>
-            <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
-            <small>${reclaim?.eligible ? "방문하면 재점령" : "이후 방문하면 재점령"}</small>
-          </article>` : `<article class="owner-store-reclaim is-unavailable">
-            <span>재점령</span>
-            <strong>—</strong>
-            <small>시간을 확인하고 있어요</small>
-          </article>`)}
-        </div>
-      </section>
-    ` : "";
+    // My own seat: its strength sits on the boss card, with the times that matter below it.
+    const ownsSeat = isBoss && bossExists && !managedByMe;
+    const defenseTime = protectedNow ? ["보호 시간", formatRemaining(protectionUntil)] : nextDefenseAt ? ["약해지기까지", formatRemaining(nextDefenseAt)] : null;
+    const ownerFootHtml = ownsSeat ? `
+            <div class="boss-foot">
+              ${defenseTime ? `<article><span>${defenseTime[0]}</span><strong>${escapeHtml(defenseTime[1])}</strong></article>` : ""}
+              ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
+                <span>${getOwnStoreReclaimRemainingSeconds(reclaimAvailableAt) > 0 ? "재점령까지" : "재점령"}</span>
+                <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
+              </article>` : `<article class="owner-store-reclaim is-unavailable"><span>재점령</span><strong></strong></article>`)}
+            </div>` : "";
 
     // Waiting times are shown beside the boss, so the bottom only holds what can be done now.
     const action = isPartner && !managedByMe && !isBoss && !protectedNow && !globalCaptureCooldownNow && !cooldownNow
@@ -2717,9 +2725,9 @@
             ${bossMarkMarkup(seat)}
             <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "아직 보스가 없어요"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 머물면 내가 보스</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || "이기면 내가 보스")}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
+            ${ownsSeat ? `<em class="boss-defense" role="img" aria-label="방어력 ${bossDefense}" title="방어력"><svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 1.5c6 4.4 13 6.6 20.5 7v17.6c0 12-8 21-20.5 26.4C11.5 47.1 3.5 38.1 3.5 26.1V8.5C11 8.1 18 5.9 24 1.5z"/></svg><b>${bossDefense}</b></em>` : ""}${ownerFootHtml}
           </div>
         ${managedStoreHtml}
-        ${ownerStatusHtml}
         ${offersHtml}
         ${videoHtml}
         <div class="store-tabs" role="tablist" aria-label="매장 상세">
@@ -4784,7 +4792,7 @@
     const icon=String(config.first_capture_guide_icon ?? "").trim();
     const title=String(config.first_capture_guide_title ?? "첫 점령 가이드").trim();
     const body=String(config.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.").trim();
-    const mark=/^https:\/\//.test(icon) ? `<img src="${escapeAttr(icon)}" alt="" decoding="async" />` : icon ? escapeHtml(icon.slice(0,20)) : CROWN_SVG;
+    const mark=/^https:\/\//.test(icon) ? `<img src="${escapeAttr(icon)}" alt="" decoding="sync" />` : icon ? escapeHtml(icon.slice(0,20)) : CROWN_SVG;
     const content=`<span class="guide-mark" aria-hidden="true">${mark}</span><strong>${escapeHtml(title)}</strong>${body ? `<small>${escapeHtml(body)}</small>` : ""}`;
     const mode=String(config.first_capture_guide_link_mode || (config.first_capture_guide_post_id ? "internal" : (config.first_capture_guide_link_url ? "external" : "none"))).trim();
     const postId=String(config.first_capture_guide_post_id || "").trim();
@@ -4806,7 +4814,7 @@
   function shouldShowFirstCaptureGuide(){
     // Admin-controlled app notice. Visibility is intentionally independent
     // of login state, capture history, GPS, and game-pulse responses.
-    return String(config.first_capture_guide_enabled ?? "true").toLowerCase() !== "false";
+    return guideKnown && String(config.first_capture_guide_enabled ?? "true").toLowerCase() !== "false";
   }
 
 
@@ -4843,6 +4851,18 @@
     $$("#gamePulse :is(.is-partner-banner,.is-retake)").forEach(item => { item.hidden = Boolean(nextId) && item.dataset.pulseStore === nextId; });
   }
 
+  // Drawing the same cards again would reload their pictures and make them blink.
+  let drawnPulse = "";
+  function drawGamePulse(box,markup){
+    if(markup !== drawnPulse || !box.childElementCount){
+      box.innerHTML=markup;
+      drawnPulse=markup;
+      bindGamePulseStoreLinks(box);
+    }
+    syncPulseBanner();
+    box.classList.remove("hidden");
+  }
+
   function paintImmediatePartnerBanner(){
     const box=$("#gamePulse");
     if(!box) return;
@@ -4855,7 +4875,7 @@
     const banner=currentPartnerBanner();
     const markup=partnerBannerMarkup(banner);
     if(markup) items.push(markup);
-    items.push(...[...box.querySelectorAll(".is-retake,.is-hot")].map(item => item.outerHTML));
+    items.push(...[...box.querySelectorAll(".is-retake,.is-hot")].map(item => { const copy=item.cloneNode(true); copy.removeAttribute("hidden"); return copy.outerHTML; }));
 
     // This immediate painter shares #gamePulse with the guide. It must never
     // clear the guide just because a partner banner is unavailable.
@@ -4865,10 +4885,7 @@
       return;
     }
 
-    box.innerHTML=items.join("");
-    syncPulseBanner();
-    box.classList.remove("hidden");
-    bindGamePulseStoreLinks(box);
+    drawGamePulse(box,items.join(""));
     if(banner) void hydratePartnerBannerPhoto(banner);
   }
 
@@ -4881,18 +4898,7 @@
     // Paint the campaign from config immediately. No network request is required
     // before the user can see the store banner.
     const partnerBanner=currentPartnerBanner();
-    const immediateItems=[];
-    if(shouldShowFirstCaptureGuide()){
-      immediateItems.push(firstCaptureGuideMarkup());
-    }
-    const immediateBannerMarkup=partnerBannerMarkup(partnerBanner);
-    if(immediateBannerMarkup) immediateItems.push(immediateBannerMarkup);
-    if(immediateItems.length){
-      box.innerHTML=immediateItems.join("");
-      syncPulseBanner();
-      box.classList.remove("hidden");
-      bindGamePulseStoreLinks(box);
-    }
+    paintImmediatePartnerBanner();
 
     let data=null;
     try{
@@ -4944,10 +4950,7 @@
       box.classList.add("hidden");
       return;
     }
-    box.innerHTML=items.join("");
-    syncPulseBanner();
-    box.classList.remove("hidden");
-    bindGamePulseStoreLinks(box);
+    drawGamePulse(box,items.join(""));
   }
 
 
@@ -6419,6 +6422,38 @@
   }
 
 
+  // The same activity row as on my own profile, told about someone else.
+  function playerActivityLine(row){
+    const result = String(row.result || ""), took = Boolean(row.as_challenger);
+    const [mark, detail] = {
+      boss_win:took ? ["crown", "보스가 됐어요"] : ["lost", "자리를 뺏겼어요"],
+      crew:took ? ["lost", "도전했지만 졌어요"] : ["shield", "도전을 막았어요"],
+      boss_visit:["shield", "자리를 지켰어요"],
+      boss_reclaim:["crown", "보스 자리를 이어가요"],
+      crew_kicked:["visit", "크루에서 나왔어요"],
+      crew_left:["visit", "크루를 탈퇴했어요"],
+      crew_joined:["visit", "크루에 합류했어요"],
+      crew_disbanded:["visit", "크루가 해산했어요"],
+      crew_leader_changed:["visit", "크루 개설자가 바뀌었어요"]
+    }[result] || ["lost", "보스에 도전했어요"];
+    const storeId = String(row.store_id || "").trim();
+    const tag = storeId ? "button" : "div";
+    return `
+      <${tag} class="activity-line" ${storeId ? `type="button" data-profile-store="${escapeAttr(storeId)}"` : 'role="group"'}>
+        <i class="activity-mark is-${mark}" aria-hidden="true">${ACTIVITY_MARK_SVG[mark]}</i>
+        <span><strong>${escapeHtml(row.store_name || row.organization_name || "크루")}</strong><small>${detail}</small></span>
+        <time>${escapeHtml(formatActivityTime(row.created_at))}</time>
+      </${tag}>`;
+  }
+
+  // One name per area: "경기 고양시" also stands for its districts; Seoul stays by district.
+  function regionLabel(city, district){
+    const parts = [city, district].map(value => String(value || "").trim()).filter(Boolean).join(" ").split(/\s+/).filter(Boolean);
+    const name = parts.filter((part, index) => part !== parts[index - 1]);
+    const provincial = /^(경기|강원|충북|충남|충청|전북|전남|전라|경북|경남|경상|제주)/.test(name[0] || "");
+    return provincial && /시$/.test(name[1] || "") ? `${name[0]} ${name[1]}` : name.join(" ");
+  }
+
   function renderPlayerProfile(data, userId){
     const player = data.player || {};
     const recentAll = Array.isArray(data.recent_activity) ? data.recent_activity : [];
@@ -6432,75 +6467,39 @@
       ? `${player.organization_name}${player.organization_role === "leader" ? " · 개설자" : ""}`
       : "소속 크루 없음";
 
-    const recentHtml = recent.map(row => {
-      const result = String(row.result || "");
-      let title = "전투 기록";
-      if(result === "boss_win") title = row.as_challenger ? "보스 점령" : "보스 상실";
-      else if(result === "crew") title = row.as_challenger ? "점령 실패" : "방어 성공";
-      else if(result === "boss_visit") title = "보스 활동";
-      else if(result === "boss_reclaim") title = "재점령";
-      else if(result === "crew_kicked") title = "크루에서 나옴";
-      else if(result === "crew_left") title = "크루 탈퇴";
-      else if(result === "crew_joined") title = "크루 합류";
-      else if(result === "crew_disbanded") title = "크루 해산";
-      else if(result === "crew_leader_changed") title = "리더 변경";
-
-      const hasStore = Boolean(String(row.store_id || "").trim());
-      const tag = hasStore ? "button" : "div";
-      const attrs = hasStore
-        ? `type="button" data-profile-store="${escapeAttr(row.store_id)}"`
-        : `role="group"`;
-      const subject = row.store_name || row.organization_name || "크루";
-
-      return `
-        <${tag} class="player-profile-history-row" ${attrs}>
-          <div>
-            <strong>${escapeHtml(title)}</strong>
-            <span>${escapeHtml(subject)}</span>
-          </div>
-          <time>${escapeHtml(formatActivityTime(row.created_at))}</time>
-        </${tag}>
-      `;
-    }).join("") || `<div class="app-state player-profile-empty">아직 활동 기록이 없습니다.</div>`;
+    const figure = (value, label) => `<p><b>${value}</b><span>${label}</span></p>`;
+    const total = Number(battleRecord.total || 0), wins = Number(battleRecord.wins || 0);
 
     const body = $("#modalBody");
     if(!body) return;
 
     body.innerHTML = `
-      <div class="player-profile-detail">
-        <section class="player-profile-hero">
-          ${bossAvatarMarkup(player.avatar_url || "", player.nickname || "사용자", "player-profile-avatar")}
-          <div class="player-profile-hero-copy">
-            <strong>${escapeHtml(player.nickname || "사용자")}</strong>
-            <p>${escapeHtml(orgLine)}</p>
+      <div class="who">
+        <section class="who-top">
+          <div class="who-head">
+            ${bossAvatarMarkup(player.avatar_url || "", player.nickname || "사용자", "who-avatar")}
+            <div><strong>${escapeHtml(player.nickname || "사용자")}</strong><p>${escapeHtml(orgLine)}</p></div>
+          </div>
+          <div class="who-stats" aria-label="사용자 기록">
+            ${figure(Number(player.level || 1), "레벨")}
+            ${figure(Number(player.boss_count || 0).toLocaleString("ko-KR"), "보스")}
+            ${figure(Number(player.valid_visits || 0).toLocaleString("ko-KR"), "방문")}
           </div>
         </section>
-
-        <section class="player-profile-stats" aria-label="사용자 기록">
-          <div><span>레벨</span><strong>Lv ${Number(player.level || 1)}</strong></div>
-          <div><span>XP</span><strong>${Number(player.xp || 0).toLocaleString("ko-KR")}</strong></div>
-          <div><span>보스</span><strong>${Number(player.boss_count || 0)}</strong></div>
-          <div><span>방문</span><strong>${Number(player.valid_visits || 0).toLocaleString("ko-KR")}</strong></div>
-        </section>
-
-        <section class="player-profile-record">
-          <div class="player-profile-section-head">
-            <span>전적</span>
-            <strong>${Number(battleRecord.total || 0)}전</strong>
+        ${total ? `
+        <section class="who-card">
+          <h4>전적</h4>
+          <div class="who-figures">
+            ${figure(wins.toLocaleString("ko-KR"), "승리")}
+            ${figure(Number(battleRecord.losses || 0).toLocaleString("ko-KR"), "패배")}
+            ${figure(`${Math.round(wins / total * 100)}%`, "승률")}
           </div>
-          <div class="player-profile-record-grid">
-            <p><span>승리</span><strong>${Number(battleRecord.wins || 0)}</strong></p>
-            <p><span>패배</span><strong>${Number(battleRecord.losses || 0)}</strong></p>
-          </div>
-        </section>
-
-        <section class="player-profile-history">
-          <div class="player-profile-section-head">
-            <span>최근 기록</span>
-            <strong>${recent.length ? `최근 ${recent.length}건` : "0건"}</strong>
-          </div>
-          <div class="player-profile-history-list">${recentHtml}</div>
-        </section>
+        </section>` : ""}
+        ${recent.length ? `
+        <section class="who-card">
+          <h4>최근 활동</h4>
+          <div>${recent.map(playerActivityLine).join("")}</div>
+        </section>` : total ? "" : `<section class="who-card who-empty">아직 활동 기록이 없어요</section>`}
         ${playerSession?.role === "member" && String(playerSession.player_user_id || "") !== String(userId) ? `<button class="player-block-btn" data-block-player type="button">이 사용자 차단</button>` : ""}
       </div>
     `;
@@ -6739,7 +6738,7 @@
   }
 
   async function openOrganizationDetail(orgId){
-    openModal("크루 프로필", `<div class="store-detail-loading">크루 정보를 불러오는 중…</div>`, { type:"detail-sheet" });
+    openModal("크루 프로필", `<div class="store-detail-loading">크루 정보를 불러오는 중…</div>`, { type:"player-profile" });
 
     try{
       const { data, error } = await sb.rpc("biteboss_organization_detail", {
@@ -6789,7 +6788,6 @@
 
     const memberRowMarkup = member => {
       const memberName = String(member.nickname || member.username || "사용자").trim();
-      const roleLabel = member.role === "leader" ? "개설자" : "멤버";
       const memberAvatar = String(
         member.avatar_url ||
         member.profile_avatar_url ||
@@ -6799,21 +6797,15 @@
         ""
       ).trim();
       return `
-        <article class="organization-detail-member">
-          ${bossAvatarMarkup(memberAvatar, memberName, "organization-detail-member-avatar")}
-          <div class="organization-detail-member-copy">
-            <strong>${escapeHtml(memberName)}</strong>
-            <span>${escapeHtml(roleLabel)}</span>
-          </div>
-        </article>
+        <div class="who-row">
+          ${bossAvatarMarkup(memberAvatar, memberName, "who-row-avatar")}
+          <strong>${escapeHtml(memberName)}</strong>
+          ${member.role === "leader" ? "<small>개설자</small>" : ""}
+        </div>
       `;
     };
 
-    const territoryRegionKey = row => {
-      const city = String(row.city || "").trim();
-      const district = String(row.district || "").trim();
-      return [city, district].filter(Boolean).join(" ") || "기타 지역";
-    };
+    const territoryRegionKey = row => regionLabel(row.city, row.district) || "기타 지역";
 
     const territoryRegionGroups = rows => {
       const groups = new Map();
@@ -6834,98 +6826,64 @@
       );
       const privateStatus = protectedNow
         ? `보호 ${formatRemaining(row.protected_until)} 남음`
-        : `방어력 ${Number(row.boss_defense || 0)}`;
+        : "";
+      const detail = isOwnOrganization
+        ? [row.boss_nickname || "보스", privateStatus].filter(Boolean).join(" · ")
+        : territoryRegionKey(row);
 
       return `
-        <button
-          class="crew-territory-store"
-          type="button"
-          data-org-territory-store="${escapeAttr(row.store_id)}">
-          <span class="crew-territory-store-copy">
-            <strong>${escapeHtml(row.store_name || "매장")}</strong>
-            ${row.category ? `<small>${escapeHtml(categoryLabel(row.category))}</small>` : ""}
-          </span>
-          ${isOwnOrganization
-            ? `<span class="crew-territory-store-meta"><b>${escapeHtml(row.boss_nickname || "보스")}</b><small>${escapeHtml(privateStatus)}</small></span>`
-            : `<span class="crew-territory-store-arrow" aria-hidden="true">→</span>`}
+        <button class="who-row" type="button" data-org-territory-store="${escapeAttr(row.store_id)}">
+          <span><strong>${escapeHtml(row.store_name || "매장")}</strong><small>${escapeHtml(detail)}</small></span>
+          <i class="who-go" aria-hidden="true"></i>
         </button>
       `;
     };
 
-    const territoryRegionCardMarkup = (group, index) => {
-      const leadStore = group.items[0]?.store_name || "점령 매장";
-      const extraCount = Math.max(0, group.items.length - 1);
-      const summary = extraCount ? `${leadStore} 외 ${extraCount}곳` : leadStore;
-      return `
-        <article class="crew-territory-card" data-crew-region-card>
-          <button
-            class="crew-territory-card-toggle"
-            type="button"
-            aria-expanded="false"
-            aria-controls="crewRegionStores${index}"
-            data-crew-region-toggle>
-            <span class="crew-territory-card-title">
-              <strong>${escapeHtml(group.region)}</strong>
-              <small>${group.items.length}곳 점령</small>
-            </span>
-            <span class="crew-territory-card-summary">
-              <span>${escapeHtml(summary)}</span>
-              <b aria-hidden="true">+</b>
-            </span>
+    const territoryRegionCardMarkup = (group, index, open) => `
+        <div class="who-region" data-crew-region-card>
+          <button class="who-row" type="button" aria-expanded="${open}" aria-controls="crewRegionStores${index}" data-crew-region-toggle>
+            <strong>${escapeHtml(group.region)}</strong>
+            <b>${group.items.length}</b>
+            <i class="who-go is-down" aria-hidden="true"></i>
           </button>
-          <div
-            id="crewRegionStores${index}"
-            class="crew-territory-card-stores hidden"
-            data-crew-region-stores>
+          <div id="crewRegionStores${index}" class="who-region-stores${open ? "" : " hidden"}" data-crew-region-stores>
             ${group.items.map(territoryStoreMarkup).join("")}
           </div>
-        </article>
+        </div>
       `;
-    };
-
-    const primaryRegion = territoryRegionGroups(sortedTerritories)[0]?.region || "";
 
     body.innerHTML = `
-      <div class="organization-detail crew-profile-detail">
-        <section class="player-profile-hero crew-profile-hero">
-          <div class="player-profile-avatar crew-profile-avatar">
-            ${String(org.avatar_url || "").trim()
-              ? `<img src="${escapeAttr(org.avatar_url)}" alt="${escapeAttr(org.name || "크루")} 프로필" loading="eager" fetchpriority="high" decoding="async" />`
-              : `<span aria-hidden="true">${escapeHtml(Array.from(String(org.name || "C"))[0] || "C")}</span>`}
+      <div class="who">
+        <section class="who-top">
+          <div class="who-head">
+            ${bossAvatarMarkup(String(org.avatar_url || "").trim(), org.name || "크루", "who-avatar")}
+            <div>
+              <strong>${escapeHtml(org.name || "크루")}</strong>
+              ${leaderName ? `<p>개설자 ${escapeHtml(leaderName)}</p>` : ""}
+            </div>
           </div>
-          <div class="player-profile-hero-copy crew-profile-hero-copy">
-            <strong>${escapeHtml(org.name || "크루")}</strong>
-            ${leaderName ? `<p>개설자 ${escapeHtml(leaderName)}</p>` : ""}
-            ${primaryRegion ? `<p>주로 ${escapeHtml(primaryRegion)}에서 활동</p>` : ""}
+          <div class="who-stats" aria-label="크루 기록">
+            <p><b>${Number(org.territory_count || allTerritories.length || 0).toLocaleString("ko-KR")}</b><span>점령지</span></p>
+            <p><b>${Number(org.member_count || members.length || 0)}</b><span>멤버</span></p>
           </div>
         </section>
 
-        <section class="crew-profile-overview" aria-label="크루 기록">
-          <div><strong>${Number(org.member_count || members.length || 0)}</strong><span>멤버</span></div>
-          <div><strong>${Number(org.territory_count || allTerritories.length || 0)}</strong><span>점령지</span></div>
-        </section>
-
-        <div class="crew-detail-tabs" role="tablist" aria-label="크루 상세">
-          <button class="crew-detail-tab active" type="button" role="tab" aria-selected="true" data-crew-detail-tab="territory">점령지</button>
-          <button class="crew-detail-tab" type="button" role="tab" aria-selected="false" data-crew-detail-tab="members">멤버</button>
-        </div>
-
-        <section class="organization-detail-section crew-detail-panel" data-crew-detail-panel="territory">
-          <div class="crew-detail-section-head">
-            <h4>${isOwnOrganization ? "점령지" : "최근 점령지"}</h4>
-            <span>${isOwnOrganization ? `${sortedTerritories.length}곳` : `${publicTerritories.length}곳`}</span>
+        <section class="who-card">
+          <div class="crew-detail-tabs" role="tablist" aria-label="크루 상세">
+            <button class="crew-detail-tab active" type="button" role="tab" aria-selected="true" data-crew-detail-tab="territory">${isOwnOrganization ? "점령지" : "최근 점령지"}</button>
+            <button class="crew-detail-tab" type="button" role="tab" aria-selected="false" data-crew-detail-tab="members">멤버</button>
           </div>
-          <div class="organization-territory-list" data-crew-territory-list></div>
-          <nav class="list-pagination crew-detail-pagination hidden" data-crew-territory-pagination aria-label="크루 점령지 페이지"></nav>
-          ${!isOwnOrganization && Number(org.territory_count || allTerritories.length) > publicTerritories.length
-            ? `<p class="crew-public-note">다른 크루의 점령지는 최근 3곳만 공개됩니다.</p>`
-            : ""}
-        </section>
-
-        <section class="organization-detail-section crew-detail-panel hidden" data-crew-detail-panel="members">
-          <div class="crew-detail-section-head"><h4>멤버</h4><span>${members.length}명</span></div>
-          <div class="organization-detail-members" data-crew-member-list></div>
-          <nav class="list-pagination crew-detail-pagination hidden" data-crew-member-pagination aria-label="크루 멤버 페이지"></nav>
+          <div data-crew-detail-panel="territory">
+            <div data-crew-territory-list></div>
+            <nav class="list-pagination hidden" data-crew-territory-pagination aria-label="크루 점령지 페이지"></nav>
+            ${!isOwnOrganization && Number(org.territory_count || allTerritories.length) > publicTerritories.length
+              ? `<p class="who-note">다른 크루는 최근 ${publicTerritories.length}곳만 볼 수 있어요</p>`
+              : ""}
+          </div>
+          <div class="hidden" data-crew-detail-panel="members">
+            <div data-crew-member-list></div>
+            <nav class="list-pagination hidden" data-crew-member-pagination aria-label="크루 멤버 페이지"></nav>
+          </div>
         </section>
       </div>
     `;
@@ -6951,8 +6909,9 @@
       const slice = pageSlice(groups, territoryPage, REGION_PAGE_SIZE);
       territoryPage = slice.page;
 
-      list.innerHTML = slice.rows.map((group,index) => territoryRegionCardMarkup(group, index)).join("") ||
-        `<div class="store-detail-empty">아직 점령지가 없습니다.</div>`;
+      list.innerHTML = !source.length ? `<p class="who-empty">아직 점령지가 없어요</p>`
+        : isOwnOrganization ? slice.rows.map((group,index) => territoryRegionCardMarkup(group, index, groups.length === 1)).join("")
+        : source.map(territoryStoreMarkup).join("");
       bindTerritoryRows();
 
       $$('[data-crew-region-toggle]', list).forEach(toggle => {
@@ -6987,7 +6946,7 @@
       if(!list || !nav) return;
       const slice = pageSlice(members, memberPage, CREW_PAGE_SIZE);
       memberPage = slice.page;
-      list.innerHTML = slice.rows.map(memberRowMarkup).join("") || `<div class="store-detail-empty">멤버가 없습니다.</div>`;
+      list.innerHTML = slice.rows.map(memberRowMarkup).join("") || `<p class="who-empty">아직 멤버가 없어요</p>`;
       renderPagination(nav, memberPage, members.length, CREW_PAGE_SIZE, nextPage => {
         memberPage = nextPage;
         renderMemberPage();

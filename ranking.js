@@ -366,14 +366,23 @@
         showMyCrew({ value:`${Number(bridge.organization?.territory_count || 0)}<i>곳</i>` });
         (0, bridge.syncTerritoryMapVisibility)();
         (0, bridge.loadTerritoryMap)();
-        setRankItems(rows.map((row,index)=>{
-          const area=[row.city,row.district].filter(Boolean).join(" ");
+        // Stores of one city are written with and without a district: count them as one area.
+        const areas = new Map();
+        rows.forEach(row => {
+          const area = (0, bridge.regionLabel)(row.city, row.district);
+          const key = `${area}|${row.organization_id || row.crew_id || row.organization_name || ""}`;
+          const known = areas.get(key);
+          if(known) known.store_count += Number(row.store_count || 0);
+          else areas.set(key, { ...row, area, store_count:Number(row.store_count || 0) });
+        });
+        const areaRows = [...areas.values()].sort((a,b) => b.store_count - a.store_count);
+        setRankItems(areaRows.map((row,index)=>{
+          const area=row.area;
           return `
             <article
               class="rank-card territory-rank-card"
               data-territory-rank
-              data-territory-city="${(0, bridge.escapeAttr)(row.city || "")}"
-              data-territory-district="${(0, bridge.escapeAttr)(row.district || "")}"
+              data-territory-region="${(0, bridge.escapeAttr)(area)}"
               data-territory-organization-id="${(0, bridge.escapeAttr)(row.organization_id || row.crew_id || "")}"
               data-territory-organization-name="${(0, bridge.escapeAttr)(row.organization_name || "")}"
               role="button"

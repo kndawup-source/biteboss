@@ -170,8 +170,7 @@
 
     function territoryRankMatchesStore(row = {}, target = {}){
       const same = (a,b) => String(a || "").trim() === String(b || "").trim();
-      if(target.city && !same(row.city, target.city)) return false;
-      if(target.district && !same(row.district, target.district)) return false;
+      if(target.region && (0, bridge.regionLabel)(row.city, row.district) !== target.region) return false;
 
       const targetOrganizationId = String(target.organizationId || "").trim();
       const rowOrganizationId = String(row.organization_id || row.crew_id || "").trim();
@@ -185,12 +184,11 @@
       if(!trigger) return;
 
       const target = {
-        city:String(trigger.dataset.territoryCity || "").trim(),
-        district:String(trigger.dataset.territoryDistrict || "").trim(),
+        region:String(trigger.dataset.territoryRegion || "").trim(),
         organizationId:String(trigger.dataset.territoryOrganizationId || "").trim(),
         organizationName:String(trigger.dataset.territoryOrganizationName || "").trim()
       };
-      const area = [target.city,target.district].filter(Boolean).join(" ") || "현재 점령 지역";
+      const area = target.region || "현재 점령 지역";
       const organizationName = target.organizationName || "크루";
       const TERRITORY_STORE_PAGE_SIZE = 10;
       let territoryStorePage = 1;
@@ -198,8 +196,7 @@
       (0, bridge.openModal)(area, `
         <div class="rank-territory-detail">
           <div class="rank-territory-detail-head">
-            <span>${(0, bridge.escapeHtml)(organizationName)}</span>
-            <strong>현재 점령 매장</strong>
+            <span>${(0, bridge.escapeHtml)(organizationName)} 크루가 점령한 매장</span>
           </div>
           <div class="rank-territory-store-list"><div class="app-state">점령 매장을 불러오는 중…</div></div>
           <nav class="list-pagination rank-territory-pagination hidden" aria-label="현재 점령 매장 페이지"></nav>
@@ -238,13 +235,14 @@
         territoryStorePage = slice.page;
         list.innerHTML = slice.rows.length ? slice.rows.map(row => {
           const protectedNow = Boolean(row.protected_until && new Date(row.protected_until).getTime() > Date.now());
-          const status = protectedNow ? `보호 ${(0, bridge.formatRemaining)(row.protected_until)} 남음` : "도전 가능";
+          const status = protectedNow ? `보호 ${(0, bridge.formatRemaining)(row.protected_until)} 남음` : "지금 도전할 수 있어요";
           return `
-            <button class="rank-territory-store" type="button" data-territory-store="${(0, bridge.escapeAttr)(row.store_id || "")}">
-              <span class="rank-territory-store-copy">
+            <button class="who-row" type="button" data-territory-store="${(0, bridge.escapeAttr)(row.store_id || "")}">
+              <span>
                 <strong>${(0, bridge.escapeHtml)(row.store_name || "매장")}</strong>
-                <small>${(0, bridge.escapeHtml)(row.boss_name || "보스")} · 방어력 ${Number(row.boss_defense || 0)} · ${(0, bridge.escapeHtml)(status)}</small>
+                <small>${(0, bridge.escapeHtml)(row.boss_name || "보스")} · ${(0, bridge.escapeHtml)(status)}</small>
               </span>
+              <i class="who-go" aria-hidden="true"></i>
             </button>`;
         }).join("") : `<div class="app-state">현재 점령 중인 매장이 없습니다.</div>`;
         bindStoreRows();
