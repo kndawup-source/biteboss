@@ -2175,3 +2175,9 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .location-consent .bb-dialog-actions{margin-top:18px}
 .location-consent .bb-dialog-actions button{font-size:15px}
 .page .profile-setting-row span.is-value{color:#6b6b73;font-size:13px}
+/* store page: one rhythm. 12px between cards, 20px to a card's edge, 12px under its title */
+.store-detail-modal .store-tabs{margin-top:6px}
+.store-detail-modal .store-detail-info>h4{margin-bottom:0!important}
+.store-detail-modal .store-panel :is(.store-nearby-rows,.store-detail-menu,.store-reigns,.store-comment-list)>:first-child{padding-top:0}
+.store-detail-modal .store-panel :is(.store-nearby-rows,.store-detail-menu,.store-reigns,.store-comment-list)>:last-child{padding-bottom:0}
+.store-detail-modal .store-panel .store-comment-list>.store-comment-empty{padding:12px 0}
