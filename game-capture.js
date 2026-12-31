@@ -178,16 +178,19 @@
           kind, character:art("wait_game_character"), bonus:art("wait_game_bonus"), bomb:art("wait_game_bomb"),
           onScore:score=>void saveWaitGameScore(storeId,kind,score,game)
         });
-        if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:kind})).then(({data,error})=>{ if(!error) game.setTop(data); }).catch(()=>{});
+        if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:kind})).then(({data,error})=>{ if(!error) game.setTop(withFace(data)); }).catch(()=>{});
       }
     }
+
+    // Someone without a picture of their own gets the app's default one, as everywhere else.
+    const withFace=top=>top?.name ? {...top,avatar_url:top.avatar_url || String(bridge.config.default_profile_image_url || "")} : top;
 
     // Scores are only for fun: a failed save never touches the capture.
     async function saveWaitGameScore(storeId,kind,score,game){
       if(!bridge.playerSession?.authenticated) return;
       try{
         const {data,error}=await sb.rpc("biteboss_wait_game_submit_v1033",{p_store_id:storeId,p_game:kind,p_score:Math.min(100,score)});
-        if(!error && data?.ok) game?.setTop(data.top);
+        if(!error && data?.ok) game?.setTop(withFace(data.top));
       }catch{}
     }
 

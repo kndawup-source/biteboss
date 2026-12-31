@@ -271,8 +271,9 @@
     const points = screen.querySelector(".wait-game-points");
     host.hidden = false;
     host.dataset.game = kind;
-    host.innerHTML = '<div class="wait-game-stage" aria-hidden="true"></div><p class="wait-game-note" aria-hidden="true"></p>';
-    const stage = host.querySelector(".wait-game-stage"), note = host.querySelector(".wait-game-note");
+    host.innerHTML = '<div class="wait-game-stage" aria-hidden="true"></div><p class="wait-game-note" aria-hidden="true"><img alt="" hidden><span></span></p>';
+    const stage = host.querySelector(".wait-game-stage"), note = host.querySelector(".wait-game-note span"), face = host.querySelector(".wait-game-note img");
+    face.addEventListener("error", () => { face.hidden = true; });
     const state = { frame:0, last:0, played:0, score:0, best:readBest(kind), running:false, over:false, overAt:0, top:null, sent:0 };
     const surfaces = [];
     const art = { face:asset(character, CROWN), bonus:asset(bonus || character, CROWN, !bonus), bomb:asset(bomb, BOMB), bonusOnBadge:!bonus };
@@ -300,6 +301,9 @@
       const top = state.top;
       // The store's best stands here; until someone has one, my own.
       const goal = top && state.score <= top.score ? `${top.mine ? "내가 1등" : `1등 ${top.name}`} · ${top.score}점` : top ? "신기록!" : state.best > state.score ? `내 최고 ${state.best}점` : "";
+      const chasing = Boolean(top?.avatar) && state.running && !state.over && state.score <= top.score;
+      if(chasing && face.getAttribute("src") !== top.avatar) face.src = top.avatar;
+      face.hidden = !chasing;
       note.textContent = state.over ? "탭하면 다시" : state.running ? goal : HINTS[kind];
     }
 
@@ -379,7 +383,7 @@
     state.frame = requestAnimationFrame(loop);
     game = { setTop(top){
       if(!top?.name) return;
-      state.top = { name:String(top.name), score:Number(top.score) || 0, mine:top.mine === true };
+      state.top = { name:String(top.name), score:Number(top.score) || 0, mine:top.mine === true, avatar:String(top.avatar_url || "") };
       paint();
     }, end(){
       if(!state.over) report();

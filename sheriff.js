@@ -40,33 +40,20 @@
       return changed;
     }
 
-    async function log(storeId){
-      try{
-        const { data, error } = await sb.rpc("biteboss_npc_store_log_v1023", { p_store_id:storeId });
-        return !error && Array.isArray(data) ? data : [];
-      }catch{ return []; }
-    }
-
-    // A sheriff may challenge one weakened seat of mine a day. It never takes the seat;
-    // the sign stays until I visit the store again.
+    // Once a day a sheriff tries one weakened seat of mine and fails. The notice stays
+    // for a day or until I visit the store again.
     let attack = null, attackAt = 0;
-    async function challenges(storeId = null){
-      try{
-        const { data, error } = await sb.rpc("biteboss_npc_challenges_v1045", { p_store_id:storeId });
-        if(error || !data) return [];
-        attack = data.mine || null;
-        attackAt = Date.now();
-        return Array.isArray(data.log) ? data.log : [];
-      }catch{ return []; }
-    }
     async function currentAttack(){
-      if(Date.now() - attackAt > FRESH_MS) await challenges();
+      if(Date.now() - attackAt <= FRESH_MS) return attack;
+      try{
+        const { data, error } = await sb.rpc("biteboss_npc_challenges_v1045", {});
+        if(!error && data){ attack = data.mine || null; attackAt = Date.now(); }
+      }catch{ /* No notice then. */ }
       return attack;
     }
-    const attackOn = id => attack && String(attack.store_id) === String(id || "") ? attack : null;
-    const calm = id => { if(attackOn(id)) attack = null; };
+    const calm = id => { if(attack && String(attack.store_id) === String(id || "")) attack = null; };
 
-    return Object.freeze({ of, at, sync, log, challenges, currentAttack, attackOn, calm, leave:id => posts.delete(String(id || "")) });
+    return Object.freeze({ of, at, sync, currentAttack, calm, leave:id => posts.delete(String(id || "")) });
   }
 
   window.BiteBossSheriff = Object.freeze({ create, STAR_SVG, nameHtml });

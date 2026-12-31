@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.47";
+  const BITEBOSS_BUILD = "1.0.49";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -680,6 +680,9 @@
       if(cachedMemberSummary) paintMemberSummary(cachedMemberSummary);
       else restoreRankMeter(); // legacy cache fallback; migrated on the next successful summary refresh
     }
+
+    // Who is looking decides which cards the first frame holds.
+    ["#page-stores","#page-rank"].forEach(id => $(id)?.classList.toggle("is-guest", !playerSession?.authenticated));
 
     // Do not activate a deep-linked primary tab before auth/profile cache restoration.
     // In particular, #rank used to render the HTML 0 / 500 XP placeholder for one frame.
@@ -2022,10 +2025,9 @@
         sb.rpc("biteboss_store_public_growth_v63",{p_store_id:storeId,p_days:30}),
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
-        sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : [],
+        sheriffs?.sync([{ id:storeId }]),
         waitGameKind ? Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:waitGameKind})).catch(error=>({error})) : null,
-        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error})),
-        sheriffs ? sheriffs.challenges(storeId) : []
+        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -2072,11 +2074,9 @@
           if(activeStoreDetailId===String(storeId)) renderStoreDetail(data,options);
         });
       }
-      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult,busyResult,sheriffAttacks])=>{
-        data.sheriffAttacks=Array.isArray(sheriffAttacks) ? sheriffAttacks : [];
+      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,,gameTopResult,busyResult])=>{
         data.busy=busyResult?.error ? null : (busyResult?.data||null);
         data.gameTop=gameTopResult?.error || !gameTopResult?.data?.name ? null : {...gameTopResult.data,game:window.BiteBossWaitGame.LABELS[waitGameKind]};
-        data.sheriffLog=Array.isArray(sheriffLog) ? sheriffLog : [];
         data.partnerRequest=partnerRequestResult?.error ? null : (partnerRequestResult?.data||null);
         data.publicGrowth=growthResult?.error ? null : (growthResult?.data||null);
         data.arena=arenaResult?.error ? null : (arenaResult?.data||null);
@@ -2565,9 +2565,7 @@
     // My own seat: its strength sits on the boss card, with the times that matter below it.
     const ownsSeat = isBoss && bossExists && !managedByMe;
     const defenseTime = protectedNow ? ["보호 종료", formatRemaining(protectionUntil)] : nextDefenseAt ? ["방어력 감소", formatRemaining(nextDefenseAt)] : null;
-    const attack = ownsSeat && !protectedNow ? sheriffs?.attackOn(store.id) : null;
     const ownerFootHtml = ownsSeat ? `
-            ${attack ? `<p class="boss-attack">${window.BiteBossSheriff.STAR_SVG}<span>${window.BiteBossSheriff.nameHtml(escapeHtml(attack.name))}</span><b>도전 중</b></p>` : ""}
             <div class="boss-foot">
               ${defenseTime ? `<article><span>${defenseTime[0]}</span><strong>${escapeHtml(defenseTime[1])}</strong></article>` : ""}
               ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
@@ -2617,22 +2615,10 @@
     const bossLine = [heldText, seatIsMine ? "" : bossCrewName].filter(Boolean).join(" · ");
     const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
-    // Sheriffs keep their own record, never mixed with the people who held the seat.
-    const sheriffLog = Array.isArray(data.sheriffLog) ? data.sheriffLog : [];
-    const sheriffAttacks = Array.isArray(data.sheriffAttacks) ? data.sheriffAttacks : [];
-    const sheriffHtml = sheriff || sheriffLog.length || sheriffAttacks.length ? `
-          <section class="store-detail-section">
-            <h4>보안관 기록</h4>
-            <ol class="store-reigns">
-              ${sheriff ? `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</strong><small>근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
-              ${sheriffAttacks.map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>도전 · 방어 성공</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
-              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>근무 종료</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
-            </ol>
-          </section>` : "";
     const gameTopHtml = data.gameTop?.name ? `
           <section class="store-detail-section">
             <h4>대기 게임 1등</h4>
-            <ol class="store-reigns has-faces"><li><span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(data.gameTop.name).trim())[0] || "1")}</span><span><strong>${escapeHtml(data.gameTop.name)}</strong><small>${escapeHtml(data.gameTop.game)}${data.gameTop.mine ? " · 내 기록이에요" : ""}</small></span><b>${Number(data.gameTop.score || 0)}점</b></li></ol>
+            <ol class="store-reigns has-faces"><li><span class="boss-mark is-past game-top-face" aria-hidden="true">${bossAvatarMarkup(data.gameTop.avatar_url, data.gameTop.name, "game-top-avatar")}</span><span><strong>${escapeHtml(data.gameTop.name)}</strong><small>${escapeHtml(data.gameTop.game)}${data.gameTop.mine ? " · 내 기록" : ""}</small></span><b>${Number(data.gameTop.score || 0)}점</b></li></ol>
           </section>` : "";
     const figure = (value,label) => `<div><strong>${value}</strong><span>${label}</span></div>`;
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `
@@ -2646,7 +2632,7 @@
           </section>` : ""}
           ${reigns.length ? `
           <section class="store-detail-section">
-            <h4>역대 보스</h4>
+            <h4>점령 기록</h4>
             <ol class="store-reigns has-faces">
               ${reigns.map(row => {
                 const now = !row.ended_at, from = dayText(row.started_at), to = now ? "" : dayText(row.ended_at);
@@ -2687,7 +2673,7 @@
           </div>
         ` : ""}`},
       menu.length ? {id:"menu", label:"메뉴", html:menuHtml} : null,
-      {id:"record", label:"기록", html:recordHtml + gameTopHtml + sheriffHtml},
+      {id:"record", label:"기록", html:recordHtml + gameTopHtml},
       {id:"talk", label:"한마디", html:`
         <section class="store-comments" data-store-comments="${escapeAttr(store.id)}" aria-label="매장 한마디">
           ${playerSession?.authenticated ? `
@@ -4947,7 +4933,7 @@
     }
     if(partnerBanner) items.push(partnerBannerMarkup(partnerBanner));
     const attack = playerSession?.authenticated ? await attackPromise : null;
-    if(attack) items.push(`<button class="game-pulse-item is-attack" type="button" data-pulse-store="${escapeAttr(attack.store_id)}" data-pulse-name="${escapeAttr(attack.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><strong>${escapeHtml(attack.store_name||"내 점령지")}</strong><small>보안관 도전 · 방어력 낮음</small></button>`);
+    if(attack) items.push(`<button class="game-pulse-item is-attack" type="button" data-pulse-store="${escapeAttr(attack.store_id)}" data-pulse-name="${escapeAttr(attack.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><strong>${escapeHtml(attack.store_name||"내 점령지")}</strong><small>보안관 도전 방어 · 방어력 낮음</small></button>`);
     lostSeats = retakes;
     updateChallengeCommand(storeBaseRows);
     if(retakes[0]){

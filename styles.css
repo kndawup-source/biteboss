@@ -2110,12 +2110,13 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 .boss-foot:not(:has(>article:not(.hidden,.is-unavailable)~article:not(.hidden,.is-unavailable))) article:not(.hidden,.is-unavailable){flex-direction:row;justify-content:space-between;border:0}
 .boss-foot:not(:has(>article:not(.hidden,.is-unavailable)~article:not(.hidden,.is-unavailable))) span{font-size:14px}
 @media(max-width:360px){.store-detail-modal .boss-strip.is-mine{gap:12px;padding:16px}.store-detail-modal .boss-strip.is-mine .boss-mark{width:52px;height:52px}.store-detail-modal .boss-strip.is-mine .boss-strip-crew{font-size:13px}}
-/* a sheriff challenging my weakened seat */
-.boss-attack{display:flex;flex:0 0 100%;align-items:center;gap:8px;margin:0;padding:10px 14px;border-radius:14px;background:#fff;color:#111;font-size:14px;line-height:1.4}
-.boss-attack>svg{flex:none;width:18px;height:18px;fill:var(--accent)}
-.boss-attack>span{flex:1;min-width:0;font-weight:600}
-.boss-attack>b{flex:none;color:var(--accent);font-weight:700}
-.boss-attack .bot-mark{background:#ececea!important;color:#55555d!important}
 .challenge-page .game-pulse-item.is-attack{grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-content:center}
 .challenge-page .game-pulse-item.is-attack .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff}
 .challenge-page .game-pulse-item.is-attack :is(strong,small){grid-column:2}
+/* the best player of the waiting game, with a face */
+.game-top-face{overflow:hidden;padding:0}
+.game-top-face>.game-top-avatar{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.wait-game-note{display:flex;align-items:center;justify-content:center;gap:8px}
+.wait-game-note img{flex:none;width:22px;height:22px;border-radius:50%;object-fit:cover}
+.wait-game-note img[hidden]{display:none}
+.wait-game-note span{min-width:0;overflow:hidden;text-overflow:ellipsis}
