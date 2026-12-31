@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.53";
+  const BITEBOSS_BUILD = "1.0.61";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -260,6 +260,7 @@
 
   // Runtime composition: factories only capture accessors during creation.
   const { shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe } = window.BiteBossStoreDiscovery.createStoreDiscovery({
+    get notePasses(){ return position => storePasses?.note(position); },
     get $(){ return $; },
     get config(){ return config; },
     get gamePulseLoadedAt(){ return gamePulseLoadedAt; },
@@ -1850,6 +1851,8 @@
   }
 
   // Sheriffs live in their own records. Null when the file or the feature is absent.
+  const storePasses = window.BiteBossStorePasses?.create({ sb:window.sb, getStores:() => stores, haversine:haversineMeters });
+
   const sheriffs = window.BiteBossSheriff?.create({
     sb:{ rpc:(...args) => sb.rpc(...args) },
     isHeld:store => Boolean(storeBossName(store) || store?.current_boss_user_id || store?.boss_user_id)
@@ -2653,7 +2656,7 @@
           <p class="store-record-empty">기록 없음</p>`;
     const tabs = [
       {id:"info", label:"정보", html:`
-          ${storeBusyMarkup(data.busy, businessInfo)}
+          ${storeBusyMarkup(data.busy, businessInfo) || storePasses?.markup(store.id) || ""}
           ${noticeHtml}
           ${introHtml}
           ${storeInfoHtml}
@@ -2668,7 +2671,6 @@
           ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장이라면 알려주세요</button>`}
         ${ownerClaimHtml ? `
           <div class="store-owner-entry">
-            <p class="store-owner-entry-copy">이 매장을 운영하고 계신다면 인증 후 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
             ${ownerClaimHtml}
           </div>
         ` : ""}`},
@@ -2735,6 +2737,7 @@
     `;
 
     reuseLoadedImages(body, loadedImages);
+    if(body.querySelector("[data-store-around]")) void storePasses?.load(store.id);
     bindStoreDetailChrome(body, store, String(data.seo?.slug || store.seo_slug || "").trim());
     void renderStoreDetailMap(store);
     bindStoreDetailPhotoGallery(body);
@@ -2744,7 +2747,8 @@
     $("#detailManagedStoreAdmin")?.addEventListener("click", () => { location.href = appPageHref("./store-admin.html"); });
     if(ownerClaimHtml){
       $("#detailPartnerRequest")?.addEventListener("click", () => {
-        openPartnerRequestForm(store);
+        recordGrowthEvent(store.id, "claim_store_opened", {});
+        location.href = appPageHref(`./partners.html?store=${encodeURIComponent(store.id)}`);
       });
       $("#detailPartnerAdmin")?.addEventListener("click", () => { location.href = appPageHref("./store-admin.html"); });
     }
@@ -3251,8 +3255,8 @@
       return `
         <section class="store-owner-conversion approved">
           <span class="store-owner-kicker">매장 관리자</span>
-          <strong>매장 인증이 완료됐습니다.</strong>
-          <p>활성화 코드로 관리자 계정을 만들고 매장 정보와 혜택을 관리하세요.</p>
+          <strong>제휴 승인 완료</strong>
+          <p>활성화 코드로 관리자 계정을 만들어 주세요.</p>
           <code>${escapeHtml(activationCode)}</code>
           <button id="detailPartnerAdmin" class="primary-btn" type="button">매장 관리자 열기</button>
         </section>`;
@@ -3260,91 +3264,15 @@
     if(ownerState === "pending"){
       return `
         <section class="store-owner-conversion pending">
-          <span class="store-owner-kicker">매장 인증</span>
-          <strong>매장 관리자 확인 중</strong>
-          <p>확인이 끝나면 이 화면에서 관리자 활성화를 진행할 수 있습니다.</p>
+          <strong>제휴 신청 확인 중</strong>
+          <p>확인이 끝나면 이 화면에서 알려드립니다.</p>
         </section>`;
     }
 
     return `
       <button id="detailPartnerRequest" class="store-owner-manage-btn store-owner-manage-direct" type="button">
-        ${ownerState === "rejected" ? "다시 매장 관리하기" : "이 매장 관리하기"}
+        제휴 안내
       </button>`;
-  }
-
-  function openPartnerRequestForm(store){
-    recordGrowthEvent(store?.id, "claim_store_opened", {});
-    if(!playerSession?.authenticated){
-      toast("회원 로그인 후 매장 관리자 인증을 신청할 수 있습니다.");
-      return;
-    }
-    openModal("매장 인증", `
-      <form id="partnerRequestForm" class="partner-request-form">
-        <div class="partner-request-store">
-          <strong>${escapeHtml(store.name || "매장")}</strong>
-          <p>${escapeHtml(store.address || [store.city,store.district].filter(Boolean).join(" "))}</p>
-        </div>
-        <label>이름<input class="input" name="requester_name" maxlength="40" autocomplete="name" required /></label>
-        <label>연락처<input class="input" name="contact" maxlength="60" autocomplete="tel" inputmode="tel" placeholder="010-0000-0000" required /></label>
-        <label>메모<textarea class="input partner-request-note" name="message" maxlength="300" placeholder="확인에 필요한 내용을 적어주세요."></textarea></label>
-        <button class="primary-btn" type="submit">인증 요청</button>
-        <p id="partnerRequestStatus" class="inline-status"></p>
-      </form>`, {type:"partner-request"});
-    $("#partnerRequestForm")?.addEventListener("submit", event => submitPartnerRequest(event, store.id));
-  }
-
-  async function submitPartnerRequest(event, storeId){
-    event.preventDefault();
-    const formEl = event.currentTarget;
-    if(formEl.dataset.submitting === "true") return;
-    formEl.dataset.submitting = "true";
-    const form = new FormData(formEl);
-    const status = $("#partnerRequestStatus");
-    const submit = formEl.querySelector('button[type="submit"]');
-    const requesterName = String(form.get("requester_name") || "").trim();
-    const contact = String(form.get("contact") || "").trim();
-    const message = String(form.get("message") || "").trim();
-
-    if(!requesterName || contact.length < 4){
-      if(status) status.textContent = "이름과 연락처를 확인하세요.";
-      formEl.dataset.submitting = "false";
-      return;
-    }
-    if(submit) submit.disabled = true;
-    if(status) status.textContent = "신청 중…";
-    try{
-      const { data, error } = await sb.rpc("biteboss_partner_request_create", {
-        p_store_id:storeId,
-        p_requester_name:requesterName,
-        p_contact:contact,
-        p_business_number:"",
-        p_message:message,
-        p_website_url:null,
-        p_sns_url:null
-      });
-      if(error) throw error;
-      if(!data?.ok){
-        const messageText = ({
-          MEMBER_LOGIN_REQUIRED:"회원 로그인 후 신청할 수 있습니다.",
-          STORE_NOT_FOUND:"매장을 찾을 수 없습니다.",
-          ALREADY_PARTNERED:"이미 제휴된 매장입니다.",
-          REQUEST_ALREADY_PENDING:"이미 확인 중인 신청이 있습니다.",
-          INVALID_REQUEST:"이름과 연락처를 확인하세요."
-        })[data?.error] || "신청을 완료하지 못했습니다.";
-        if(status) status.textContent = messageText;
-        formEl.dataset.submitting = "false";
-        return;
-      }
-      closeModal();
-      toast("매장 관리자 인증 신청이 접수되었습니다.");
-      await openStoreDetail(storeId);
-    }catch(error){
-      console.warn("BiteBoss partner request:", error);
-      if(status) status.textContent = error?.message || "신청을 완료하지 못했습니다.";
-    }finally{
-      formEl.dataset.submitting = "false";
-      if(submit) submit.disabled = false;
-    }
   }
 
   async function recordGrowthEvent(storeId, eventType, payload = {}){

@@ -84,7 +84,8 @@
               bridge.gamePulseLoadedAt = 0;
               void (0, bridge.loadGamePulse)(true);
             }
-            void refreshStoresForPosition(position);
+            // Runs after a list refresh so that stores around the new place are known.
+            void refreshStoresForPosition(position).then(() => bridge.notePasses(position));
           },
           error => {
             if(error?.code !== 1){

@@ -64,3 +64,11 @@
 body.is-preview::before{content:"미리보기";position:fixed;z-index:20;left:50%;top:12px;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--accent);color:#fff;font-size:12px;font-weight:700}
 @media(max-width:350px){.partner-steps small{font-size:12px}.partner-plans thead :is(th,td){font-size:14px}.partner-hero h1{font-size:32px}}
 @media(max-width:350px){.partner-demo{grid-template-columns:44px minmax(0,1fr) auto;gap:10px}.partner-demo-face{width:44px;height:44px}.partner-demo-copy small{font-size:12px}}
+/* opened from a store: its own figures come first */
+.partner-hero.is-store .partner-store{margin:0 0 20px;color:#fff;font-size:17px;font-weight:700}
+.partner-hero.is-store h1{font-size:52px;line-height:1.1}
+.partner-hero.is-store h1+p{margin-top:6px}
+.partner-bars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:end;gap:3px;height:112px;margin-top:28px}
+.partner-bars i{display:block;height:max(4px,calc(var(--level)*1%));border-radius:4px;background:#45454c}
+.partner-bars i.is-peak{background:var(--accent)}
+.partner-hours{display:flex;justify-content:space-between;margin:8px 0 20px;color:#b9b9c0;font-size:12px}

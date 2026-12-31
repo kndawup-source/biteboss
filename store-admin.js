@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.32" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.61" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.32");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.61");
 
   let session = null;
   let storeAccount = null;
@@ -50,6 +50,7 @@
     bindNav();
     bindLogin();
     bindActivation();
+    bindPinChange();
     bindForms();
     bindActions();
 
@@ -189,11 +190,74 @@
     });
   }
 
+  // 처음 로그인하면 새 비밀번호부터 정한다. 나중에 직접 바꿀 때는 지금 비밀번호도 묻는다.
+  function showPinForm(first){
+    const form = $("#storePinForm");
+    form.reset();
+    form.dataset.first = first ? "1" : "";
+    form.elements.current_pin.hidden = first;
+    form.elements.current_pin.required = !first;
+    setText("#storePinNote", first ? "사장님만 아는 숫자 6자리로 바꿔 주세요. 다음부터 이 비밀번호로 로그인합니다." : "바꾸면 다른 기기에서는 로그아웃됩니다.");
+    setText("#storePinStatus", "");
+    setText("#storePinCancel", first ? "로그아웃" : "취소");
+    showAuthGate();
+    $("#storeLoginForm")?.classList.add("hidden");
+    $("#storeActivationForm")?.classList.add("hidden");
+    form.classList.remove("hidden");
+  }
+
+  function bindPinChange(){
+    const form = $("#storePinForm");
+    if(!form) return;
+    const texts = {
+      INVALID_PIN:"지금 비밀번호가 맞지 않습니다.", INVALID_NEW_PIN:"새 비밀번호는 숫자 6자리입니다.", WEAK_PIN:"너무 쉬운 비밀번호입니다. 다른 숫자로 정해 주세요.",
+      SAME_PIN:"지금과 다른 비밀번호로 정해 주세요.", LOCKED:"시도가 많습니다. 15분 후 다시 시도해 주세요.", LOGIN_REQUIRED:"로그인이 끝났습니다. 다시 로그인해 주세요."
+    };
+    const close = () => { form.reset(); form.classList.add("hidden"); $("#storeLoginForm")?.classList.remove("hidden"); };
+    $$("[data-store-pin]").forEach(button => button.addEventListener("click", () => showPinForm(false)));
+    $("#storePinCancel")?.addEventListener("click", async () => {
+      const first = Boolean(form.dataset.first);
+      close();
+      if(!first) return hideAuthGate();
+      try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
+      showAuthGate();
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const first = Boolean(form.dataset.first), submit = form.querySelector('button[type="submit"]'), value = name => form.elements[name].value.trim();
+      if(submit.disabled) return;
+      if(!first && !/^\d{6}$/.test(value("current_pin"))) return setText("#storePinStatus", "지금 비밀번호 숫자 6자리를 입력해 주세요.");
+      if(!/^\d{6}$/.test(value("new_pin"))) return setText("#storePinStatus", texts.INVALID_NEW_PIN);
+      if(value("new_pin") !== value("repeat_pin")) return setText("#storePinStatus", "새 비밀번호 두 개가 서로 다릅니다.");
+      submit.disabled = true;
+      setText("#storePinStatus", "바꾸는 중…");
+      try{
+        const { data, error } = await storeSb.rpc("biteboss_store_change_pin_v1057", { p_current_pin:first ? null : value("current_pin"), p_new_pin:value("new_pin") });
+        if(error) throw error;
+        if(!data?.ok){ setText("#storePinStatus", texts[data?.error] || "비밀번호를 바꾸지 못했습니다."); return; }
+        close();
+        if(first) await restoreStoreSession();
+        else hideAuthGate();
+        alert("비밀번호를 바꿨습니다.");
+      }catch(error){
+        console.error("BiteBoss store pin change:", error);
+        setText("#storePinStatus", "비밀번호를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      }finally{ submit.disabled = false; }
+    });
+  }
+
   async function restoreStoreSession(){
     const { data, error } = await storeSb.rpc("biteboss_store_session");
     if(error || !data?.authenticated){
       storeAccount = null;
       showAuthGate();
+      return;
+    }
+
+    const pinState = await storeSb.rpc("biteboss_store_pin_state_v1057");
+    if(pinState.data?.required){
+      storeAccount = null;
+      showPinForm(true);
       return;
     }
 

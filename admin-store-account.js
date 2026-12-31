@@ -54,12 +54,12 @@
       [["ID", username], ["비밀번호", pin]].forEach(([label, value]) => { const row = make("div"); row.append(make("dt", "", label), make("dd", "", value)); list.append(row); });
       const copy = button("복사", "primary-btn"), open = make("a", "secondary-btn", "로그인 화면");
       copy.addEventListener("click", async () => {
-        try{ await navigator.clipboard.writeText(`${storeName} 매장 관리자\n${LOGIN_URL}\nID: ${username}\n비밀번호: ${pin}`); copy.textContent = "복사됨"; }
+        try{ await navigator.clipboard.writeText(`${storeName} 매장 관리자\n${LOGIN_URL}\nID: ${username}\n비밀번호: ${pin}\n처음 로그인할 때 새 비밀번호를 정합니다.`); copy.textContent = "복사됨"; }
         catch{ status.textContent = "복사하지 못했습니다. 직접 적어 주세요."; }
       });
       open.href = "./store-admin.html"; open.target = "_blank"; open.rel = "noopener";
       actions.append(copy, open);
-      status.textContent = "비밀번호는 지금만 보입니다. 복사해서 사장님께 전달해 주세요.";
+      status.textContent = "비밀번호는 지금만 보입니다. 복사해서 사장님께 전달해 주세요. 사장님이 처음 로그인할 때 새 비밀번호를 정합니다.";
       root.replaceChildren(list, actions, status);
     }
 

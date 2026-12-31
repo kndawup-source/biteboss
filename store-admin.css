@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.32: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.61: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -240,3 +240,5 @@ body.store-admin-app{background:#f1f1ef}
 .report-visits:empty{display:none}
 .report-visits section{border:0;border-radius:16px;background:#f4f4f2;padding:16px}.report-visits strong{font-size:28px;font-weight:800;letter-spacing:-.03em}.report-visits small{min-height:18px}
 @media print{body:has(#qrPrintDialog[open])>*:not(#qrPrintDialog){display:none!important}body.store-admin-app:has(#qrPrintDialog[open]){background:#fff!important;min-height:0;overflow:visible!important}#qrPrintDialog[open]{position:static!important;inset:auto!important;margin:0!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;border:0;padding:0}#qrPrintDialog>:not(img){display:none!important}#qrPrintDialog .qr-print-image{width:auto;max-width:100%;max-height:99vh;margin:0 auto;border:0;border-radius:0;break-inside:avoid}}
+/* password change: in the side menu on wide screens, under the store details on phones */
+.store-pin-row{width:100%;min-height:52px;margin-top:12px;border-radius:16px;background:#fff}

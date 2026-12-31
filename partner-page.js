@@ -86,9 +86,17 @@
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name][1]}</svg>`;
   const mark = on => on ? '<svg class="is-yes" viewBox="0 0 24 24" role="img" aria-label="제공"><path d="m5.5 12.5 4.2 4.2 8.8-9.2"/></svg>' : '<span class="is-no" role="img" aria-label="제공 안 함">–</span>';
 
-  function html(content){
-    const { show } = content, parts = [];
-    parts.push(`<section class="partner-hero"><h1>${lines(content.title)}</h1>${content.text ? `<p>${lines(content.text)}</p>` : ""}${show.demo ? `<div class="partner-demo" role="img" aria-label="앱 화면 예시: 우리 매장, 보스 단골손님, 점령 3일"><span class="partner-demo-face">${icon("crown")}</span><span class="partner-demo-copy"><strong>우리 매장</strong><small>보스 단골손님 · 점령 3일</small></span><span class="partner-demo-go">${icon("swords")}</span></div>` : ""}<a class="partner-cta" href="#inquiry">${esc(content.cta)}</a></section>`);
+  // 매장 상세에서 온 사장님에게는 자기 매장의 숫자를 먼저 보여 준다.
+  const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
+  function pitchHero(content, pitch){
+    const hours = pitch.hours.map(count => Math.max(0, Number(count) || 0)), top = Math.max(...hours, 1), peak = hours.indexOf(Math.max(...hours)), total = Number(pitch.total) || 0;
+    return `<section class="partner-hero is-store"><p class="partner-store">${esc(pitch.name)}</p><h1>${total ? total.toLocaleString("ko-KR") : clock(peak)}</h1><p>${total ? "최근 7일 매장 앞을 지나간 횟수" : "매장 근처가 가장 붐비는 시간"}</p><div class="partner-bars" role="img" aria-label="시간대별 그래프, ${clock(peak)}에 가장 많음">${hours.map((count, hour) => `<i${hour === peak ? ' class="is-peak"' : ""} style="--level:${Math.round(count / top * 100)}"></i>`).join("")}</div><div class="partner-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div><a class="partner-cta" href="#inquiry">${esc(content.cta)}</a></section>`;
+  }
+
+  function html(content, pitch = null){
+    const { show } = content, parts = [], store = pitch?.name || "우리 매장";
+    if(pitch?.hours) parts.push(pitchHero(content, pitch));
+    else parts.push(`<section class="partner-hero"><h1>${lines(content.title)}</h1>${content.text ? `<p>${lines(content.text)}</p>` : ""}${show.demo ? `<div class="partner-demo" role="img" aria-label="앱 화면 예시: ${esc(store)}, 보스 단골손님, 점령 3일"><span class="partner-demo-face">${icon("crown")}</span><span class="partner-demo-copy"><strong>${esc(store)}</strong><small>보스 단골손님 · 점령 3일</small></span><span class="partner-demo-go">${icon("swords")}</span></div>` : ""}<a class="partner-cta" href="#inquiry">${esc(content.cta)}</a></section>`);
     if(show.steps) parts.push(`<section class="partner-steps"><h2>${esc(content.steps_title)}</h2><ol>${content.steps.map(item => `<li><span class="partner-icon">${icon(item.icon)}</span><strong>${esc(item.title)}</strong>${item.text ? `<small>${esc(item.text)}</small>` : ""}</li>`).join("")}</ol></section>`);
     if(show.gains) parts.push(`<section class="partner-gains"><h2>${esc(content.gains_title)}</h2><ul>${content.gains.map(item => `<li><span class="partner-icon">${icon(item.icon)}</span><div><strong>${esc(item.title)}</strong>${item.text ? `<small>${esc(item.text)}</small>` : ""}</div></li>`).join("")}</ul></section>`);
     if(show.plans && content.rows.length) parts.push(`<section class="partner-plans"><h2>${esc(content.plans_title)}</h2><table><thead><tr><td></td><th scope="col">PARTNER<small>${esc(content.price_partner)}</small></th><th scope="col">PRO<small>${esc(content.price_pro)}</small></th></tr></thead><tbody>${content.rows.map(row => `<tr><th scope="row">${esc(row.label)}</th><td>${mark(row.partner)}</td><td>${mark(row.pro)}</td></tr>`).join("")}</tbody></table>${content.note ? `<p class="partner-note">${lines(content.note)}</p>` : ""}</section>`);
@@ -102,9 +110,9 @@
   const box = typeof document === "undefined" ? null : document.getElementById("partnerContent");
   if(!box) return;
   const read = key => { try{ return JSON.parse(localStorage.getItem(key) || "null"); }catch{ return null; } };
-  let drawn = "";
+  let drawn = "", pitch = null;
   function paint(raw){
-    const content = normalize(raw), next = html(content);
+    const content = normalize(raw), next = html(content, pitch);
     if(next !== drawn){ box.innerHTML = next; drawn = next; }
     // 문의 양식은 이 파일 다음에 나오므로 화면이 다 읽힌 뒤에 채운다.
     const fill = () => document.querySelectorAll("[data-partner-text]").forEach(node => { node.textContent = content[node.dataset.partnerText]; node.hidden = !node.textContent; });
@@ -124,15 +132,20 @@
   if(cached) paint(cached.page);
   else box.classList.add("is-waiting");
   const ready = () => box.classList.remove("is-waiting");
-  const timer = setTimeout(ready, 1200);
+  const storeId = new URLSearchParams(location.search).get("store") || "", forStore = /^[0-9a-f-]{36}$/i.test(storeId);
+  const timer = setTimeout(ready, forStore ? 2500 : 1200);
+  if(forStore) box.classList.add("is-waiting");
   const config = window.BITEBOSS_CONFIG || {};
-  fetch(`${config.supabaseUrl}/rest/v1/rpc/biteboss_partner_page_v1055`, { headers:{ apikey:config.supabaseAnonKey } })
-    .then(response => response.ok ? response.json() : null)
-    .then(result => {
-      if(!result?.ok) return;
-      paint(result.page);
+  const ask = path => fetch(`${config.supabaseUrl}/rest/v1/rpc/${path}`, { headers:{ apikey:config.supabaseAnonKey } }).then(response => response.ok ? response.json() : null).catch(() => null);
+  Promise.all([ask("biteboss_partner_page_v1055"), forStore ? ask(`biteboss_store_pitch_v1061?p_store_id=${storeId}`) : null]).then(([result, found]) => {
+    if(found?.ok && found.name){
+      pitch = { name:String(found.name), total:found.total, hours:Array.isArray(found.hours) && found.hours.length === 24 ? found.hours : null };
+      const field = document.querySelector('#inquiryForm [name="store"]');
+      if(field && !field.value) field.value = [found.name, found.area].filter(Boolean).join(" · ").slice(0, field.maxLength > 0 ? field.maxLength : 80);
+    }
+    if(result?.ok){
       try{ localStorage.setItem(CACHE_KEY, JSON.stringify({ page:result.page || null })); }catch{}
-    })
-    .catch(() => {})
-    .finally(() => { clearTimeout(timer); ready(); });
+    }
+    if(result?.ok || pitch) paint(result?.ok ? result.page : cached?.page);
+  }).catch(() => {}).finally(() => { clearTimeout(timer); ready(); });
 })();

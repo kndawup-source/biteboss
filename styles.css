@@ -2130,3 +2130,6 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 /* Safari cuts fixed layers at its address bar, so there the map is part of the page and only the controls are fixed */
 .store-map-view.is-page{position:absolute;top:var(--map-top,0px);bottom:auto;height:calc(100dvh + 110px)}
 .store-map-view.is-page :is(.store-map-top,.store-map-bottom){position:fixed}
+/* the owner's way in: one quiet button under everything guests came for */
+.store-detail-modal .store-owner-entry:has(>#detailPartnerRequest){padding:0;background:none}
+.store-detail-modal .store-owner-entry>#detailPartnerRequest{background:none;color:#66666e;font-weight:500;text-decoration:underline;text-underline-offset:3px}
