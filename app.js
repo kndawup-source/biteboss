@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.84";
+  const BITEBOSS_BUILD = "1.0.85";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2049,7 +2049,8 @@
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
         sheriffs?.logOf(storeId) || [],
         waitGameKind ? Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:waitGameKind})).catch(error=>({error})) : null,
-        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
+        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error})),
+        sheriffs?.patrolsOf(storeId) || []
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -2096,7 +2097,8 @@
           if(activeStoreDetailId===String(storeId)) renderStoreDetail(data,options);
         });
       }
-      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,hunterLog,gameTopResult,busyResult])=>{
+      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,hunterLog,gameTopResult,busyResult,patrols])=>{
+        data.patrols=Array.isArray(patrols) ? patrols : [];
         data.hunterLog=Array.isArray(hunterLog) ? hunterLog : [];
         data.busy=busyResult?.error ? null : (busyResult?.data||null);
         data.gameTop=gameTopResult?.error || !gameTopResult?.data?.name ? null : {...gameTopResult.data,game:window.BiteBossWaitGame.LABELS[waitGameKind]};
@@ -2637,7 +2639,10 @@
     // A hunter that took the seat stands in the same record, between the bosses before and after it.
     const hunterLog = (data.hunterLog || []).filter(row => row.event_type === "stole").map(row => ({ hunter:true, name:row.name, started_at:row.started_at || row.created_at, ended_at:row.ended_at || null, now:Boolean(row.now) }));
     const seatLog = [...reigns, ...hunterLog].sort((left,right) => new Date(right.started_at) - new Date(left.started_at)).slice(0,8);
-    const recordHtml = visitCount || impactChallengers || longestText || reigns.length || hunterLog.length ? `
+    const patrols = (data.patrols || []).slice(0,5);
+    const clockText = value => dateText(value,{ hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
+    const patrolEnd = row => row.beaten ? "패배" : !row.ended_at ? "지키는 중" : (minutes => minutes < 60 ? `${minutes}분` : `${Math.floor(minutes / 60)}시간`)(Math.max(1, Math.round(hoursBetween(row.started_at,row.ended_at) * 60)));
+    const recordHtml = visitCount || impactChallengers || longestText || reigns.length || hunterLog.length || patrols.length ? `
           ${(longestText || reigns.length) && allReigns.length !== 1 ? `
           <section class="store-detail-section" aria-label="매장 기록">
             <div class="store-figures">
@@ -2659,6 +2664,11 @@
               }).join("")}
             </ol>
             ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull && !hunterLog.length ? `<p class="store-reigns-note">빼앗긴 적 없음</p>` : ""}
+          </section>` : ""}
+          ${patrols.length ? `
+          <section class="store-detail-section">
+            <h4>순찰 기록</h4>
+            <ol class="store-reigns has-faces">${patrols.map(row => `<li${!row.ended_at ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff" aria-hidden="true"><i>${window.BiteBossSheriff.GUARD_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${dayText(row.started_at)} ${clockText(row.started_at)}</small></span><b>${patrolEnd(row)}</b></li>`).join("")}</ol>
           </section>` : ""}
           ${visitCount || impactChallengers ? `
           <section class="store-detail-section">

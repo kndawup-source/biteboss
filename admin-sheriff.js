@@ -92,7 +92,7 @@
     const [overview, list] = await Promise.all([call("biteboss_admin_guard_overview_v1084", {}), call("biteboss_admin_guard_people_v1084", {})]);
     if(overview.error || !overview.data?.ok){
       console.warn("BiteBoss guard:", overview.error);
-      say("가드 정보를 불러오지 못했습니다. 1.0.84 SQL을 실행했는지 확인해 주세요.");
+      say("가드 정보를 불러오지 못했습니다. 1.0.85 SQL을 실행했는지 확인해 주세요.");
       return;
     }
     paint(overview.data);

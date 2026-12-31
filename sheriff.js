@@ -73,11 +73,19 @@
       }catch{ return []; }
     }
 
+    // The guards that kept a store, latest first.
+    async function patrolsOf(storeId){
+      try{
+        const { data, error } = await sb.rpc("biteboss_store_patrols_v1085", { p_store_id:String(storeId || "") });
+        return !error && Array.isArray(data) ? data : [];
+      }catch{ return []; }
+    }
+
     const calm = id => { if(coming && String(coming.store_id) === String(id || "")) coming = null; };
     // A guard doubles the stay and pays for it.
     const stayAt = (store, seconds) => { const bot = of(store); return bot && !bot.hunter ? { seconds:seconds * 2, bonus } : { seconds, bonus:0 }; };
 
-    return Object.freeze({ of, at, sync, walkers:() => walking, placeOf, comingToMe, logOf, calm, stayAt, bonus:() => bonus,
+    return Object.freeze({ of, at, sync, walkers:() => walking, placeOf, comingToMe, logOf, patrolsOf, calm, stayAt, bonus:() => bonus,
       leave:id => { posts.delete(String(id || "")); holds.delete(String(id || "")); } });
   }
 
