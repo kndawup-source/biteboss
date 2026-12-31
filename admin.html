@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.47" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.47" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.0.47" rel="stylesheet"/>
+<link href="./styles.css?v=1.0.56" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.56" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.56" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.0.47"></script>
-<script src="/vendor/supabase.js?v=1.0.47" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.0.56"></script>
+<script src="/vendor/supabase.js?v=1.0.56" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -327,6 +327,9 @@
 </div></section>
 <section class="admin-page" id="admin-sheriff">
 <div class="admin-page-head"><div><h2>보안관</h2></div></div><div class="admin-page-body" id="adminSheriffRoot"></div>
+</section>
+<section class="admin-page" id="admin-partner-page">
+<div class="admin-page-head"><div><h2>제휴 안내</h2></div></div><div class="admin-page-body" id="adminPartnerPageRoot"></div>
 </section>
 <section class="admin-page" id="admin-brand">
 <div class="admin-page-head"><div><h2>브랜드·회사 정보</h2></div></div><div class="admin-page-body" id="adminBrandRoot"></div>
@@ -751,6 +754,10 @@
 <p aria-live="polite" class="asset-status wide" id="adminPartnerPromotionStatus"></p>
 </form>
 </section>
+<section class="admin-edit-section hidden" id="adminStoreAccountSection">
+<div class="section-head"><h3>매장 계정</h3><span>사장님 로그인용</span></div>
+<div id="adminStoreAccountRoot"></div>
+</section>
 <section class="admin-edit-section hidden" id="adminStoreProfileSection">
 <div class="section-head"><h3>소개와 편의시설</h3><span>제휴 매장</span></div>
 <div id="adminStoreProfileEditor"></div>
@@ -825,16 +832,19 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.0.47"></script>
-<script src="./store-promo.js?v=1.0.47"></script>
-<script src="./store-profile.js?v=1.0.47"></script>
-<script src="./wait-game.js?v=1.0.47"></script>
-<script src="./admin-issues.js?v=1.0.47"></script>
-<script src="./admin-sheriff.js?v=1.0.47"></script>
-<script src="./admin-inquiries.js?v=1.0.47"></script>
-<script src="./admin-app.config.js?v=1.0.47"></script>
-<script src="./admin-layout.js?v=1.0.47"></script>
-<script src="./admin-brand.js?v=1.0.47"></script>
-<script src="./admin.js?v=1.0.47"></script>
+<script src="./dialog.js?v=1.0.56"></script>
+<script src="./store-promo.js?v=1.0.56"></script>
+<script src="./store-profile.js?v=1.0.56"></script>
+<script src="./wait-game.js?v=1.0.56"></script>
+<script src="./admin-issues.js?v=1.0.56"></script>
+<script src="./admin-sheriff.js?v=1.0.56"></script>
+<script src="./admin-inquiries.js?v=1.0.56"></script>
+<script src="./partner-page.js?v=1.0.56"></script>
+<script src="./admin-partner-page.js?v=1.0.56"></script>
+<script src="./admin-store-account.js?v=1.0.56"></script>
+<script src="./admin-app.config.js?v=1.0.56"></script>
+<script src="./admin-layout.js?v=1.0.56"></script>
+<script src="./admin-brand.js?v=1.0.56"></script>
+<script src="./admin.js?v=1.0.56"></script>
 </body>
 </html>

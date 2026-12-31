@@ -11,6 +11,7 @@ window.ADMIN_APP = Object.freeze({
     { id:"stores", label:"매장", pages:[
       { id:"stores", label:"매장 관리" },
       { id:"partner-requests", label:"제휴 신청" },
+      { id:"partner-page", label:"제휴 안내" },
       { id:"qr", label:"QR" }
     ]},
     { id:"game", label:"게임", pages:[

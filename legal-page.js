@@ -58,6 +58,7 @@
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if(new URLSearchParams(location.search).has("preview")) return say("미리보기에서는 문의를 보내지 않습니다.");
     const value = name => String(form.elements[name].value || "").trim();
     const contact = value("contact");
     if(!value("store")) return say("매장 이름을 적어 주세요.");

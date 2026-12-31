@@ -66,10 +66,10 @@
     const api = {
       kind:"kakao",
       setView(point, zoom){ if(zoom) map.setLevel(toLevel(zoom)); map.setCenter(at(point)); },
-      fit(points, { padding = 40, maxZoom = 17 } = {}){
+      fit(points, { padding = 40, top = padding, bottom = padding, maxZoom = 17 } = {}){
         const bounds = new K.LatLngBounds();
         points.forEach(point => bounds.extend(at(point)));
-        map.setBounds(bounds, padding, padding, padding, padding);
+        map.setBounds(bounds, top, padding, bottom, padding);
         if(map.getLevel() < toLevel(maxZoom)) map.setLevel(toLevel(maxZoom));
       },
       zoom:() => 20 - map.getLevel(),
@@ -104,7 +104,7 @@
     return {
       kind:"leaflet",
       setView:(point, zoom) => map.setView(point, zoom || map.getZoom(), { animate:false }),
-      fit:(points, { padding = 40, maxZoom = 17 } = {}) => map.fitBounds(points, { padding:[padding, padding], maxZoom, animate:false }),
+      fit:(points, { padding = 40, top = padding, bottom = padding, maxZoom = 17 } = {}) => map.fitBounds(points, { paddingTopLeft:[padding, top], paddingBottomRight:[padding, bottom], maxZoom, animate:false }),
       zoom:() => map.getZoom(),
       center(){ const c = map.getCenter(); return [c.lat, c.lng]; },
       corner(){ const c = map.getBounds().getNorthEast(); return [c.lat, c.lng]; },

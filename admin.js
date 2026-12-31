@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.44" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.56" } }
       })
     : null;
 
@@ -38,6 +38,8 @@
     "biteboss_admin_billing_receipt_adjust_v101",
     "biteboss_admin_store_plans_v102",
     "biteboss_admin_issues_v109",
+    "biteboss_admin_store_account_v1056",
+    "biteboss_admin_store_account_issue_v1056",
     "biteboss_admin_issue_resolve_v109",
     "biteboss_admin_store_plan_get_v102",
     "biteboss_admin_store_plan_save_v102",
@@ -571,6 +573,7 @@
     if(page === "gameops") await loadGameOps();
     if(page === "assets") await loadAssets();
     if(page === "brand") await openBrandPage();
+    if(page === "partner-page") await openPartnerPage();
     if(page === "ads") await loadAds();
     if(page === "news") { await loadConfig(); await loadNewsAdmin(); }
     if(page === "ad-performance") await loadAds();
@@ -2024,6 +2027,27 @@
     }
   }
 
+  // 제휴 안내 문구는 브랜드 설정 안에 함께 저장한다. 예전 요금 문구가 있으면 이어서 쓴다.
+  let partnerPage = null;
+  async function openPartnerPage(){
+    const root = $("#adminPartnerPageRoot");
+    if(!root) return;
+    partnerPage ||= window.AdminPartnerPage.mount({
+      root,
+      load:async () => {
+        await loadConfig();
+        const brand = appConfig.brand_settings || {};
+        return brand.partner_page || { price_partner:brand.company?.price_partner, price_pro:brand.company?.price_pro };
+      },
+      save:async page => {
+        const value = { ...(appConfig.brand_settings || {}), partner_page:page };
+        await secureAdminConfigUpsert({ key:"brand_settings", value });
+        appConfig.brand_settings = value;
+      }
+    });
+    await partnerPage.refresh();
+  }
+
   let brandPage = null;
   async function openBrandPage(){
     const root = $("#adminBrandRoot");
@@ -2609,6 +2633,10 @@
     editor?.classList.add("hidden");
     editor?.setAttribute("aria-hidden", "true");
     document.body.classList.remove("admin-editor-open");
+    // 닫으면 발급한 비밀번호를 화면에서 지운다.
+    AdminStoreAccount.close();
+    const accountRoot = $("#adminStoreAccountRoot");
+    if(accountRoot){ accountRoot.replaceChildren(); accountRoot.dataset.store = ""; }
     $("#adminContractForm")?.reset();
     $("#adminContractSection")?.classList.add("hidden");
     setText("#adminContractSummary", "계약 정보 미확인");
@@ -2716,6 +2744,11 @@
     if($("#adminStoreGame")) $("#adminStoreGame").value=waitGameStores()[String(store.id)]?.game || "";
     if($("#adminStoreGameStatus")) $("#adminStoreGameStatus").textContent="";
     if(busyAllowed) BiteBossStoreProfile.mountBusy($("#adminStoreBusyEditor"), { client:adminSb, storeId:store.id });
+    // 저장할 때마다 다시 그려도 방금 발급한 비밀번호가 사라지지 않게 매장이 바뀔 때만 새로 연다.
+    const accountRoot = $("#adminStoreAccountRoot"), accountAllowed = promoAllowed && normalizedAdminRole() === "super_admin";
+    $("#adminStoreAccountSection")?.classList.toggle("hidden", !accountAllowed);
+    if(!accountAllowed){ AdminStoreAccount.close(); accountRoot?.replaceChildren(); if(accountRoot) accountRoot.dataset.store = ""; }
+    else if(accountRoot && accountRoot.dataset.store !== String(store.id)){ accountRoot.dataset.store = String(store.id); void AdminStoreAccount.mount(accountRoot, { rpc:adminRpc, storeId:store.id, storeName:store.name || "매장" }); }
     if(promoAllowed) BiteBossStoreProfile.mount($("#adminStoreProfileEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStorePromo.mount($("#adminStorePromoEditor"), { client:adminSb, storeId:store.id });
     $("#adminStoreEditorLoading")?.classList.add("hidden");

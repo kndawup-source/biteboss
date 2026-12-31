@@ -213,3 +213,41 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .store-game-form{display:grid;gap:12px}
 .issue-row.is-done .issue-copy{opacity:.55}
 .issue-copy .inquiry-contact{color:#111;font-weight:600}
+/* 제휴 안내 편집 */
+.pp-card{display:grid;gap:16px}
+.pp-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-app .pp-card label.pp-toggle{display:inline-flex;flex-direction:row;justify-self:start;align-items:center;gap:8px;min-height:40px;color:#3a3a40;font-size:13px;font-weight:600;white-space:nowrap}
+.pp-toggle input{width:18px;height:18px;margin:0;accent-color:#111}
+.pp-trio{display:grid;grid-template-columns:18px 128px minmax(0,1fr);gap:10px;align-items:end;padding-top:14px;border-top:1px solid #ededf0}
+.pp-trio b{align-self:end;height:44px;line-height:44px;font-size:14px}
+.pp-trio label{display:grid;gap:6px;min-width:0;color:#3a3a40;font-size:13px;font-weight:600}
+.pp-trio label:last-child{grid-column:2/-1}
+.pp-rows{display:grid}
+.pp-row{display:grid;grid-template-columns:auto auto 1fr;gap:8px 16px;align-items:center;padding:12px 0;border-top:1px solid #ededf0}
+.pp-row>.input{grid-column:1/-1}
+.pp-movers{display:flex;justify-content:flex-end;gap:6px}
+.pp-movers button{min-width:40px;min-height:40px;padding:0 10px}
+.pp-movers button:disabled{opacity:.35}
+.pp-faq{display:grid;gap:12px;padding-top:16px;border-top:1px solid #ededf0}
+.pp-faq label{display:grid;gap:6px;color:#3a3a40;font-size:13px;font-weight:600}
+.pp-bar{position:sticky;z-index:5;bottom:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:16px;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));background:#f1f1ef;border-top:1px solid #dededb}
+.pp-bar .brand-status{flex:1 1 100%;margin:0}
+.pp-bar button{min-height:46px;padding:0 18px}
+@media(min-width:760px){
+  .pp-trio{grid-template-columns:18px 130px 200px minmax(0,1fr)}.pp-trio label:last-child{grid-column:auto}
+  .pp-row{grid-template-columns:minmax(0,1fr) auto auto auto}.pp-row>.input{grid-column:auto}
+  .pp-bar .brand-status{flex:1 1 200px;align-self:center}
+}
+/* 매장 계정 */
+#adminStoreAccountRoot{display:grid;gap:12px}
+.store-account-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.store-account-form label{display:grid;gap:6px;color:#3a3a40;font-size:13px;font-weight:600}
+.store-account-form .primary-btn{min-height:50px;padding:0 18px}
+.store-account-note{margin:0;color:#66666e;font-size:13px;line-height:1.6}
+.store-account-issued{display:grid;margin:0;padding:4px 16px;border-radius:14px;background:#f4f4f2}
+.store-account-issued>div{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:50px}
+.store-account-issued>div+div{border-top:1px solid #e6e6e3}
+.store-account-issued dt{flex:none;color:#66666e;font-size:14px}
+.store-account-issued dd{margin:0;overflow-wrap:anywhere;font-size:17px;font-weight:700;user-select:all;-webkit-user-select:all}
+.store-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.store-account-actions>*{display:flex;align-items:center;justify-content:center;min-height:48px}

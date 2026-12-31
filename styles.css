@@ -1163,7 +1163,6 @@ body.user-app .page .organization-member-list-head span{font-size:14px;color:#11
 .map-dot.is-other{background:#111}.map-dot.is-mine{width:22px;height:22px;background:var(--accent)}
 .map-dot[role="button"]{cursor:pointer}
 /* The provider's logo stays visible above the bottom menu */
-.store-map-canvas{bottom:calc(58px + var(--safe-bottom))}
 .store-map-bottom{bottom:calc(92px + var(--safe-bottom))}
 .territory-map{position:relative;isolation:isolate;background:#e9e9ec}.territory-map-legend i{background:#111}
 .store-group{position:relative;display:grid;place-items:center;min-width:38px;height:38px;padding:0 10px;border-radius:19px;background:#fff;color:#111;font:700 13px/1 var(--font);box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.28);cursor:pointer}
@@ -2125,3 +2124,9 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 /* owner entry: one card like the others, the text uses the full width */
 .store-detail-modal .store-owner-entry{display:grid;gap:14px;margin:0;padding:20px 18px;border-radius:24px;background:#fff}
 .store-detail-modal .store-owner-entry-copy{margin:0;color:#66666e;font-size:13px;line-height:1.5}
+/* map: runs under the floating menu to the very bottom; the map maker's mark stays readable above the menu */
+.store-map-bottom{bottom:calc(102px + var(--safe-bottom))}
+.store-map-canvas>div:has(a[href*="map.kakao.com"]){bottom:calc(100% - 100dvh + 78px + var(--safe-bottom))!important;left:12px!important}
+/* Safari cuts fixed layers at its address bar, so there the map is part of the page and only the controls are fixed */
+.store-map-view.is-page{position:absolute;top:var(--map-top,0px);bottom:auto;height:calc(100dvh + 110px)}
+.store-map-view.is-page :is(.store-map-top,.store-map-bottom){position:fixed}

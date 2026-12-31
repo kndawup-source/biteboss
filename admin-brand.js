@@ -11,9 +11,7 @@
     ["phone", "문의 전화", 30, "선택"],
     ["address", "사업장 주소", 120, "", true],
     ["privacy_officer", "개인정보 보호책임자", 40, ""],
-    ["location_officer", "위치정보 관리책임자", 40, ""],
-    ["price_partner", "PARTNER 요금 문구", 60, "비워 두면 '상담 후 안내'"],
-    ["price_pro", "PRO 요금 문구", 60, "비워 두면 '상담 후 안내'"]
+    ["location_officer", "위치정보 관리책임자", 40, ""]
   ];
   const ICONS = [["icon_512", 512, 1], ["icon_192", 192, 1], ["icon_180", 180, 1], ["icon_maskable", 512, .78]];
 
@@ -55,7 +53,7 @@
         <div class="brand-preview is-icon">기본 아이콘</div><input class="brand-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="앱 아이콘 파일" required/><button class="primary-btn" type="submit">아이콘 저장</button><p class="brand-status" role="status"></p></form>
       <form class="brand-card" data-brand="share"><h3>공유 대표 이미지</h3><p>카카오톡이나 SNS에 링크를 보낼 때 표시됩니다. 1200×630 이미지를 권장하며, 비율이 다르면 가운데를 기준으로 자릅니다.</p>
         <div class="brand-preview is-share">기본 이미지</div><input class="brand-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="공유 대표 이미지 파일" required/><button class="primary-btn" type="submit">공유 이미지 저장</button><p class="brand-status" role="status"></p></form>
-      <form class="brand-card is-wide" data-brand="company"><h3>회사 정보</h3><p>고객지원, 약관, 개인정보 처리방침, 매장 안내 페이지에 표시됩니다. 비워 둔 항목은 표시하지 않습니다.</p>
+      <form class="brand-card is-wide" data-brand="company"><h3>회사 정보</h3><p>고객지원, 약관, 개인정보 처리방침, 제휴 안내 페이지에 표시됩니다. 비워 둔 항목은 표시하지 않습니다. 요금 문구는 매장 > 제휴 안내에서 바꿉니다.</p>
         <div class="brand-form">${FIELDS.map(field).join("")}<button class="primary-btn is-wide" type="submit">회사 정보 저장</button></div><p class="brand-status" role="status"></p></form>
     </div>`;
     const forms = Object.fromEntries([...root.querySelectorAll("form")].map(form => [form.dataset.brand, form]));
@@ -110,6 +108,8 @@
       const company = Object.fromEntries(FIELDS.map(([name]) => [name, form.elements[name].value.trim()]).filter(([, value]) => value));
       const problem = validateCompany(company);
       if(problem) throw new Error(problem);
+      // 예전에 적은 요금 문구는 제휴 안내로 옮길 때까지 남겨 둔다.
+      for(const key of ["price_partner", "price_pro"]) if(current.company?.[key]) company[key] = current.company[key];
       return { ...current, company };
     });
     return Object.freeze({ refresh });

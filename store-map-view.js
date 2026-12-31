@@ -80,7 +80,7 @@
         z:300,
         onClick:() => {
           const before = map.zoom();
-          map.fit(points, { padding:70, maxZoom:SINGLE_ZOOM });
+          map.fit(points, { padding:50, ...room(), maxZoom:SINGLE_ZOOM });
           if(map.zoom() <= before) map.setView(points[0], Math.min(SINGLE_ZOOM, before + 2));
           drawMarkers();
         }
@@ -178,11 +178,24 @@
       drawMarkers();
     }
 
+    // The map runs behind the filters, the buttons and the menu: keep stores out from under them.
+    function room(){
+      const top = $("#storeMapView .store-filters"), buttons = $("#storeMapClose"), canvas = $("#storeMapCanvas");
+      return { top:Math.round(top.getBoundingClientRect().bottom) + 40, bottom:Math.max(40, Math.round(canvas.getBoundingClientRect().bottom - buttons.getBoundingClientRect().top) + 30) };
+    }
+
+    // iPhone Safari cuts fixed layers at its address bar; the installed app does not.
+    function layInPage(view){
+      const inSafari = Boolean(window.CSS?.supports?.("-webkit-touch-callout", "none")) && window.navigator.standalone !== true && !window.Capacitor?.isNativePlatform?.();
+      view.classList.toggle("is-page", inSafari);
+      if(inSafari) view.style.setProperty("--map-top", `${Math.max(0, Math.round(window.scrollY || 0))}px`);
+    }
+
     function home(){
       const at = getPosition()?.coords;
       if(at){ map.setView([at.latitude, at.longitude], 16); return; }
       const points = rows().slice(0, 30).map(coords);
-      if(points.length) map.fit(points, { padding:50, maxZoom:16 });
+      if(points.length) map.fit(points, { padding:50, ...room(), maxZoom:16 });
       else map.setView([37.5665, 126.978], 13);
     }
 
@@ -190,6 +203,7 @@
       const view = $("#storeMapView");
       if(isOpen || !view) return;
       isOpen = true;
+      layInPage(view);
       view.classList.remove("hidden");
       document.body.classList.add("store-map-open");
       if(!map){
