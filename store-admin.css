@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.68: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.71: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -366,3 +366,29 @@ body.store-admin-app{background:#f1f1ef}
 .pass-scan:focus{outline:0}
 @media screen{.rp-head :is(p,span){display:none}.rp-head h2{margin:0;font-size:24px}}
 .home-view-numbers strong{font-variant-numeric:normal}
+/* registered benefits: what it is, whether it runs, and two clear actions */
+#offerList{display:grid;gap:0}
+.offer-row{padding:18px 0;border-top:1px solid #f0f0ee}
+.offer-row:first-child{padding-top:0;border-top:0}.offer-row:last-child{padding-bottom:0}
+.offer-row-view{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 12px;align-items:start}
+.offer-row-view[hidden]{display:none}
+.offer-row-copy strong{display:block;font-size:16px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.offer-row-copy span{display:block;margin-top:2px;color:#66666e;font-size:13px}
+.offer-row-copy p{margin:8px 0 0;color:#44444b;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.offer-row em{padding:5px 10px;border-radius:999px;background:#eeeeec;color:#55555d;font-size:12px;line-height:1.35;font-style:normal;font-weight:700}
+.offer-row em.is-active{background:#111;color:#fff}
+.offer-row-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.offer-row-actions button{min-height:44px;border-radius:14px;background:#f1f1ef;color:#111;font-size:14px;font-weight:600}
+.offer-row-actions .is-delete{color:var(--accent)}
+.offer-edit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.store-admin-app .offer-edit-actions .secondary-btn{background:#f1f1ef}
+.store-list-main .store-comment-pinned{margin-left:5px;vertical-align:-2px}
+/* comments: the same rows and buttons as the benefits */
+#store-admin-comments .store-list-row{display:grid;gap:14px;padding:18px 0;border-top:1px solid #f0f0ee}
+#store-admin-comments .store-list-row:first-child{margin-top:6px}
+#store-admin-comments .store-list-main strong{display:block;font-size:15px;line-height:1.4;font-weight:700}
+#store-admin-comments .store-list-main p{margin:4px 0 6px;color:#26262b;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#store-admin-comments .store-list-main small{color:#66666e;font-size:13px}
+#store-admin-comments .store-action-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+#store-admin-comments .store-action-row .text-btn{min-height:44px;padding:0;border-radius:14px;background:#f1f1ef;color:#111;font-size:14px;font-weight:600}
+#store-admin-comments .store-action-row .text-btn.danger{color:var(--accent)}

@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.68" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.71" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.68"></script>
-  <script src="/vendor/supabase.js?v=1.0.68" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.68"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.68" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.68" />
+  <script src="./app-config.js?v=1.0.71"></script>
+  <script src="/vendor/supabase.js?v=1.0.71" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.71"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.71" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.71" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -375,7 +375,7 @@
         <div class="store-section-head"><h3>혜택 추가</h3></div>
       <form id="offerForm" class="store-form compact">
         <label>혜택 이름<input name="title" class="input" required /></label>
-        <label>상태<select name="status" class="input"><option value="active">진행중</option><option value="draft">준비중</option><option value="ended">종료</option></select></label>
+        <label>상태<select name="status" class="input"><option value="active">진행 중</option><option value="draft">준비 중</option><option value="ended">종료</option></select></label>
         <label>혜택 대상<select name="minimum_role" class="input"><option value="crew" selected>크루 + 보스</option><option value="boss">보스만</option><option value="visitor">모든 방문자</option></select></label>
         <label class="wide">설명<input name="description" class="input" /></label>
         <button class="primary-btn wide" type="submit">혜택 추가</button>
@@ -400,13 +400,13 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.68"></script>
-<script src="./dialog.js?v=1.0.68"></script>
-<script src="./store-promo.js?v=1.0.68"></script>
-<script src="./store-profile.js?v=1.0.68"></script>
-<script src="./store-qr-print.js?v=1.0.68"></script>
-<script src="./store-pass-scan.js?v=1.0.68"></script>
-<script src="./store-report.js?v=1.0.68"></script>
-<script src="./store-admin.js?v=1.0.68"></script>
+<script src="./error-report.js?v=1.0.71"></script>
+<script src="./dialog.js?v=1.0.71"></script>
+<script src="./store-promo.js?v=1.0.71"></script>
+<script src="./store-profile.js?v=1.0.71"></script>
+<script src="./store-qr-print.js?v=1.0.71"></script>
+<script src="./store-pass-scan.js?v=1.0.71"></script>
+<script src="./store-report.js?v=1.0.71"></script>
+<script src="./store-admin.js?v=1.0.71"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.68";
+  const BITEBOSS_BUILD = "1.0.71";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1651,7 +1651,12 @@
     // Someone new starts with the closest seat no person holds.
     const isNew = !playerSession?.authenticated || (Number(profile?.level || 1) <= 1 && !stores.some(isMyBossStore));
     const easy = isNew && lastPosition?.coords ? challengeableRows.find(store => !storeBossName(store)) : null;
-    const next = locationPending ? null : lost || easy || challengeableRows[0] || null;
+    // The list runs by distance; the card points at the first seat the player can take now.
+    const winnable = playerSession?.authenticated ? challengeableRows.find(store => {
+      const role = storeRoleMap.get(String(store.id)) || {};
+      return !storeBossName(store) || Number(role.my_power || 0) > Number(store.boss_defense || role.boss_defense || 0);
+    }) : null;
+    const next = locationPending ? null : lost || easy || winnable || challengeableRows[0] || null;
     setText("#challengeNextLabel", next && next === lost ? "뺏긴 매장" : next && next === easy ? "첫 점령 추천" : "다음 목표");
     if(card){
       card.dataset.storeId = next?.id ? String(next.id) : "";
@@ -1931,7 +1936,7 @@
     const capturing = ["tracking","grace"].includes(String(presence?.status || ""));
 
     const badges = [
-      Boolean(store.has_benefit || Number(store.active_offer_count || 0) > 0) ? {label:"혜택", cls:"benefit"} : null
+      Boolean(store.has_benefit || Number(store.active_offer_count || 0) > 0) ? {label:"혜택", cls:"benefit"} : isPartner ? {label:"제휴", cls:"partner"} : null
     ].filter(Boolean);
 
 
@@ -2504,6 +2509,7 @@
     `).join("");
 
     const businessInfo = storeBusinessInfo(store.hours);
+    const openBadge = String(businessInfo.status || "").split(" · ")[0];
     const storeInfoHtml = (businessInfo.schedule || businessInfo.breakSchedule || businessInfo.closedLabel || socialHtml || (!managerManagedStore && store.notice)) ? `
       <section class="store-detail-section store-detail-info">
         <h4>매장 정보</h4>
@@ -2709,8 +2715,8 @@
         <header class="store-detail-head compact-store-head store-detail-identity">
           <div class="store-detail-identity-copy">
             <strong>${escapeHtml(store.name || "매장")}</strong>
+            ${openBadge ? `<span class="store-open-badge${["영업 중","24시간 영업"].includes(openBadge) ? " is-open" : ""}">${escapeHtml(openBadge)}</span>` : ""}
             ${detailLine ? `<p>${escapeHtml(detailLine)}</p>` : ""}
-            ${businessInfo.status ? `<p class="store-detail-open${businessInfo.status.startsWith("영업 중") || businessInfo.status === "24시간 영업" ? " is-open" : ""}">${escapeHtml(businessInfo.status)}</p>` : ""}
           </div>
           ${keywordsHtml}
           <nav class="store-quick" aria-label="매장 바로가기">${quick.join("")}</nav>
@@ -3023,6 +3029,7 @@
       .trim();
   }
 
+  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 한마디"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
   function storeCommentMarkup(comment){
     const nickname = String(comment.nickname || "사용자");
     const time = formatCommentTime(comment.created_at);
@@ -3037,7 +3044,7 @@
             <div class="store-comment-identity">
               <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || "")}">${escapeHtml(nickname)}</button>
               
-              ${comment.is_pinned ? `<span class="store-comment-pinned">고정</span>` : ""}
+              ${comment.is_pinned ? PINNED_MARK : ""}
               <time>${escapeHtml(time + edited)}</time>
             </div>
             <div class="store-comment-actions">
@@ -3934,6 +3941,7 @@
     setText("#homeStreakCount", claims);
     setText("#homeXp", `Lv ${level} · ${xp} XP`);
     renderOrganizationUi();
+    if(hasCapturedBefore() && $("#gamePulse .is-guide")) paintImmediatePartnerBanner();
     updateHomeProtectionMeter(data);
     updateProfileMeter(bossCount);
     updateRankMeter(xp);
@@ -4533,7 +4541,7 @@
         <div class="store-comment-topline">
           <div class="store-comment-identity">
             <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || '')}">${escapeHtml(nickname)}</button>
-            ${comment.is_pinned ? '<span class="store-comment-pinned">고정</span>' : ''}
+            ${comment.is_pinned ? PINNED_MARK : ''}
             <time>${escapeHtml(time + edited)}</time>
           </div>
           <div class="store-comment-actions">
@@ -4709,10 +4717,21 @@
       : `<button class="game-pulse-item is-guide is-linked" type="button" data-news-list aria-label="${escapeAttr(`${title} 소식 목록 열기`)}">${content}</button>`;
   }
 
+  // Kept on the device as well, so the guide does not flash before the session is back.
+  const FIRST_CAPTURE_DONE_KEY = "biteboss-first-capture-done-v1";
+  function hasCapturedBefore(){
+    const me = playerSession?.authenticated ? String(playerSession.player_user_id || "") : "";
+    let saved = "";
+    try{ saved = localStorage.getItem(FIRST_CAPTURE_DONE_KEY) || ""; }catch{}
+    if(!me) return Boolean(saved);
+    const done = saved === me || Number(summary?.claim_count || 0) > 0 || Number(summary?.active_boss_count || 0) > 0 || lostSeats.length > 0 || stores.some(isMyBossStore);
+    if(done && saved !== me){ try{ localStorage.setItem(FIRST_CAPTURE_DONE_KEY, me); }catch{} }
+    return done;
+  }
+
   function shouldShowFirstCaptureGuide(){
-    // Admin-controlled app notice. Visibility is intentionally independent
-    // of login state, capture history, GPS, and game-pulse responses.
-    return guideKnown && String(config.first_capture_guide_enabled ?? "true").toLowerCase() !== "false";
+    // For people who have not taken a seat yet; the operator can turn it off for everyone.
+    return guideKnown && !hasCapturedBefore() && String(config.first_capture_guide_enabled ?? "true").toLowerCase() !== "false";
   }
 
 
@@ -4828,6 +4847,7 @@
         const store=stores.find(item=>String(item.id)===String(row.store_id))||{};
         return !isMyBossStore(store) && !isMyManagedStore(store);
       });
+    lostSeats = retakes;
     const showFirstCaptureGuide=shouldShowFirstCaptureGuide();
 
     const items=[];
@@ -4837,7 +4857,6 @@
     if(partnerBanner) items.push(partnerBannerMarkup(partnerBanner));
     const attack = playerSession?.authenticated ? await attackPromise : null;
     if(attack) items.push(`<button class="game-pulse-item is-attack" type="button" data-pulse-store="${escapeAttr(attack.store_id)}" data-pulse-name="${escapeAttr(attack.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><strong>${escapeHtml(attack.store_name||"내 점령지")}</strong><small>보안관 도전 방어 · 방어력 낮음</small></button>`);
-    lostSeats = retakes;
     updateChallengeCommand(storeBaseRows);
     if(retakes[0]){
       items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>뺏긴 매장</small></button>`);

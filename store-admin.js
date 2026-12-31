@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.68" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.71" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.68");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.71");
 
   let session = null;
   let storeAccount = null;
@@ -1272,53 +1272,101 @@
     if(!box) return;
 
     box.innerHTML = rows.map(item => {
-      const role = String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
-      const audience = role === "boss" ? "보스만" : role === "crew" ? "크루 + 보스" : "모든 방문자";
-
+      const role = offerRole(item);
+      const status = OFFER_STATUS[item.status] || OFFER_STATUS.active;
       return `
-        <article class="store-card">
-          <div>
-            <strong>${escapeHtml(item.title)}</strong>
-            <div class="meta">${escapeHtml(item.status)} · ${escapeHtml(audience)}</div>
-            ${item.description ? `<div class="meta">${escapeHtml(item.description)}</div>` : ""}
+        <article class="offer-row" data-offer="${escapeAttr(item.id)}">
+          <div class="offer-row-view">
+            <div class="offer-row-copy">
+              <strong>${escapeHtml(item.title)}</strong>
+              <span>${escapeHtml(OFFER_AUDIENCE[role] || OFFER_AUDIENCE.visitor)}</span>
+              ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
+            </div>
+            <em class="is-${escapeAttr(OFFER_STATUS[item.status] ? item.status : "active")}">${status}</em>
+            <div class="offer-row-actions">
+              <button data-edit-offer type="button" aria-label="${escapeAttr(item.title)} 수정">수정</button>
+              <button class="is-delete" data-delete-offer type="button" aria-label="${escapeAttr(item.title)} 삭제">삭제</button>
+            </div>
           </div>
-          <button class="text-btn danger-text" data-delete-offer="${escapeAttr(item.id)}" type="button">삭제</button>
         </article>
       `;
     }).join("") || `<div class="timeline-item muted">등록된 혜택이 없습니다.</div>`;
 
-    $$("[data-delete-offer]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
-      const { data:result, error:deleteError } = await storeSb.rpc("biteboss_store_delete_offer", {
-        p_store_id:currentStore.id,
-        p_offer_id:btn.dataset.deleteOffer
+    box.querySelectorAll("[data-offer]").forEach(row => {
+      const item = rows.find(offer => String(offer.id) === row.dataset.offer);
+      row.querySelector("[data-edit-offer]").onclick = () => editOffer(row, item);
+      const remove = row.querySelector("[data-delete-offer]");
+      remove.onclick = () => withButtonLock(remove, async () => {
+        if(!await confirm(`'${item.title}' 혜택을 삭제할까요?`)) return;
+        const { data:result, error:deleteError } = await storeSb.rpc("biteboss_store_delete_offer", {
+          p_store_id:currentStore.id,
+          p_offer_id:item.id
+        });
+        if(deleteError || !result?.ok){
+          console.warn("BiteBoss offer delete:", deleteError || result);
+          return alert("혜택을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        }
+        await loadOffers();
       });
-      if(deleteError || !result?.ok) return alert(deleteError?.message || result?.error || "삭제 실패");
-      await loadOffers();
-    }));
+    });
+  }
+
+  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 한마디"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
+  const OFFER_STATUS = Object.freeze({ active:"진행 중", draft:"준비 중", ended:"종료" });
+  const OFFER_AUDIENCE = Object.freeze({ visitor:"모든 방문자", crew:"크루 + 보스", boss:"보스만" });
+  const offerRole = item => String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
+
+  // The row turns into the same form it was made with, filled in.
+  function editOffer(row, item){
+    $("#offerList form [data-cancel-offer]")?.click();
+    const view = row.querySelector(".offer-row-view"), form = $("#offerForm").cloneNode(true);
+    form.removeAttribute("id");
+    delete form.dataset.busy;
+    form.reset();
+    form.elements.title.value = item.title || "";
+    form.elements.description.value = item.description || "";
+    form.elements.status.value = OFFER_STATUS[item.status] ? item.status : "active";
+    form.elements.minimum_role.value = OFFER_AUDIENCE[offerRole(item)] ? offerRole(item) : "visitor";
+    const save = form.querySelector('button[type="submit"]'), actions = document.createElement("div"), cancel = document.createElement("button");
+    save.disabled = false;
+    save.className = "primary-btn"; save.textContent = "저장";
+    cancel.type = "button"; cancel.className = "secondary-btn"; cancel.textContent = "취소"; cancel.dataset.cancelOffer = "";
+    actions.className = "offer-edit-actions wide";
+    save.replaceWith(actions); actions.append(cancel, save);
+    cancel.addEventListener("click", () => { form.remove(); view.hidden = false; view.querySelector("[data-edit-offer]").focus({ preventScroll:true }); });
+    form.addEventListener("submit", event => { event.preventDefault(); void withFormLock(form, () => saveOffer(form, item.id)); });
+    view.hidden = true;
+    row.append(form);
+    form.elements.title.focus({ preventScroll:true });
   }
 
   async function addOffer(event){
     event.preventDefault();
     const formEl = event.currentTarget;
-    return withFormLock(formEl, () => addOfferOnce(formEl));
+    return withFormLock(formEl, () => saveOffer(formEl, null));
   }
 
-  async function addOfferOnce(formEl){
+  async function saveOffer(formEl, offerId){
     if(!currentStore) return;
 
     const form = new FormData(formEl);
+    const title = String(form.get("title") || "").trim();
+    if(!title) return alert("혜택 이름을 입력해 주세요.");
     const { data, error } = await storeSb.rpc("biteboss_store_upsert_offer", {
       p_store_id:currentStore.id,
-      p_offer_id:null,
-      p_title:String(form.get("title") || "").trim(),
+      p_offer_id:offerId,
+      p_title:title,
       p_description:String(form.get("description") || "").trim(),
       p_status:String(form.get("status") || "draft"),
       p_minimum_role:String(form.get("minimum_role") || "visitor")
     });
 
-    if(error || !data?.ok) return alert(error?.message || data?.error || "혜택 저장 실패");
+    if(error || !data?.ok){
+      console.warn("BiteBoss offer save:", error || data);
+      return alert("혜택을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    }
 
-    formEl.reset();
+    if(!offerId) formEl.reset();
     await loadOffers();
   }
 
@@ -1530,7 +1578,7 @@
       list.innerHTML=items.length?items.map(item=>`
         <article class="store-list-row" data-admin-comment="${escapeAttr(item.id)}">
           <div class="store-list-main">
-            <strong>${escapeHtml(item.nickname||"사용자")}${item.is_pinned?" · 고정":""}${item.is_hidden?" · 숨김":""}</strong>
+            <strong>${escapeHtml(item.nickname||"사용자")}${item.is_pinned?PINNED_MARK:""}${item.is_hidden?" · 숨김":""}</strong>
             <p>${escapeHtml(item.body||"")}</p>
             <small>${escapeHtml(formatDate(item.created_at))}${item.edited_at?" · 수정됨":""}${Number(item.report_count||0)>0?` · 신고 ${Number(item.report_count||0)}건`:""}</small>
           </div>

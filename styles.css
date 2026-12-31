@@ -751,8 +751,6 @@ body.takeover-active .app-shell{visibility:hidden}
 /* Store sheet header and information rows */
 body.user-app .store-detail-identity-copy>strong{font-size:17px;line-height:1.3}
 body.user-app .store-detail-identity-copy p{font-size:12px;line-height:1.5;color:#66666e}
-body.user-app .store-detail-identity-copy .store-detail-open{margin-top:2px;color:#66666e;font-weight:600}
-body.user-app .store-detail-identity-copy .store-detail-open.is-open{color:#111;font-weight:600}
 body.user-app .store-detail-info{gap:12px}
 body.user-app .store-detail-info>div,body.user-app .store-detail-info>.store-detail-link-row{grid-template-columns:96px minmax(0,1fr)}
 body.user-app .store-detail-info span,body.user-app .store-detail-info strong,body.user-app .store-detail-info a{font-size:13px;line-height:1.5}
@@ -1354,7 +1352,6 @@ body.user-app .store-detail-modal .benefit-use-btn{min-height:48px;margin-top:10
 .store-detail-modal .store-detail-photo-section+.store-detail-head{margin-top:0!important}
 body.user-app .store-detail-modal .store-detail-identity-copy>strong{font-size:20px;line-height:1.35}
 body.user-app .store-detail-modal .store-detail-identity-copy p{margin:3px 0 0;font-size:13px;line-height:1.5;color:#66666e}
-body.user-app .store-detail-modal .store-detail-identity-copy .store-detail-open.is-open{color:#111;font-weight:600}
 .store-quick{display:flex;margin:16px 0;padding:12px 0;border:solid #f0f0f2;border-width:1px 0}
 .store-quick>*{flex:1;display:grid;justify-items:center;gap:5px;min-height:48px;padding:2px 0;color:#111;font:500 12px/1.3 var(--font);text-decoration:none}
 .store-quick>*+*{border-left:1px solid #f0f0f2}
@@ -2151,3 +2148,16 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 html.home-active.home-in-page,html.home-in-page body.user-app.home-active,html.home-in-page body.user-app.home-active .app-shell{height:auto;overflow:visible}
 html.home-in-page body.user-app #page-home{position:absolute;top:0;right:0;bottom:auto;left:0;width:auto;height:calc(100dvh + 180px);transform:none}
 html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:min(100%,var(--page));margin:0 auto}
+.challenge-store-list .store-status-tag.partner{padding:0;background:none;color:#66666e;font-size:12px;font-weight:600}
+/* store card head: name left, open state right, place and keywords below */
+.store-detail-modal .store-detail-identity-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:0 12px}
+.store-detail-modal .store-detail-identity-copy>strong{grid-column:1;overflow-wrap:anywhere}
+.store-detail-modal .store-detail-identity-copy>p{grid-column:1/-1}
+.store-open-badge{grid-column:2;margin-top:3px;padding:5px 10px;border-radius:999px;background:#eeeeec;color:#55555d;font-size:12px;line-height:1.35;font-weight:700}
+.store-open-badge.is-open{background:#111;color:#fff}
+.store-detail-modal .store-detail-head .store-detail-keywords{margin-top:6px}
+.store-detail-modal .store-detail-head{padding:18px 18px 12px!important}
+.store-detail-modal .store-detail-head .store-quick{margin-top:12px;padding-top:10px}
+/* pinned comment: a small pin instead of a word */
+.store-comment-pinned{padding:0;border-radius:0;background:none;color:var(--accent);transform:none}
+.store-comment-pinned svg{display:block;width:15px;height:15px;fill:currentColor}
