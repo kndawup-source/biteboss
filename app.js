@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.61";
+  const BITEBOSS_BUILD = "1.0.67";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -3381,7 +3381,7 @@
     const screen=$("#benefitPassScreen");
     screen?.classList.add("hidden");
     screen?.classList.remove("is-expired");
-    setText("#benefitPassCode", "");
+    setText("#benefitPassCode", ""); void renderBenefitQr("");
     $("#benefitPassCodePanel")?.classList.add("hidden");
     hideBenefitPromo();
     const retry=$("#benefitPassRetry");
@@ -3400,6 +3400,21 @@
     return tokens[0];
   }
 
+  // The staff scans this; the code under it is there for when a camera does not work.
+  async function renderBenefitQr(token){
+    const target=$("#benefitPassQr");
+    if(!target) return;
+    target.replaceChildren();
+    target.dataset.code=token;
+    target.hidden=!token;
+    if(!token) return;
+    const ready=window.QRCode || await ensureRuntimeDependency("qrcode");
+    if(target.dataset.code!==token) return;
+    if(!ready || !window.QRCode){ target.hidden=true; return; }
+    new QRCode(target,{ text:token, width:420, height:420, correctLevel:QRCode.CorrectLevel.M });
+    target.removeAttribute("title");
+  }
+
   function openBenefitPassScreen(data, offerId){
     const screen=$("#benefitPassScreen");
     if(!screen) return;
@@ -3416,6 +3431,7 @@
     setText("#benefitPassLiveLabel",isDefaultBossPass ? "점령 중" : "사용 전");
     setText("#benefitPassCode",token);
     $("#benefitPassCodePanel")?.classList.toggle("hidden",!token);
+    void renderBenefitQr(token);
     const role=String(data?.player_role || "").toLowerCase();
     setText("#benefitPassStore", data?.store_name || "매장");
     setText("#benefitPassTitle", isDefaultBossPass
@@ -3433,7 +3449,7 @@
 
     const liveInstruction=isDefaultBossPass
       ? "직원에게 이 화면을 보여주세요.\n혜택은 매장 사정에 따라 다를 수 있습니다."
-      : "직원에게 이 코드를 보여주세요.\n직원이 확인하면 사용이 완료됩니다.";
+      : "직원에게 이 QR을 보여주세요.";
     const retry=$("#benefitPassRetry");
     const fullTime=Math.max(1, expiresAt - Date.now());
     const tick=()=>{
@@ -3453,7 +3469,7 @@
       retry?.classList.toggle("hidden", !expired);
       if(expired){
         setText("#benefitPassInstruction", "시간이 지났습니다. 다시 인증하면 새로 열립니다.");
-        setText("#benefitPassCode", "");
+        setText("#benefitPassCode", ""); void renderBenefitQr("");
         $("#benefitPassCodePanel")?.classList.add("hidden");
         setText("#benefitPassLiveLabel", "만료");
         benefitPassTimer = clearIntervalRef(benefitPassTimer);

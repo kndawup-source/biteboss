@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.63" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.67" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.63"></script>
-  <script src="/vendor/supabase.js?v=1.0.63" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.63"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.63" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.63" />
+  <script src="./app-config.js?v=1.0.67"></script>
+  <script src="/vendor/supabase.js?v=1.0.67" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.67"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.67" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.67" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -99,7 +99,7 @@
       </button>
 
       <section class="today-actions" aria-label="자주 쓰는 기능">
-        <button class="primary-btn" data-open-store-page="offers" type="button">혜택 코드 확인</button>
+        <button class="primary-btn" data-benefit-scan type="button">혜택 QR 스캔</button>
         <button class="secondary-btn" data-open-store-page="qr" type="button">QR 열기</button>
         <button id="quickPhotoBtn" class="secondary-btn" type="button">사진 추가</button>
       </section>
@@ -342,12 +342,13 @@
     <section class="store-admin-page" id="store-admin-offers">
       <div class="store-admin-head"><div><h2>혜택</h2></div></div>
       <section class="benefit-verify">
-        <div class="store-section-head"><h3>혜택 코드 확인</h3></div>
-        <p class="impact-status">손님 화면의 8자리 코드를 입력하세요.</p>
+        <div class="store-section-head"><h3>혜택 사용 처리</h3></div>
+        <button class="primary-btn benefit-scan-btn" data-benefit-scan type="button">QR 스캔</button>
+        <details id="benefitManual" class="benefit-manual"><summary>코드 직접 입력</summary>
         <form id="benefitPassForm" class="benefit-pass-form">
           <input id="benefitPassToken" class="input" type="text" maxlength="8" pattern="[A-Fa-f0-9]{8}" required aria-label="8자리 혜택 사용 코드" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="8자리 코드" />
-          <button class="primary-btn" type="submit">사용 처리</button>
-        </form>
+          <button class="secondary-btn" type="submit">사용 처리</button>
+        </form></details>
         <div id="benefitPassResult" class="benefit-pass-result" role="status" aria-live="polite"></div>
         <div class="store-section-head"><h3>최근 사용 처리</h3><span>최근 7일</span></div>
         <div id="benefitRecentList" class="benefit-recent" aria-live="polite"></div>
@@ -371,10 +372,11 @@
     </section>
   </main>
 </div>
-<dialog id="storeReportDialog" class="store-report-dialog" aria-labelledby="storeReportTitle">
-  <div class="store-report-tools"><label>보고 월 <input id="storeReportMonth" type="month" class="input" required></label><button id="storeReportPrint" class="primary-btn" type="button" disabled>인쇄 / PDF 저장</button><button id="storeReportClose" class="secondary-btn" type="button">닫기</button></div>
+<dialog id="storeReportDialog" class="store-report-dialog" aria-label="월별 보고서">
+  <div class="rp-tools"><div class="rp-month"><button id="storeReportPrev" type="button" aria-label="이전 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button><strong id="storeReportMonth" aria-live="polite"></strong><button id="storeReportNext" type="button" aria-label="다음 달"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button></div><button id="storeReportClose" class="rp-close" type="button" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
   <p id="storeReportStatus" role="status" aria-live="polite"></p>
-  <article id="storeReportContent" hidden><header><p class="report-brand">DASAFT · BITEBOSS</p><h2 id="storeReportTitle">월간 요약</h2><h3 id="storeReportName"></h3><p id="storeReportPeriod"></p></header><div id="storeReportVisits" class="report-metrics report-visits"></div><h3>매장 페이지 조회</h3><div id="storeReportMetrics" class="report-metrics"></div><h3>일별 매장 상세 조회</h3><div id="storeReportChart" class="report-chart"></div><table class="report-table"><thead><tr><th scope="col">날짜 (한국 시간)</th><th scope="col">조회 계정·일</th></tr></thead><tbody id="storeReportRows"></tbody></table><h3>집계 기준 및 한계</h3><p id="storeReportNotes"></p><p>방문과 도전은 회원이 앱에서 남긴 기록입니다. 다시 온 회원은 이전 날에도 방문한 적이 있는 회원입니다. 앱을 쓰지 않은 손님과 매출은 포함하지 않으며, 게임 캐릭터인 보안관은 세지 않습니다.</p></article>
+  <article id="storeReportContent" hidden></article>
+  <button id="storeReportPrint" class="secondary-btn rp-print" type="button" disabled>인쇄 / PDF 저장</button>
 </dialog>
 <dialog id="qrPrintDialog" class="store-report-dialog qr-print-dialog" aria-label="QR 인쇄">
   <div class="qr-print-tools">
@@ -385,11 +387,13 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.63"></script>
-<script src="./dialog.js?v=1.0.63"></script>
-<script src="./store-promo.js?v=1.0.63"></script>
-<script src="./store-profile.js?v=1.0.63"></script>
-<script src="./store-qr-print.js?v=1.0.63"></script>
-<script src="./store-admin.js?v=1.0.63"></script>
+<script src="./error-report.js?v=1.0.67"></script>
+<script src="./dialog.js?v=1.0.67"></script>
+<script src="./store-promo.js?v=1.0.67"></script>
+<script src="./store-profile.js?v=1.0.67"></script>
+<script src="./store-qr-print.js?v=1.0.67"></script>
+<script src="./store-pass-scan.js?v=1.0.67"></script>
+<script src="./store-report.js?v=1.0.67"></script>
+<script src="./store-admin.js?v=1.0.67"></script>
 </body>
 </html>

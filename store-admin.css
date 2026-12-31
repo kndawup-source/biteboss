@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.61: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.67: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -242,3 +242,88 @@ body.store-admin-app{background:#f1f1ef}
 @media print{body:has(#qrPrintDialog[open])>*:not(#qrPrintDialog){display:none!important}body.store-admin-app:has(#qrPrintDialog[open]){background:#fff!important;min-height:0;overflow:visible!important}#qrPrintDialog[open]{position:static!important;inset:auto!important;margin:0!important;width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;border:0;padding:0}#qrPrintDialog>:not(img){display:none!important}#qrPrintDialog .qr-print-image{width:auto;max-width:100%;max-height:99vh;margin:0 auto;border:0;border-radius:0;break-inside:avoid}}
 /* password change: in the side menu on wide screens, under the store details on phones */
 .store-pin-row{width:100%;min-height:52px;margin-top:12px;border-radius:16px;background:#fff}
+/* benefit scan */
+.benefit-scan-btn{width:100%;min-height:56px;font-size:16px}
+.benefit-manual{margin-top:4px}
+.benefit-manual summary{display:flex;align-items:center;justify-content:center;min-height:44px;color:#66666e;font-size:14px;cursor:pointer;list-style:none}
+.benefit-manual summary::-webkit-details-marker{display:none}
+.benefit-manual[open]{margin-bottom:12px}
+.benefit-pass-result:not(:empty){margin:8px 0 20px;padding:16px 18px;border-radius:16px;background:#f4f4f2}
+.benefit-pass-result strong{color:#111;font-size:18px}
+.benefit-pass-result p{margin:4px 0 0}
+.pass-scan{width:min(100% - 24px,440px);max-width:none;max-height:none;margin:auto;padding:8px 18px 18px;border:0;border-radius:24px;background:#fff;color:#111}
+.pass-scan::backdrop{background:rgba(0,0,0,.6)}
+.pass-scan-head{display:flex;align-items:center;justify-content:space-between;min-height:56px}
+.pass-scan-head strong{font-size:18px;font-weight:800;letter-spacing:-.02em}
+.pass-scan-head button{display:grid;place-items:center;width:44px;height:44px;margin-right:-10px}
+.pass-scan-head svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+.pass-scan-view{position:relative;overflow:hidden;aspect-ratio:1;border-radius:20px;background:#17161b}
+.pass-scan-view #passScanReader{width:100%;height:100%}
+.pass-scan-view video{display:block;width:100%!important;height:100%!important;object-fit:cover}
+.pass-scan-frame{position:absolute;inset:18%;border:3px solid #fff;border-radius:24px;opacity:.9;pointer-events:none}
+.pass-scan:not(.is-live) .pass-scan-frame{display:none}
+.pass-scan p{margin:16px 0;color:#44444b;font-size:15px;line-height:1.5;text-align:center}
+.pass-scan .secondary-btn{width:100%;min-height:50px}
+/* monthly report: made for a phone first, printed on paper as it is */
+#storeReportDialog{width:min(100%,560px);max-width:none;height:100dvh;max-height:none;margin:0 auto;padding:0 16px calc(24px + env(safe-area-inset-bottom,0px));border:0;border-radius:0;background:#f1f1ef;overflow-x:hidden}
+.rp-tools{position:sticky;z-index:2;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -16px;padding:calc(8px + env(safe-area-inset-top,0px)) 6px 8px;background:#f1f1ef}
+.rp-month{display:flex;align-items:center}
+.rp-month strong{min-width:104px;font-size:17px;font-weight:700;text-align:center;letter-spacing:-.02em}
+.rp-tools button{display:grid;place-items:center;width:44px;height:44px;color:#111}
+.rp-tools button:disabled{opacity:.25}
+.rp-tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#storeReportStatus{margin:0;color:#66666e;font-size:14px;text-align:center}
+#storeReportStatus:not(:empty){padding:80px 0}
+#storeReportContent{display:grid;gap:12px}
+.rp-head{padding:8px 4px}
+.rp-head p{margin:0;color:var(--accent);font-size:13px;font-weight:700}
+.rp-head h2{margin:4px 0 2px;font-size:28px;line-height:1.25;font-weight:800;letter-spacing:-.04em;overflow-wrap:anywhere}
+.rp-head span{color:#66666e;font-size:14px}
+.rp-card,.rp-hero{min-width:0;padding:22px 18px;border-radius:24px;background:#fff}
+.rp-card h3{margin:0 0 16px;font-size:18px;line-height:1.4;font-weight:800;letter-spacing:-.02em}
+.rp-hero{background:var(--accent);color:#fff}
+.rp-hero span{font-size:14px;font-weight:600}
+.rp-hero strong{display:block;margin-top:4px;font-size:56px;line-height:1.1;font-weight:800;letter-spacing:-.05em}
+.rp-hero p{margin:6px 0 0;font-size:14px}
+.rp-hero p:empty{display:none}
+.rp-steps,.rp-figures{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+:is(.rp-steps,.rp-figures)>div{position:relative;display:grid;align-content:start;justify-items:center;gap:3px;text-align:center}
+:is(.rp-steps,.rp-figures) strong{font-size:26px;line-height:1.25;font-weight:800;letter-spacing:-.04em}
+:is(.rp-steps,.rp-figures) span{color:#66666e;font-size:13px;line-height:1.4}
+.rp-figures small{color:#66666e;font-size:12px;font-weight:600}
+.rp-figures>div+div{border-left:1px solid #ececea}
+.rp-steps>div+div::before{content:"";position:absolute;top:13px;left:-4px;width:8px;height:8px;border-top:1.8px solid #b4b4ba;border-right:1.8px solid #b4b4ba;transform:rotate(45deg)}
+.rp-steps>div:last-child strong{color:var(--accent)}
+.rp-tips{display:grid;margin:-10px 0 -8px}
+.rp-tips>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px}
+.rp-tips>div+div{border-top:1px solid #f0f0ee}
+.rp-tips strong{min-width:0;font-size:15px;line-height:1.45;font-weight:600}
+.rp-tips button{flex:none;min-height:44px;padding:0 16px;border-radius:14px;background:#111;color:#fff;font-size:14px;font-weight:600}
+.rp-lead{margin:-12px 0 0;color:#66666e;font-size:14px}
+.rp-boss{margin:18px 0 0;padding-top:14px;border-top:1px solid #f0f0ee;color:#44444b;font-size:14px;text-align:center}
+.rp-chart{margin-top:20px}
+.rp-bars{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));align-items:end;gap:3px;height:104px}
+.rp-bars i{display:block;height:max(4px,calc(var(--level)*1%));border-radius:4px;background:#d9d9d5}
+.rp-bars i.is-peak{background:var(--accent)}
+.rp-axis{display:flex;justify-content:space-between;margin-top:8px;color:#66666e;font-size:12px}
+.rp-axis.is-each{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:3px;text-align:center}
+:is(.rp-days,.rp-notes) summary{display:flex;align-items:center;min-height:44px;color:#66666e;font-size:14px;cursor:pointer;list-style:none;text-decoration:underline;text-underline-offset:3px}
+:is(.rp-days,.rp-notes) summary::-webkit-details-marker{display:none}
+.rp-days{margin:10px 0 -10px}
+.rp-days table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+.rp-days :is(th,td){padding:10px 0;border-top:1px solid #f0f0ee;text-align:right}
+.rp-days :is(th,td):first-child{text-align:left}
+.rp-days th{color:#66666e;font-weight:500}
+.rp-notes{padding:0 4px}
+.rp-notes p{margin:0 0 8px;color:#66666e;font-size:13px;line-height:1.7}
+.rp-print{width:100%;min-height:52px;margin-top:12px;background:#fff}
+@media(min-width:760px){#storeReportDialog{height:auto;max-height:90dvh;margin:auto;border-radius:24px}}
+@media print{
+  #storeReportDialog[open]{height:auto!important;background:#fff!important}
+  .rp-tools,.rp-print,#storeReportDialog .rp-tips button,#storeReportDialog summary{display:none!important}
+  #storeReportContent{gap:8px}
+  .rp-card{padding:14px 0;border-top:1px solid #ddd;border-radius:0;break-inside:avoid}
+  .rp-hero{border-radius:12px;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .rp-bars i{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .rp-tips>div{min-height:36px}
+}

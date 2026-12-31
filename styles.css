@@ -2134,3 +2134,15 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 /* the owner's way in: one quiet button under everything guests came for */
 .store-detail-modal .store-owner-entry:has(>#detailPartnerRequest){padding:0;background:none}
 .store-detail-modal .store-owner-entry>#detailPartnerRequest{background:none;color:#66666e;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+/* benefit screen: one paper ticket, the QR on its tear-off half */
+.benefit-pass-code-panel{position:relative;gap:12px;padding:36px 0 26px;border-top:2px dashed rgba(255,255,255,.55)}
+.benefit-pass-code-panel::before,.benefit-pass-code-panel::after{content:"";position:absolute;top:-10px;width:18px;height:18px;border-radius:50%;background:#fff}
+.benefit-pass-code-panel::before{left:-9px}.benefit-pass-code-panel::after{right:-9px}
+.benefit-pass-ticket:has(>.benefit-pass-code-panel:not(.hidden)) .benefit-pass-main{padding-bottom:18px}
+.benefit-pass-ticket:has(>.benefit-pass-code-panel:not(.hidden)) .benefit-pass-foot{padding-top:0;padding-bottom:22px;border-top:0}
+.benefit-pass-ticket:has(>.benefit-pass-code-panel:not(.hidden)) .benefit-pass-foot::before,.benefit-pass-ticket:has(>.benefit-pass-code-panel:not(.hidden)) .benefit-pass-foot::after{display:none}
+.benefit-pass-qr{box-sizing:content-box;width:168px;height:168px;padding:18px;border-radius:18px;background:#fff}
+.benefit-pass-qr[hidden]{display:none}
+.benefit-pass-qr :is(img,canvas){width:100%!important;height:100%!important}
+.benefit-pass-qr:not([hidden])+strong{color:#fff;font-size:18px;font-weight:700;letter-spacing:0;margin:0}
+.benefit-pass-proof{margin-top:24px}

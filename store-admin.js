@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.63" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.67" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.63");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.67");
 
   let session = null;
   let storeAccount = null;
@@ -43,6 +43,8 @@
   let performanceRequest = 0;
   let reportRequest = 0;
   let reportStoreId = null;
+  // What the store has filled in, for the report's to-do list. null = not known.
+  const storeSetup = { photos:null, menu:null, offers:null };
 
   init().catch(showFatal);
 
@@ -331,6 +333,7 @@
     $("#menuForm")?.addEventListener("submit", addMenu);
     $("#offerForm")?.addEventListener("submit", addOffer);
     $("#benefitPassForm")?.addEventListener("submit", redeemBenefitPass);
+    $$("[data-benefit-scan]").forEach(button => button.addEventListener("click", scanBenefitPass));
   }
 
   function bindActions(){
@@ -352,7 +355,8 @@
     $("#storeReportOpen")?.addEventListener("click", openStoreReport);
     $("#storeReportClose")?.addEventListener("click", closeStoreReport);
     $("#storeReportDialog")?.addEventListener("close", clearStoreReport);
-    $("#storeReportMonth")?.addEventListener("change", () => void loadStoreReport());
+    $("#storeReportPrev")?.addEventListener("click", () => moveStoreReport(-1));
+    $("#storeReportNext")?.addEventListener("click", () => moveStoreReport(1));
     $("#storeReportPrint")?.addEventListener("click", () => {
       if(reportStoreId && reportStoreId===String(currentStore?.id) && storeAccount && !$("#storeReportPrint").disabled) window.print();
     });
@@ -555,80 +559,55 @@
   function clearStoreReport(){
     ++reportRequest; reportStoreId=null;
     const content=$("#storeReportContent"), print=$("#storeReportPrint");
-    if(content) content.hidden=true;
+    if(content){ content.hidden=true; content.replaceChildren(); }
     if(print) print.disabled=true;
-    for(const id of ["storeReportVisits","storeReportMetrics","storeReportChart","storeReportRows"]) $("#"+id)?.replaceChildren();
-    for(const id of ["storeReportName","storeReportPeriod","storeReportNotes","storeReportStatus"]) setText("#"+id,"");
+    setText("#storeReportStatus","");
   }
   function closeStoreReport(){
     clearStoreReport();
     const dialog=$("#storeReportDialog"); if(dialog?.open) dialog.close();
   }
+  // Months are "YYYY-MM" in Korean time; the last 24 can be opened.
+  const monthShift=(month,step)=>new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5))-1+step,1)).toISOString().slice(0,7);
+  const thisMonth=()=>new Date(Date.now()+9*3600*1000).toISOString().slice(0,7);
+  let reportMonth="";
   function openStoreReport(){
-    if(!storeAccount || !currentStore?.id) return;
-    const dialog=$("#storeReportDialog"), input=$("#storeReportMonth");
-    if(!dialog || !input || dialog.open) return;
-    clearStoreReport();
-    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit"}).formatToParts(new Date());
-    const year=Number(parts.find(p=>p.type==="year").value), month=Number(parts.find(p=>p.type==="month").value);
-    const min=new Date(Date.UTC(year,month-24,1)).toISOString().slice(0,7);
-    input.max=`${year}-${String(month).padStart(2,"0")}`; input.min=min; input.value=input.max;
+    const dialog=$("#storeReportDialog");
+    if(!storeAccount || !currentStore?.id || !dialog || dialog.open) return;
+    reportMonth=thisMonth();
     dialog.showModal(); void loadStoreReport();
   }
+  function moveStoreReport(step){
+    const next=monthShift(reportMonth,step), last=thisMonth();
+    if(next>last || next<monthShift(last,-23)) return;
+    reportMonth=next; void loadStoreReport();
+  }
   async function loadStoreReport(){
-    const dialog=$("#storeReportDialog"), input=$("#storeReportMonth"), month=input?.value;
+    const dialog=$("#storeReportDialog"), month=reportMonth, last=thisMonth();
     if(!dialog?.open || !storeAccount || !currentStore?.id) return;
     clearStoreReport();
-    if(!month || !/^\d{4}-\d{2}$/.test(month) || !input.checkValidity()) {setText("#storeReportStatus","조회할 월을 선택하세요.");return;}
-    const request=reportRequest, storeId=String(currentStore.id);
-    setText("#storeReportStatus","보고서를 불러오는 중입니다.");
-    let response;
-    let visits=null;
-    try{
-      const [report,summary]=await Promise.all([
-        storeSb.rpc("biteboss_store_month_report_v900",{p_store_id:storeId,p_month:month+"-01"}),
-        Promise.resolve(storeSb.rpc("biteboss_store_month_visits_v1027",{p_store_id:storeId,p_month:month+"-01"})).catch(error=>({error}))
-      ]);
-      response=report; visits=summary?.error || summary?.data?.ok!==true ? null : summary.data;
-    }catch{response={error:true};}
-    if(request!==reportRequest || !dialog.open || !storeAccount || String(currentStore?.id)!==storeId || input.value!==month) return;
-    const d=response?.data;
-    if(response?.error || d?.ok!==true || d.start_date!==month+"-01" || !Array.isArray(d.daily) || !d.daily.length || d.daily.length>31){setText("#storeReportStatus","보고서를 조회할 수 없습니다. 매장 권한 및 SQL 적용을 확인하세요.");return;}
-    const fmt=v=>impactNumber(v)===null?"미확인":impactNumber(v).toLocaleString("ko-KR");
-    setText("#storeReportName",currentStore.name || "내 매장");
-    setText("#storeReportPeriod",`${d.start_date} ~ ${d.end_date} · 한국 시간${d.complete_calendar_month===true?"":" · 집계 중"}`);
-        const summaryBox=$("#storeReportVisits");
-    if(visits){
-      const was=visits.complete===true ? visits.previous || {} : {};
-      const card=(label,value,previous)=>{
-        const box=document.createElement("section"), title=document.createElement("span"), number=document.createElement("strong"), note=document.createElement("small");
-        const n=impactNumber(value), p=impactNumber(previous);
-        title.textContent=label; number.textContent=n===null ? "—" : n.toLocaleString("ko-KR");
-        note.textContent=n===null ? (visits.pro===true ? "기록 없음" : "PRO에서 볼 수 있어요") : p!==null ? (n===p ? "지난달과 같음" : `지난달보다 ${Math.abs(n-p).toLocaleString("ko-KR")} ${n>p?"늘었어요":"줄었어요"}`) : "";
-        box.append(title,number,note); return box;
-      };
-      summaryBox.append(card("방문",visits.current?.visits,was.visits),card("다시 온 회원",visits.current?.returning,was.returning),card("보스 도전",visits.current?.challenges,was.challenges),card("혜택 사용",d.benefits_allowed===true ? d.recorded_redemptions : null,null));
+    setText("#storeReportMonth",`${month.slice(0,4)}년 ${Number(month.slice(5))}월`);
+    $("#storeReportNext").disabled=month>=last;
+    $("#storeReportPrev").disabled=month<=monthShift(last,-23);
+    const request=reportRequest, storeId=String(currentStore.id), args={p_store_id:storeId,p_month:month+"-01"};
+    setText("#storeReportStatus","불러오는 중…");
+    const ask=name=>Promise.resolve(storeSb.rpc(name,args)).catch(error=>({error}));
+    const [views,report]=await Promise.all([ask("biteboss_store_month_report_v900"),ask("biteboss_store_report_v1065")]);
+    if(request!==reportRequest || !dialog.open || !storeAccount || String(currentStore?.id)!==storeId) return;
+    if(report?.error || report?.data?.ok!==true){
+      console.warn("BiteBoss store report:",report?.error || report?.data);
+      setText("#storeReportStatus","보고서를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.");
+      return;
     }
-    const metrics=$("#storeReportMetrics");
-    for(const [label,value,previous] of [["조회 계정·일",d.account_days,d.previous_account_days],["고유 조회 계정",d.unique_accounts,d.previous_unique_accounts],["기간 내 재조회 계정",d.repeat_accounts,d.previous_repeat_accounts],...(visits ? [] : [["혜택 사용 확인",d.recorded_redemptions,null]])]){
-      const box=document.createElement("section"), title=document.createElement("span"), number=document.createElement("strong"), note=document.createElement("small");
-      title.textContent=label; number.textContent=label==="혜택 사용 확인" && d.benefits_allowed!==true?"PRO 전용":fmt(value);
-      const n=impactNumber(value), p=impactNumber(previous);
-      note.textContent=d.comparison_available===true && n!==null && p!==null?`직전 달력 월 대비 ${n-p>0?"+":""}${(n-p).toLocaleString("ko-KR")}${p>0?` (${(100*(n-p)/p).toLocaleString("ko-KR",{maximumFractionDigits:1})}%)`:" (직전 0건)"}`:"비교 자료 없음";
-      box.append(title,number,note);metrics.append(box);
-    }
-    const rows=$("#storeReportRows"), chart=$("#storeReportChart"), ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");
-    svg.setAttribute("viewBox",`0 0 ${d.daily.length*10} 100`);svg.setAttribute("role","img");svg.setAttribute("aria-label","일별 조회 추이. 날짜별 수치는 아래 표 참조.");
-    const max=Math.max(1,...d.daily.map(r=>impactNumber(r.account_days)||0));
-    for(const [i,r] of d.daily.entries()){
-      const n=impactNumber(r.account_days), rect=document.createElementNS(ns,"rect"), h=n===null?3:Math.max(2,92*n/max);
-      for(const [key,value] of Object.entries({x:i*10+1,y:98-h,width:8,height:h,fill:n===null?"#ddd":n===0?"#999":"#d72f38"})) rect.setAttribute(key,String(value));svg.append(rect);
-      const tr=document.createElement("tr"), day=document.createElement("td"), count=document.createElement("td");day.textContent=String(r.day||"");count.textContent=fmt(r.account_days);tr.append(day,count);rows.append(tr);
-    }
-    chart.append(svg);
-    const reportGuest=impactNumber(d.anonymous_account_days);
-    setText("#storeReportNotes",`상세 조회는 회원 계정 기준이며 같은 계정·매장의 하루 중복 조회를 1회로 집계합니다. 게스트(익명) 계정 조회${reportGuest===null?"":` ${reportGuest.toLocaleString("ko-KR")}건`}는 제외했으며 방문객·고유 인원으로 집계하지 않습니다. 원본 조회 기록은 180일 보관 후 집계만 남습니다. 재조회 계정은 서로 다른 날짜에 2회 이상 조회한 계정입니다. 최초 저장 조회일: ${d.first_recorded_day||"미확인"}. 혜택은 v0.85.0 신규 사용 확인 경로만 포함합니다. 최초 저장 사용일: ${d.benefit_first_day||"미확인"}. 직전 달력 월 비교는 종료된 월과 최초 저장일 기준이 충족되는 경우에만 제공합니다. 월별 일수 차이가 있을 수 있습니다. 미확인은 0건과 다릅니다.`);
-    reportStoreId=storeId;$("#storeReportContent").hidden=false;$("#storeReportPrint").disabled=false;setText("#storeReportStatus","");
+    const content=$("#storeReportContent");
+    BiteBossStoreReport.render(content,{
+      store:currentStore, month, report:report.data, views:views?.error || views?.data?.ok!==true ? null : views.data,
+      setup:{ ...storeSetup, hours:Boolean(String(currentStore.hours || "").trim()) },
+      boss:snapshot.current_boss_nickname || "",
+      onGo:page=>{ closeStoreReport(); openStoreAdminPage(page); }
+    });
+    reportStoreId=storeId; content.hidden=false; $("#storeReportPrint").disabled=false; setText("#storeReportStatus","");
+    dialog.scrollTop=0;
   }
 
   const STORE_DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];
@@ -909,6 +888,7 @@
   async function loadPhotos(){
     const { data, error } = await storeSb.from("biteboss_store_photos").select("*").eq("store_id", currentStore.id).order("sort_order").order("created_at", { ascending:false });
     if(error) return console.warn(error);
+    storeSetup.photos = (data || []).length;
     const box = $("#photoList");
     if(!box) return;
     box.innerHTML = (data || []).map(photo => `
@@ -1085,6 +1065,7 @@
   async function loadMenu(){
     const { data, error } = await storeSb.from("biteboss_menu_items").select("*").eq("store_id", currentStore.id).order("sort_order").order("created_at");
     if(error) return console.warn(error);
+    storeSetup.menu = (data || []).length;
     const box = $("#menuList");
     if(!box) return;
     box.innerHTML = (data || []).map(item => `
@@ -1278,6 +1259,7 @@
     }
 
     const rows = Array.isArray(data.offers) ? data.offers : [];
+    storeSetup.offers = rows.filter(offer => String(offer.status || "active") === "active").length;
     const box = $("#offerList");
     if(!box) return;
 
@@ -1330,6 +1312,20 @@
 
     formEl.reset();
     await loadOffers();
+  }
+
+  function scanBenefitPass(){
+    openStoreAdminPage("offers");
+    void BiteBossPassScan.open({
+      onCode:code => {
+        $("#benefitPassToken").value = code;
+        void withFormLock($("#benefitPassForm"), redeemBenefitPassOnce);
+      },
+      onManual:() => {
+        $("#benefitManual").open = true;
+        $("#benefitPassToken").focus();
+      }
+    });
   }
 
   async function redeemBenefitPass(event){
@@ -1431,7 +1427,8 @@
     const showResult=(title,...lines)=>{
       if(resultBox) resultBox.innerHTML=`<strong>${escapeHtml(title)}</strong>${lines.filter(Boolean).map(line=>`<p>${escapeHtml(line)}</p>`).join("")}`;
     };
-    const unknown=()=>showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드로 다시 확인하면 이전 처리 결과를 그대로 알려드립니다. 혜택은 결과를 확인한 뒤 제공하세요.");
+    // The code stays in the box so that the same one can be checked again.
+    const unknown=()=>{ const manual=$("#benefitManual"); if(manual) manual.open=true; showResult("처리 결과 미확인","서버 응답을 확인하지 못했습니다. 같은 코드로 다시 확인하면 이전 처리 결과를 그대로 알려드립니다. 혜택은 결과를 확인한 뒤 제공하세요."); };
     if(!/^[A-F0-9]{8}$/.test(token)){
       showResult("코드 확인","8자리 코드를 입력하세요.");
       return;
@@ -1455,7 +1452,7 @@
       if(data.ok===true && data.recorded===true){
         clearRedeemRequestId(storeId,token);
         const when=redeemTimeText(data.recorded_at) || "서버 사용 확인";
-        const who=[data.player_name || "", String(data.player_role || "").toUpperCase()].filter(Boolean).join(" · ");
+        const who=[data.player_name || "", ({ boss:"보스", crew:"크루", visitor:"방문자" })[String(data.player_role || "").toLowerCase()] || ""].filter(Boolean).join(" · ");
         if(data.replayed===true){
           showResult("사용 완료 (이전 요청 확인)",data.offer_title || "혜택",`${when}에 이 요청으로 이미 사용 처리되었습니다. 응답이 끊겼던 요청이며 새로 집계하지 않았습니다.`,"이미 혜택을 제공했다면 다시 제공하지 마세요.");
         }else{
