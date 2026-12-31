@@ -190,7 +190,7 @@
         meta.textContent = [categoryLabel(store.category), store.distance_m == null ? "" : formatDistance(store.distance_m)].filter(Boolean).join(" · ");
         const boss = bossName(store);
         state.className = "store-map-card-state";
-        state.textContent = [hasBoss(store) ? boss ? `보스 ${boss}` : "점령 중" : sheriffs?.of(store) ? sheriffs.of(store).name : "미점령", hasBenefit(store) ? "혜택 있음" : ""].filter(Boolean).join(" · ");
+        state.textContent = [hasBoss(store) ? boss || "점령 중" : sheriffs?.of(store) ? sheriffs.of(store).name : "미점령", hasBenefit(store) ? "혜택 있음" : ""].filter(Boolean).join(" · ");
         copy.append(name, meta, state);
         card.append(copy);
         card.setAttribute("aria-label", `${store.name || "매장"} 상세 보기`);

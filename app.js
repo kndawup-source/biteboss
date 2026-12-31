@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.80";
+  const BITEBOSS_BUILD = "1.0.81";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1668,7 +1668,7 @@
       const boss = String(next?.current_boss_nickname || "").trim();
       const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
       const distance = next && next.distance_m != null && Number.isFinite(Number(next.distance_m)) ? formatDistance(next.distance_m) : "";
-      const summary = next && next === lost ? (boss ? `${boss}님이 점령` : `${sheriffs.of(next).name} BOT`) : next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : sheriffs?.of(next) ? sheriffs.of(next).name : "보스 없음"].filter(Boolean).join(" · ") : "";
+      const summary = next && next === lost ? (boss ? `${boss}님이 점령` : `${sheriffs.of(next).name} BOT`) : next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? boss : sheriffs?.of(next) ? sheriffs.of(next).name : "보스 없음"].filter(Boolean).join(" · ") : "";
       meta.textContent = summary;
       meta.classList.toggle("hidden", !summary);
       $("#challengeNextCrown")?.classList.remove("hidden");
