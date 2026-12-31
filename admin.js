@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.32" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.33" } }
       })
     : null;
 
@@ -430,6 +430,9 @@
     $("#splashForm")?.addEventListener("submit", saveSplash);
     $("#defaultProfileForm")?.addEventListener("submit", saveDefaultProfileImage);
     $("#waitGameForm")?.addEventListener("submit", saveWaitGame);
+    $("#waitGameTry")?.addEventListener("click", tryWaitGame);
+    $("#waitGameKind")?.addEventListener("change", ()=>{ if(!$("#waitGameDemo").hidden) tryWaitGame(); });
+    $("#adminStoreGameForm")?.addEventListener("submit", submitStoreWaitGame);
     $("#homeCopyForm")?.addEventListener("submit", saveHomeCopy);
     $("#firstCaptureGuideForm")?.addEventListener("submit", saveFirstCaptureGuide);
     $("#firstCaptureGuideLinkMode")?.addEventListener("change", syncFirstCaptureGuideLinkFields);
@@ -2000,8 +2003,7 @@
 
     if($("#firstCaptureGuideEnabled")) $("#firstCaptureGuideEnabled").value = String(appConfig.first_capture_guide_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
     guideMark.set(appConfig.first_capture_guide_icon);
-    gameCharacter.set(appConfig.wait_game_character);
-    if($("#waitGameEnabled")) $("#waitGameEnabled").value=String(appConfig.wait_game_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
+    renderWaitGame();
     if($("#firstCaptureGuideTitle")) $("#firstCaptureGuideTitle").value = String(appConfig.first_capture_guide_title ?? "첫 점령 가이드");
     if($("#firstCaptureGuideBody")) $("#firstCaptureGuideBody").value = String(appConfig.first_capture_guide_body ?? "가까운 미점령 매장부터 시작해 보세요.");
     if($("#firstCaptureGuideLinkUrl")) $("#firstCaptureGuideLinkUrl").value = String(appConfig.first_capture_guide_link_url ?? "");
@@ -2371,7 +2373,7 @@
   }
 
   // One picker for small pictures: "" (crown), an emoji, or the address of an uploaded picture.
-  function createMarkField({ root, file:fileName }){
+  function createMarkField({ root, file:fileName, blank="" }){
     const box=$(root);
     const preview=box?.querySelector("[data-mark-preview]"), input=box?.querySelector("[data-mark-emoji]"), picker=box?.querySelector("[data-mark-file]");
     let value="", previewUrl="";
@@ -2379,7 +2381,7 @@
       if(!preview) return;
       preview.classList.toggle("is-default",!source);
       preview.innerHTML=!source
-        ? '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'
+        ? blank || '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'
         : /^(https:|blob:)/.test(source) ? `<img src="${escapeAttr(source)}" alt="" />` : escapeHtml(source);
     };
     const set=next=>{
@@ -2410,10 +2412,68 @@
     });
     box?.querySelector("[data-mark-reset]")?.addEventListener("click",()=>set(""));
     box?.querySelectorAll("[data-mark-pick]").forEach(button=>button.addEventListener("click",()=>set(button.dataset.markPick)));
-    return { set, commit };
+    const draft=()=>picker?.files?.[0] ? previewUrl : value;
+    return { set, commit, draft };
   }
   const guideMark=createMarkField({ root:"#firstCaptureGuideMark", file:"guide-mark" });
   const gameCharacter=createMarkField({ root:"#waitGameCharacter", file:"game-character" });
+  const gameBonus=createMarkField({ root:"#waitGameBonus", file:"game-bonus", blank:`<span class="is-red">${BiteBossWaitGame.CROWN}</span>` });
+  const gameBomb=createMarkField({ root:"#waitGameBomb", file:"game-bomb", blank:BiteBossWaitGame.BOMB });
+
+  function renderWaitGame(){
+    gameCharacter.set(appConfig.wait_game_character);
+    gameBonus.set(appConfig.wait_game_bonus);
+    gameBomb.set(appConfig.wait_game_bomb);
+    if($("#waitGameEnabled")) $("#waitGameEnabled").value=String(appConfig.wait_game_enabled ?? "true").toLowerCase() === "false" ? "false" : "true";
+    if($("#waitGameKind")) $("#waitGameKind").value=BiteBossWaitGame.LABELS[appConfig.wait_game_kind] ? appConfig.wait_game_kind : "mole";
+    renderWaitGameStores();
+  }
+
+  const waitGameStores=()=>appConfig.wait_game_stores && typeof appConfig.wait_game_stores === "object" && !Array.isArray(appConfig.wait_game_stores) ? appConfig.wait_game_stores : {};
+
+  function renderWaitGameStores(){
+    const box=$("#waitGameStores"), rows=Object.entries(waitGameStores());
+    if(!box) return;
+    box.innerHTML=rows.length ? `<h4>게임을 따로 정한 매장</h4>${rows.map(([id,row])=>`<div class="wait-game-store"><span><strong>${escapeHtml(row.name || "매장")}</strong><small>${escapeHtml(row.game === "off" ? "게임 없음" : BiteBossWaitGame.LABELS[row.game] || "기본 게임")}</small></span><button class="text-btn" data-game-store="${escapeAttr(id)}" type="button">기본 게임으로</button></div>`).join("")}` : "";
+    box.querySelectorAll("[data-game-store]").forEach(button=>button.addEventListener("click",async()=>{
+      button.disabled=true;
+      try{ await saveStoreWaitGame(button.dataset.gameStore,"",""); }
+      catch(error){ console.warn(error); button.disabled=false; $("#waitGameStatus").textContent="바꾸지 못했습니다. 잠시 후 다시 시도하세요."; }
+    }));
+  }
+
+  // One small map in the config: { storeId: { game, name } }. An empty choice removes the store from it.
+  async function saveStoreWaitGame(storeId, game, name){
+    const next={ ...waitGameStores() };
+    if(game) next[storeId]={ game, name:String(name || "").slice(0,60) }; else delete next[storeId];
+    await secureAdminConfigUpsert([{ key:"wait_game_stores", value:next }]);
+    appConfig.wait_game_stores=next;
+    renderWaitGameStores();
+  }
+
+  async function submitStoreWaitGame(event){
+    event.preventDefault();
+    const store=editingStoreBundle?.store, status=$("#adminStoreGameStatus"), button=$("#adminStoreGameForm button");
+    if(!store?.id) return;
+    button.disabled=true;
+    status.textContent="저장 중…";
+    try{
+      await saveStoreWaitGame(String(store.id),$("#adminStoreGame").value,store.name);
+      status.textContent="저장되었습니다.";
+    }catch(error){
+      console.warn(error);
+      status.textContent="저장에 실패했습니다.";
+    }finally{
+      button.disabled=false;
+    }
+  }
+
+  function tryWaitGame(){
+    const demo=$("#waitGameDemo"), kind=$("#waitGameKind").value;
+    demo.hidden=false;
+    $("#waitGameDemoName").textContent=BiteBossWaitGame.LABELS[kind];
+    BiteBossWaitGame.start($("#waitGameDemoStage"),{ kind, character:gameCharacter.draft(), bonus:gameBonus.draft(), bomb:gameBomb.draft() });
+  }
 
   async function saveWaitGame(event){
     event.preventDefault();
@@ -2423,11 +2483,14 @@
     try{
       const rows=[
         { key:"wait_game_enabled", value:$("#waitGameEnabled").value !== "false" },
-        { key:"wait_game_character", value:await gameCharacter.commit() }
+        { key:"wait_game_kind", value:$("#waitGameKind").value },
+        { key:"wait_game_character", value:await gameCharacter.commit() },
+        { key:"wait_game_bonus", value:await gameBonus.commit() },
+        { key:"wait_game_bomb", value:await gameBomb.commit() }
       ];
       await secureAdminConfigUpsert(rows);
       rows.forEach(row=>{ appConfig[row.key]=row.value; });
-      gameCharacter.set(rows[1].value);
+      renderWaitGame();
       status.textContent="저장되었습니다.";
     }catch(error){
       console.warn(error);
@@ -2649,6 +2712,9 @@
     $("#adminStoreProfileSection")?.classList.toggle("hidden", !promoAllowed);
     const busyAllowed = Boolean(store.id) && String(store.status || "active") === "active";
     $("#adminStoreBusySection")?.classList.toggle("hidden", !busyAllowed);
+    $("#adminStoreGameSection")?.classList.toggle("hidden", !busyAllowed);
+    if($("#adminStoreGame")) $("#adminStoreGame").value=waitGameStores()[String(store.id)]?.game || "";
+    if($("#adminStoreGameStatus")) $("#adminStoreGameStatus").textContent="";
     if(busyAllowed) BiteBossStoreProfile.mountBusy($("#adminStoreBusyEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStoreProfile.mount($("#adminStoreProfileEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStorePromo.mount($("#adminStorePromoEditor"), { client:adminSb, storeId:store.id });

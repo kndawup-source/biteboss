@@ -199,7 +199,17 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .sheriff-aside{margin:14px 0 0;color:var(--console-dim);font-size:13px;line-height:1.5}
 .sheriff-aside.hidden{display:none}
 #sheriffRoles{display:flex;margin:12px 0 4px}
-#waitGameCharacter .guide-mark-preview:not(.is-default){border-radius:16px}
-#waitGameCharacter .guide-mark-preview img{object-fit:contain;border-radius:0}
+.is-art .guide-mark-preview{background:#111;color:#fff}
+.is-art .guide-mark-preview:not(.is-default){border-radius:16px}
+.is-art .guide-mark-preview img{object-fit:contain;border-radius:0}
+.guide-mark-preview .is-red{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#d72f38}
+.guide-mark-preview .is-red svg{width:28px;height:28px}
+.wait-game-try{display:grid;gap:14px;justify-items:start}
+.wait-game-stores{display:grid}
+.wait-game-stores h4{margin:24px 0 4px;font-size:15px;font-weight:700}
+.wait-game-store{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ececea}
+.wait-game-store span{display:grid;gap:2px;min-width:0}
+.wait-game-store strong{font-size:15px;font-weight:600}.wait-game-store small{color:#6b6b73;font-size:13px}
+.store-game-form{display:grid;gap:12px}
 .issue-row.is-done .issue-copy{opacity:.55}
 .issue-copy .inquiry-contact{color:#111;font-weight:600}

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.32";
+  const BITEBOSS_BUILD = "1.0.33";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1990,6 +1990,7 @@
       const seoPromise=sb.rpc("biteboss_store_seo_settings",{p_store_id:storeId});
       const planPromise=refreshProStores([storeId]).then(()=>({data:{ok:true,plan:publicStorePlan(storeId)},error:null}),()=>({data:{ok:true,plan:publicStorePlan(storeId)},error:null}));
       const socialPromise=sb.from("biteboss_stores").select("website_url,instagram_url,youtube_url,tiktok_url,naver_blog_url").eq("id",storeId).single();
+      const waitGameKind=window.BiteBossWaitGame?.pick(config,storeId)||"";
       const secondaryPromise=Promise.all([
         playerSession?.authenticated && options?.showStoreManagerCard!==false
           ? sb.rpc("biteboss_partner_request_status",{p_store_id:storeId})
@@ -1998,7 +1999,7 @@
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
         sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : [],
-        Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).catch(error=>({error})),
+        waitGameKind ? Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:waitGameKind})).catch(error=>({error})) : null,
         Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
@@ -2048,7 +2049,7 @@
       }
       void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult,busyResult])=>{
         data.busy=busyResult?.error ? null : (busyResult?.data||null);
-        data.gameTop=gameTopResult?.error ? null : (gameTopResult?.data||null);
+        data.gameTop=gameTopResult?.error || !gameTopResult?.data?.name ? null : {...gameTopResult.data,game:window.BiteBossWaitGame.LABELS[waitGameKind]};
         data.sheriffLog=Array.isArray(sheriffLog) ? sheriffLog : [];
         data.partnerRequest=partnerRequestResult?.error ? null : (partnerRequestResult?.data||null);
         data.publicGrowth=growthResult?.error ? null : (growthResult?.data||null);
@@ -2614,7 +2615,7 @@
     const gameTopHtml = data.gameTop?.name ? `
           <section class="store-detail-section">
             <h4>대기 게임 1등</h4>
-            <ol class="store-reigns has-faces"><li><span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(data.gameTop.name).trim())[0] || "1")}</span><span><strong>${escapeHtml(data.gameTop.name)}</strong><small>${data.gameTop.mine ? "내 기록이에요" : "점령할 때 게임으로 이겨 보세요"}</small></span><b>${Number(data.gameTop.score || 0)}점</b></li></ol>
+            <ol class="store-reigns has-faces"><li><span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(data.gameTop.name).trim())[0] || "1")}</span><span><strong>${escapeHtml(data.gameTop.name)}</strong><small>${escapeHtml(data.gameTop.game)}${data.gameTop.mine ? " · 내 기록이에요" : ""}</small></span><b>${Number(data.gameTop.score || 0)}점</b></li></ol>
           </section>` : "";
     const figure = (value,label) => `<div><strong>${value}</strong><span>${label}</span></div>`;
     const recordHtml = visitCount || impactChallengers || longestText || reigns.length ? `

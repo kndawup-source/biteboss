@@ -170,21 +170,23 @@
       document.body.classList.add("takeover-active");
       (0, bridge.renderTakeoverAd)((0, bridge.activeCampaignFor)("takeover"));
       startTakeoverUiTicker();
-      if(String(bridge.config.wait_game_enabled ?? "true").toLowerCase()!=="false"){
-        const storeId=String(store.id);
+      const storeId=String(store.id);
+      const kind=window.BiteBossWaitGame?.pick(bridge.config,storeId)||"";
+      if(kind){
+        const art=key=>String(bridge.config[key]||"").trim();
         const game=window.BiteBossWaitGame?.start((0, bridge.$)("#waitGame"),{
-          character:String(bridge.config.wait_game_character||"").trim(),
-          onScore:score=>void saveWaitGameScore(storeId,score,game)
+          kind, character:art("wait_game_character"), bonus:art("wait_game_bonus"), bomb:art("wait_game_bomb"),
+          onScore:score=>void saveWaitGameScore(storeId,kind,score,game)
         });
-        if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).then(({data,error})=>{ if(!error) game.setTop(data); }).catch(()=>{});
+        if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:kind})).then(({data,error})=>{ if(!error) game.setTop(data); }).catch(()=>{});
       }
     }
 
     // Scores are only for fun: a failed save never touches the capture.
-    async function saveWaitGameScore(storeId,score,game){
+    async function saveWaitGameScore(storeId,kind,score,game){
       if(!bridge.playerSession?.authenticated) return;
       try{
-        const {data,error}=await sb.rpc("biteboss_wait_game_submit_v1027",{p_store_id:storeId,p_score:Math.min(100,score)});
+        const {data,error}=await sb.rpc("biteboss_wait_game_submit_v1033",{p_store_id:storeId,p_game:kind,p_score:Math.min(100,score)});
         if(!error && data?.ok) game?.setTop(data.top);
       }catch{}
     }

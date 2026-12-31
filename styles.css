@@ -1969,7 +1969,9 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .wait-game-points{flex:none;color:#fff;font-size:22px;font-weight:800;letter-spacing:-.03em}
 .wait-game{display:flex;flex-direction:column;height:100%;min-height:0}
 .wait-game[hidden]{display:none}
-.wait-game-board{flex:1 1 0;min-height:0;max-height:396px;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:6px 10px}
+.wait-game-stage{position:relative;flex:1 1 0;min-height:0;max-height:396px;touch-action:none}
+.wait-game-stage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.wait-game-board{height:100%;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:6px 10px}
 .wait-game-cell{position:relative;min-height:0;container-type:size}
 .wait-game-plate{position:absolute;left:4%;right:4%;bottom:2%;height:30%;border-radius:50%;background:#1d1d22;box-shadow:inset 0 0 0 2px #3d3d46}
 .wait-game-mask{position:absolute;left:4%;right:4%;top:0;bottom:5%;overflow:hidden;border-radius:0 0 50% 50%/0 0 14% 14%}
@@ -1978,12 +1980,12 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .is-hit>.wait-game-mask>.wait-game-pop{transition-duration:.09s}
 .wait-game-pop>:is(svg,img){display:block;width:92%;height:92%;fill:#fff;object-fit:contain}
 .wait-game-emoji{font-size:44px;font-size:min(54cqh,52cqw);line-height:1}
-[data-kind="gold"]>.wait-game-mask>.wait-game-pop{border-radius:50%;background:var(--accent)}
-[data-kind="gold"]>.wait-game-mask>.wait-game-pop>:is(svg,img){width:62%;height:62%}
-[data-kind="gold"] .wait-game-emoji{font-size:min(40cqh,38cqw)}
-.wait-game-gain{position:absolute;left:0;right:0;top:12%;color:#fff;font-size:26px;font-weight:800;text-align:center;pointer-events:none;animation:waitGameGain .55s ease-out forwards}
+.is-badge>.wait-game-mask>.wait-game-pop{border-radius:50%;background:var(--accent)}
+.is-badge>.wait-game-mask>.wait-game-pop>:is(svg,img){width:62%;height:62%}
+.is-badge .wait-game-emoji{font-size:min(40cqh,38cqw)}
+.wait-game-gain{position:absolute;z-index:2;color:#fff;font-size:26px;font-weight:800;line-height:1;white-space:nowrap;pointer-events:none;animation:waitGameGain .55s ease-out forwards}
 .wait-game-gain.is-loss{color:#ff4d57}
-@keyframes waitGameGain{from{transform:translateY(14px) scale(.8)}25%{transform:none}to{opacity:0;transform:translateY(-16px)}}
+@keyframes waitGameGain{from{transform:translate(-50%,14px) scale(.8)}25%{transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-16px)}}
 .wait-game-note{flex:none;min-height:20px;margin:14px 0 0;overflow:hidden;color:#fff;font-size:14px;font-weight:500;line-height:20px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
 .takeover-screen:is([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"]) .wait-game{opacity:.3}
 @media(max-height:640px){.takeover-screen.is-board .takeover-count-wrap{padding:12px 0 8px}.takeover-screen.is-board .takeover-count{font-size:40px!important}.wait-game-note{margin-top:8px}}
@@ -2015,3 +2017,14 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .store-busy-actions{display:flex;gap:8px;margin-top:20px}
 .store-busy-actions .primary-btn{flex:1}
 .store-busy-form .asset-status{margin:12px 0 0!important}
+/* try-out frame in the admin */
+.wait-game-demo{display:flex;flex-direction:column;gap:12px;width:100%;max-width:360px;height:440px;padding:18px;box-sizing:border-box;border-radius:24px;background:#0b0b0d;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wait-game-demo[hidden]{display:none}
+.wait-game-demo-head{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+.wait-game-demo-head strong{color:#fff;font-size:16px;font-weight:700}
+.wait-game-demo .wait-game{flex:1;height:auto}
+/* store photos: a card like the ones below it */
+.store-detail-modal .store-detail>.store-detail-photo-section{width:100%!important;margin:0 0 12px!important;border-radius:24px;overflow:hidden}
+.store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar{margin-bottom:0}
+.store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar:not(.is-stuck) button{width:44px;height:44px;margin-right:0;border-radius:0;background:none}
+.store-detail-modal .store-detail:has(>.store-detail-photo-section) .store-bar:not(.is-stuck) svg{width:24px;height:24px}
