@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.80" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.84" } }
       })
     : null;
 
@@ -539,10 +539,10 @@
   let sheriffPosts = {};
   async function loadSheriffAside(){
     const box = $("#sheriffAside");
-    const { data, error } = await adminRpc("biteboss_admin_npc_overview_v1023", {});
+    const { data, error } = await adminRpc("biteboss_admin_guard_overview_v1084", {});
     if(!box || error || !data?.ok) return;
     const count = value => Number(value || 0).toLocaleString("ko-KR");
-    box.textContent = `가드 ${data.settings?.enabled ? "켜짐" : "꺼짐"} · 근무 ${count(data.posts)}곳 · 오늘 활동 ${count(data.today_moves)}건 (위 숫자에 포함되지 않습니다)`;
+    box.textContent = `가드 ${data.settings?.enabled ? "켜짐" : "꺼짐"} · 순찰 ${count(data.people)}명 · 지키는 중 ${count(data.guarding)}곳 (위 숫자에 포함되지 않습니다)`;
     box.classList.remove("hidden");
   }
 

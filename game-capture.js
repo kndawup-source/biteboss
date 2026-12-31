@@ -1175,7 +1175,7 @@
         storeName,
         me:myFace(),
         rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : sheriff ? `<span class="boss-face is-rival is-sheriff${sheriff.hunter ? " is-hunter" : ""}">${window.BiteBossSheriff.iconOf(sheriff)}</span>` : "",
-        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss} 격파` : bossPower ? "보스 격파" : sheriff ? `${sheriff.name} 격파` : "첫 점령",
+        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss} 격파` : bossPower ? "보스 격파" : sheriff ? `${sheriff.name} 격파${!sheriff.hunter && bridge.sheriffs.bonus() ? ` · +${bridge.sheriffs.bonus()} XP` : ""}` : "첫 점령",
         power:myPower ? `<dl><div><dt>내 파워</dt><dd>${myPower}</dd></div>${bossPower ? `<div><dt>이전 방어력</dt><dd>${bossPower}</dd></div>` : ""}</dl>` : "",
         actions:`<button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
             <div class="boss-victory-secondary-actions">

@@ -15,6 +15,7 @@
       <section class="admin-section-card">
         <div class="gameops-summary sheriff-summary">
           <div><span>상태</span><strong id="hunterState">—</strong></div>
+          <div><span>헌터</span><strong id="hunterPeople">—</strong></div>
           <div><span>오늘 뺏은 매장</span><strong id="hunterStole">—</strong></div>
           <div><span>오늘 되찾은 매장</span><strong id="hunterDefeated">—</strong></div>
           <div><span>차지 중</span><strong id="hunterHolds">—</strong></div>
@@ -25,8 +26,8 @@
         <div class="admin-section-title"><h3>설정</h3></div>
         <form id="hunterForm" class="form-grid">
           <label>헌터<select id="hunterEnabled" class="input"><option value="false">끄기 (앱에 안 보임)</option><option value="true">켜기</option></select></label>
-          <label>인원<input id="hunterPeople" class="input" type="number" inputmode="numeric" min="1" max="20" required></label>
-          <label>하루에 뺏는 매장<input id="hunterLimit" class="input" type="number" inputmode="numeric" min="0" max="50" required><small class="field-help">모든 헌터를 합친 수. 한 이용자에게서는 하루 한 곳만 뺏습니다. 0이면 돌아다니기만 합니다.</small></label>
+          <label>점령지 몇 곳마다 한 명<input id="hunterPer" class="input" type="number" inputmode="numeric" min="1" max="100" required><small class="field-help">동네마다 점령지 수에 맞춰 새 헌터가 들어옵니다. 한 동네에 5명까지. 한번 들어온 헌터는 사라지지 않습니다.</small></label>
+          <label>전국 최대 인원<input id="hunterMax" class="input" type="number" inputmode="numeric" min="1" max="20000" required></label>
           <button class="primary-btn wide" type="submit">저장</button>
         </form>
         <p id="hunterStatus" class="asset-status" aria-live="polite"></p>
@@ -62,8 +63,9 @@
     $("#hunterHolds").textContent = `${num(data.holds)}곳`;
     $("#hunterPrey").textContent = `${num(data.prey)}곳`;
     $("#hunterEnabled").value = String(Boolean(set.enabled));
-    $("#hunterPeople").value = Number(set.people ?? 12);
-    $("#hunterLimit").value = Number(set.daily_limit ?? 5);
+    $("#hunterPer").value = Number(set.seats_per ?? 10);
+    $("#hunterMax").value = Number(set.max_people ?? 1000);
+    $("#hunterPeople").textContent = `${num((data.hunters || []).length)}명`;
     $("#hunterList").replaceChildren(...(data.hunters || []).map(item => {
       const leaving = item.depart_at && new Date(item.depart_at).getTime() > now;
       return row(item.name, item.store_name ? `${leaving ? "다음 목적지" : "이동 중"} · ${item.store_name}${item.place ? ` · ${item.place}` : ""}` : "아직 출발 전", `${num(item.holds)}곳`);
@@ -90,11 +92,11 @@
     if(enabled && !saved?.enabled && !await BiteBossDialog.confirm("헌터를 켤까요? 모든 이용자의 지도에 바로 보이고, 방어력이 줄어든 점령지를 실제로 뺏습니다.")) return;
     const button = event.target.querySelector("button[type=submit]");
     button.disabled = true; say("저장 중…");
-    const { data, error } = await call("biteboss_admin_hunter_save_v1079", { p_enabled:enabled, p_people:Math.round(Number($("#hunterPeople").value)), p_daily_limit:Math.round(Number($("#hunterLimit").value)) });
+    const { data, error } = await call("biteboss_admin_hunter_save_v1084", { p_enabled:enabled, p_seats_per:Math.round(Number($("#hunterPer").value)), p_max_people:Math.round(Number($("#hunterMax").value)) });
     button.disabled = false;
     if(error || !data?.ok){
       if(error) console.warn("BiteBoss hunter:", error);
-      say(data?.error === "INVALID_INPUT" ? "인원은 1~20, 하루에 뺏는 매장은 0~50으로 넣어 주세요." : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      say(data?.error === "INVALID_INPUT" ? "점령지는 1~100, 최대 인원은 1~20,000으로 넣어 주세요." : "저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
       return;
     }
     await load(call); say("저장되었습니다.");

@@ -32,7 +32,7 @@
           chip.type = "button"; chip.dataset.storeFilter = item.id; chip.textContent = item.label;
           chip.addEventListener("click", () => {
             filter = item.id;
-            paintChips(); onFilter(); if(isOpen){ select(""); drawMarkers(); drawHunters(); }
+            paintChips(); onFilter(); if(isOpen){ select(""); drawMarkers(); drawBots(); }
           });
           return chip;
         }));
@@ -93,7 +93,7 @@
     }
     function drawMarkers(){
       if(!map) return;
-      void sheriffs?.sync(rows()).then(changed => { if(changed && isOpen) drawMarkers(); });
+      void sheriffs?.sync(map.center()).then(changed => { if(changed && isOpen) drawMarkers(); });
       const key = drawKey();
       if(pins.length && key === drawn) return;
       drawn = key;
@@ -121,51 +121,71 @@
       }));
     }
 
-    // Hunters walk between stores; the map moves them every second and asks for their next steps once a minute.
-    function drawHunters(){
-      if(!map || !sheriffs) return;
-      const list = isOpen && filter !== "benefit" ? sheriffs.hunters() : [];
-      const ids = new Set(list.map(hunter => String(hunter.id)));
-      walkers.forEach((pin, id) => { if(!ids.has(id)){ pin(); walkers.delete(id); } });
-      list.forEach(hunter => {
-        const id = String(hunter.id), { point } = sheriffs.placeOf(hunter);
-        if(walkers.has(id)) return walkers.get(id).move(point);
-        const node = document.createElement("div");
-        node.className = "hunter-pin";
-        node.innerHTML = window.BiteBossSheriff.HUNTER_SVG;
-        walkers.set(id, map.pin(point, node, { title:`${hunter.name}, 봇`, z:900, onClick:() => showHunter(id) }));
+    // Characters walk between stores; the map moves them every second and asks for their next steps once a minute.
+    // Seen from afar, those that would overlap share one mark with their number, beside the stores' own numbers.
+    const CROWD_PX = 40, CROWD_ZOOM = 15;
+    function crowds(list){
+      const far = map.zoom() < CROWD_ZOOM, open = [];
+      list.forEach(bot => {
+        const { point } = sheriffs.placeOf(bot), [x, y] = far ? map.pixel(point) : [0, 0];
+        const near = far && String(bot.id) !== chosen ? open.find(crowd => crowd.hunter === Boolean(bot.hunter) && Math.hypot(crowd.x - x, crowd.y - y) < CROWD_PX) : null;
+        if(near) near.points.push(point); else open.push({ id:String(bot.id), bot, hunter:Boolean(bot.hunter), x, y, points:[point] });
       });
-      if(chosen) showHunter(chosen, true);
+      return open;
+    }
+    function drawBots(){
+      if(!map || !sheriffs) return;
+      const open = crowds(isOpen && filter !== "benefit" ? sheriffs.walkers() : []), ids = new Set(open.map(crowd => crowd.id));
+      const far = map.zoom() < CROWD_ZOOM;
+      walkers.forEach((pin, id) => { if(!ids.has(id)){ pin.remove(); walkers.delete(id); } });
+      open.forEach(({ id, bot, hunter, points }) => {
+        let pin = walkers.get(id);
+        if(!pin){
+          const node = document.createElement("div"), count = document.createElement("b");
+          node.innerHTML = window.BiteBossSheriff.iconOf(bot);
+          node.append(count);
+          pin = { node, count, points };
+          pin.remove = map.pin(points[0], node, { title:`${bot.name}, 봇`, z:hunter ? 900 : 800, onClick:() => pin.points.length > 1 ? map.fit(pin.points, { padding:60, ...room(), maxZoom:CROWD_ZOOM }) : showBot(id) });
+          walkers.set(id, pin);
+        }
+        pin.points = points;
+        const look = `bot-pin${hunter ? " is-hunter" : ""}${far ? " is-far" : ""}`, text = points.length > 1 ? String(points.length) : "";
+        if(pin.node.className !== look) pin.node.className = look;
+        if(pin.count.textContent !== text) pin.count.textContent = text;
+        pin.remove.move(points[0]);
+      });
+      if(chosen) showBot(chosen, true);
     }
     function walk(){
       clearInterval(walking);
       if(!sheriffs) return;
       let ticks = 0;
-      const ask = () => void sheriffs.syncHunters().then(changed => { if(!isOpen) return; drawHunters(); if(changed) drawMarkers(); });
+      const ask = () => void sheriffs.sync(map ? map.center() : undefined).then(changed => { if(!isOpen) return; drawBots(); if(changed) drawMarkers(); });
       ask();
       walking = setInterval(() => {
         if(document.hidden) return;
-        drawHunters();
-        if((ticks += 1) % 20 === 0) ask();
+        drawBots();
+        if((ticks += 1) % 5 === 0) ask();
       }, 1000);
     }
-    function showHunter(id, again = false){
-      const hunter = sheriffs.hunters().find(item => String(item.id) === String(id));
-      if(!hunter){ if(again) select(""); return; }
+    function showBot(id, again = false){
+      const bot = sheriffs.walkers().find(item => String(item.id) === String(id));
+      if(!bot){ if(again) select(""); return; }
       if(!again){ select(""); chosen = String(id); }
-      const card = $("#storeMapCard"), { resting, minutes } = sheriffs.placeOf(hunter);
+      const card = $("#storeMapCard"), { resting, minutes, leaves } = sheriffs.placeOf(bot);
       const name = document.createElement("strong"), state = document.createElement("small"), copy = document.createElement("span"), mark = document.createElement("span");
-      const line = resting ? "매장에 머무는 중" : `${hunter.store_name} 쪽으로 이동 · ${minutes}분 후 도착`;
+      const line = resting && bot.at_store ? `${bot.at_name} 지키는 중 · ${leaves}분 남음` : resting || !bot.store_name ? "잠시 쉬는 중" : `${bot.store_name} 쪽으로 이동 · ${minutes}분 후 도착`;
       if(again && card.dataset.line === line) return;
       card.dataset.line = line;
-      mark.className = "boss-mark is-sheriff is-hunter"; mark.innerHTML = `<i>${window.BiteBossSheriff.HUNTER_SVG}</i>`;
+      mark.className = `boss-mark is-sheriff${bot.hunter ? " is-hunter" : ""}`; mark.innerHTML = `<i>${window.BiteBossSheriff.iconOf(bot)}</i>`;
       name.innerHTML = window.BiteBossSheriff.nameHtml("");
-      name.querySelector(".bot-name > span").textContent = hunter.name;
+      name.querySelector(".bot-name > span").textContent = bot.name;
       state.textContent = line;
       copy.className = "store-map-card-copy"; copy.append(name, state);
       card.replaceChildren(mark, copy);
-      card.setAttribute("aria-label", `${hunter.name}, 봇, ${line}`);
-      card.onclick = () => openStore({ id:hunter.store_id, name:hunter.store_name });
+      card.setAttribute("aria-label", `${bot.name}, 봇, ${line}`);
+      const store = resting && bot.at_store ? { id:bot.at_store, name:bot.at_name } : { id:bot.store_id, name:bot.store_name };
+      card.onclick = () => { if(store.id) void openStore(store); };
       card.classList.remove("hidden");
     }
 
@@ -298,7 +318,7 @@
     function close(){
       if(!isOpen) return;
       isOpen = false; seq += 1;
-      clearInterval(walking); drawHunters();
+      clearInterval(walking); drawBots();
       $("#storeMapView")?.classList.add("hidden");
       document.body.classList.remove("store-map-open");
       if(backTo !== null) window.scrollTo(0, backTo);

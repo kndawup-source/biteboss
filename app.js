@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.83";
+  const BITEBOSS_BUILD = "1.0.84";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1788,7 +1788,7 @@
     }
 
     updateChallengeCommand(storeBaseRows);
-    void sheriffs?.sync(storeBaseRows).then(changed => { if(changed) renderStores(storeBaseRows, { patch:true }); });
+    void sheriffs?.sync().then(changed => { if(changed) renderStores(storeBaseRows, { patch:true }); });
     renderPagination("#storePagination", storePage, storeViewRows.length, STORE_PAGE_SIZE, nextPage => {
       storePage = nextPage;
       renderStores(storeBaseRows);
@@ -1870,6 +1870,7 @@
 
   const sheriffs = window.BiteBossSheriff?.create({
     sb:{ rpc:(...args) => sb.rpc(...args) },
+    near:() => lastPosition?.coords ? [lastPosition.coords.latitude, lastPosition.coords.longitude] : null,
     isHeld:store => Boolean(storeBossName(store) || store?.current_boss_user_id || store?.boss_user_id)
   }) || null;
 
@@ -2046,7 +2047,7 @@
         sb.rpc("biteboss_store_public_growth_v63",{p_store_id:storeId,p_days:30}),
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
-        Promise.all([sheriffs?.logOf(storeId), sheriffs?.sync([{ id:storeId }])]).then(([log]) => log || []),
+        sheriffs?.logOf(storeId) || [],
         waitGameKind ? Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:waitGameKind})).catch(error=>({error})) : null,
         Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
       ]);
@@ -2372,6 +2373,8 @@
     const seat = { ...store, current_boss_nickname:bossName || (bossExists ? "보스" : ""), current_boss_avatar_url:bossExists ? bossAvatar || data.listed_boss?.avatar || "" : "" };
     const seatIsMine = isBoss || (bossExists && isMyBossStore(seat));
     const sheriff = bossExists || isPartner ? null : sheriffs?.of(seat);
+    const stay = (seconds => (sheriff && sheriffs.stayAt(seat, seconds)) || { seconds, bonus:0 })(Math.max(30, Number(config.gps_dwell_seconds || 30)));
+    const stayText = stay.bonus ? `${stay.seconds}초 체류 · +${stay.bonus} XP` : `${stay.seconds}초 체류 시 점령`;
     const isCrew = myRole === "crew";
     const managedByMe = isMyManagedStore(store);
     const showStoreManagerCard = shouldShowStoreManagerCard({ isBoss:isBoss && !managedByMe, options });
@@ -2732,7 +2735,7 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}${sheriff ? " has-sheriff" : ""}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "보스 없음"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 체류 시 점령</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || (seatIsMine ? "내 점령지" : "승리 시 점령"))}</span>` : ""}</span>
+            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "보스 없음"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${escapeHtml(stayText)}</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || (seatIsMine ? "내 점령지" : "승리 시 점령"))}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
             ${ownsSeat ? `<em class="boss-defense" role="img" aria-label="방어력 ${bossDefense}" title="방어력"><svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 1.5c6 4.4 13 6.6 20.5 7v17.6c0 12-8 21-20.5 26.4C11.5 47.1 3.5 38.1 3.5 26.1V8.5C11 8.1 18 5.9 24 1.5z"/></svg><b>${bossDefense}</b></em>` : ""}${ownerFootHtml}
           </div>

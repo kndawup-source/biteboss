@@ -2162,12 +2162,19 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .store-comment-pinned{display:inline-flex;margin:0;padding:0;border-radius:0;background:none;transform:none}
 .store-comment-pinned svg{flex:none;width:14px;height:14px;fill:var(--accent)}
 .store-list-main .store-comment-pinned{margin-right:4px;vertical-align:-2px}
-/* hunter: a fork in red, the only thing on the map that moves */
+/* hunter: a fork in red */
 .boss-mark.is-sheriff.is-hunter{background:var(--accent);color:#fff;box-shadow:none}
 .store-pin .boss-mark.is-sheriff.is-hunter{box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.3)}
 .store-detail-modal .boss-strip:not(.is-mine) .boss-mark.is-sheriff.is-hunter{background:var(--accent);color:#fff}
 .boss-face.is-sheriff.is-hunter{background:var(--accent);color:#fff}
 .is-sheriff.is-hunter svg{fill-rule:evenodd}
-.hunter-pin{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 3px var(--accent),0 3px 10px rgba(0,0,0,.35);cursor:pointer}
-.hunter-pin svg{width:24px;height:24px;fill:currentColor}
+.bot-pin{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#fff;color:#111;box-shadow:inset 0 0 0 2px #111,0 0 0 2px #fff,0 3px 10px rgba(0,0,0,.35);cursor:pointer}
+.bot-pin.is-hunter{background:#111;color:#fff;box-shadow:0 0 0 3px var(--accent),0 3px 10px rgba(0,0,0,.35)}
+.bot-pin svg{width:24px;height:24px;fill:currentColor}
+.bot-pin b{position:absolute;top:-7px;right:-9px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#111;color:#fff;box-shadow:0 0 0 2px #fff;font-size:12px;line-height:20px;text-align:center}
+.bot-pin.is-hunter b{background:var(--accent)}
+.bot-pin b:empty{display:none}
+.bot-pin.is-far{width:30px;height:30px;transform:translate(-24px,-24px)}
+.bot-pin.is-far.is-hunter{transform:translate(24px,-24px)}
+.bot-pin.is-far svg{width:18px;height:18px}
 .game-pulse-item.is-coming .guide-mark svg{fill:currentColor;stroke:none}
