@@ -2096,9 +2096,9 @@ button.who-row{cursor:pointer}
 .who .crew-detail-tabs{margin:0 0 8px}
 /* my seat: strength on the boss card, times below a line */
 .store-detail-modal .boss-strip.is-mine{flex-wrap:wrap}
-.store-detail-modal .boss-strip .boss-defense{position:relative;display:grid;flex:none;align-self:flex-start;place-items:center;width:36px;height:40px;margin:-1px -3px 0 0}
+.store-detail-modal .boss-strip .boss-defense{position:relative;display:grid;flex:none;align-self:flex-start;place-items:center;width:30px;height:34px;margin:-1px -2px 0 0}
 .boss-defense svg{position:absolute;inset:0;width:100%;height:100%;fill:#fff}
-.boss-defense b{position:relative;margin-top:-2px;color:var(--accent);font-size:15px;line-height:1;font-weight:800;letter-spacing:-.05em}
+.boss-defense b{position:relative;margin-top:-2px;color:var(--accent);font-size:12px;line-height:1;font-weight:800;letter-spacing:-.05em}
 .boss-foot{display:flex;flex:0 0 100%;padding-top:16px;border-top:1px solid rgba(255,255,255,.28)}
 .boss-foot:not(:has(>article:not(.hidden,.is-unavailable))){display:none}
 .boss-foot article{display:flex;flex:1;flex-direction:column-reverse;align-items:center;gap:2px;min-width:0}
