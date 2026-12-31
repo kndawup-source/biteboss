@@ -2050,3 +2050,7 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 body.user-app .page .profile-top .profile-game-stats .stat-card b{order:-1}
 #profileRecentActivitySection.hidden{display:none!important}
 .rank-list .rank-list-head~.rank-card:nth-child(4) .rank-number{color:#111;font-size:16px;font-weight:800}
+.page-sheet .rank-list .territory-rank-card+.territory-rank-card::before{left:28px}
+.rank-location-state{display:grid;gap:4px;padding:28px 0 20px;text-align:center}
+.rank-location-state strong{color:#111;font-size:16px;font-weight:700}
+.rank-location-state span{font-size:13px}

@@ -19,6 +19,7 @@
 
     let rankViewItems = [];
     let rankHeading = null;
+    let shownRank = "";
 
     function rankingPlayerName(row = {}){
       const nickname = String(row?.nickname || "").trim();
@@ -215,6 +216,7 @@
       const isCurrentRequest = () => requestSeq === rankLoadSeq && requestedRank === bridge.currentRank;
       const commitRankView = ({ hideMyRank = true } = {}) => {
         if(!isCurrentRequest()) return false;
+        shownRank = requestedRank;
         if(hideMyRank) myBox?.classList.add("hidden");
         (0, bridge.$)("#crewWar")?.classList.add("hidden");
         return true;
@@ -225,8 +227,14 @@
         return;
       }
 
-      // Keep the previous tab visible while the next ranking is fetched.
-      // Replacing it with a temporary loading row caused a visible one-frame flash.
+      // A quick answer replaces the previous list directly, without a flash. When it
+      // takes longer, the old list must not stay under the newly selected tab.
+      setTimeout(() => {
+        if(!isCurrentRequest() || shownRank === requestedRank) return;
+        shownRank = "";
+        box.innerHTML = `<div class="store-skeleton" role="status" aria-label="순위를 불러오는 중">${"<i></i>".repeat(4)}</div>`;
+        (0, bridge.$)("#rankPagination")?.classList.add("hidden");
+      }, 250);
 
       if(requestedRank === "local_crew"){
         const position = bridge.lastPosition || await (0, bridge.getPositionSafe)(false, { timeout:2500, maximumAge:60000 });
@@ -234,7 +242,7 @@
         if(!position){
           commitRankView();
           showMyCrew();
-          box.innerHTML = `<div class="app-state"><strong>위치 권한이 필요합니다.</strong><span>현재 위치를 허용하면 주변 크루 순위를 볼 수 있습니다.</span></div>`;
+          box.innerHTML = `<div class="app-state rank-location-state"><strong>위치를 켜 주세요</strong><span>내 주변 5km 안의 크루 순위를 보여드려요</span></div>`;
           return;
         }
 
