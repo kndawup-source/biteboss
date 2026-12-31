@@ -115,6 +115,16 @@
   ],
   "redirects": [
     {
+      "source": "/q/:code",
+      "destination": "/?claim=:code",
+      "permanent": false
+    },
+    {
+      "source": "/Q/:code",
+      "destination": "/?claim=:code",
+      "permanent": false
+    },
+    {
       "source": "/store",
       "destination": "/store-admin.html",
       "permanent": false

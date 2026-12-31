@@ -8,6 +8,8 @@
   let source = null, kind = "table";
 
   function qrModel(link){
+    const small = window.BiteBossQr?.forLink(link);
+    if(small) return small;
     const code = new window.QRCode(document.createElement("div"), { text:link, width:64, height:64, correctLevel:window.QRCode.CorrectLevel.M });
     const model = code._oQRCode;
     if(!model?.getModuleCount) throw new Error("QR_MODEL_UNAVAILABLE");

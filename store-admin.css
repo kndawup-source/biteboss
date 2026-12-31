@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.0.72: same language as the app: white page, hairlines, filled inputs */
+/* 1.0.76: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -391,3 +391,90 @@ body.store-admin-app{background:#f1f1ef}
 #store-admin-comments .store-action-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
 #store-admin-comments .store-action-row .text-btn{min-height:44px;padding:0;border-radius:14px;background:#f1f1ef;color:#111;font-size:14px;font-weight:600}
 #store-admin-comments .store-action-row .text-btn.danger{color:var(--accent)}
+/* store page: one list of items, each says what it holds and opens in place */
+.store-admin-app .info-list{padding:4px 18px}
+.info-item+.info-item,#storeInfoForm~.info-item{border-top:1px solid #f0f0ee}
+.info-item>summary,.info-link{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;color:#111;font-size:16px;font-weight:600;text-align:left;list-style:none;cursor:pointer}
+.info-item>summary::-webkit-details-marker{display:none}
+.info-item>summary>span,.info-link>span{flex:1}
+.info-item>summary>em{color:#66666e;font-size:14px;font-style:normal;font-weight:500;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.info-item>summary>em.is-empty{color:var(--accent);font-weight:600}
+.info-item>summary::after,.info-link::after{content:"";flex:none;width:8px;height:8px;margin:-5px 3px 0 0;border-right:1.8px solid #8a8a92;border-bottom:1.8px solid #8a8a92;transform:rotate(45deg)}
+.info-item[open]>summary::after{margin-top:5px;transform:rotate(225deg)}
+.info-link::after{margin:0 6px 0 0;transform:rotate(-45deg)}
+.info-body{padding:6px 0 22px}
+.info-item .inline-status:empty{display:none}
+.info-item .photo-action-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.info-item .photo-action-row button,.info-item .store-form-actions button{width:100%}
+.info-item .store-form-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.info-item .inline-status{color:#66666e;font-size:13px;overflow-wrap:anywhere}
+.store-photo-grid:empty,.store-video-admin-list:empty,#menuList:empty{display:none}
+.store-photo-card{position:relative;overflow:hidden;border-radius:14px}
+.store-photo-grid .store-photo-card img{display:block;border-radius:14px}
+.store-photo-card>span{position:absolute;bottom:6px;left:6px;padding:3px 8px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:600}
+.store-photo-card>button{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px}
+.store-photo-card>button svg{width:26px;height:26px;padding:5px;border-radius:50%;background:rgba(17,17,17,.72);fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+#menuList{gap:0;margin-bottom:22px}
+.menu-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #f0f0ee}
+.menu-row strong{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:16px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.menu-row em{padding:2px 7px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-style:normal;font-weight:600}
+.menu-row span{color:#44444b;font-size:14px}.menu-row p{margin:2px 0 0;color:#66666e;font-size:13px;line-height:1.5}
+.menu-row button{min-height:44px;padding:0 14px;border-radius:14px;background:#f1f1ef;color:var(--accent);font-size:14px;font-weight:600}
+/* boss page */
+#storeBossCard{grid-template-columns:52px minmax(0,1fr);align-items:center;gap:14px}
+#storeBossCard i{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#111;color:#fff}
+#storeBossCard svg{width:28px;height:28px;fill:currentColor}
+#storeBossCard p{margin:2px 0 0;color:#66666e;font-size:14px}
+#storeActivity{gap:0}
+.store-timeline>.activity-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0}
+.activity-row+.activity-row{border-top:1px solid #f0f0ee}
+.activity-row strong{font-size:15px;font-weight:600}.activity-row time{flex:none;color:#66666e;font-size:13px}
+.store-timeline>.timeline-item.muted{padding:0;color:#66666e;font-size:14px}
+/* promo: a switch, not a tick box */
+.store-admin-app .store-promo-form .store-promo-toggle{justify-content:space-between;flex-direction:row-reverse;min-height:52px;font-size:15px}
+.store-admin-app .store-promo-form .store-promo-toggle input{appearance:none;-webkit-appearance:none;position:relative;width:52px;height:32px;border-radius:999px;background:#d9d9d5;transition:background .15s}
+.store-admin-app .store-promo-form .store-promo-toggle input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .15s}
+.store-admin-app .store-promo-form .store-promo-toggle input:checked{background:var(--accent)}
+.store-admin-app .store-promo-form .store-promo-toggle input:checked::after{transform:translateX(20px)}
+/* QR */
+.qr-meta p{color:#66666e;font-size:13px;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.store-admin-app .qr-meta .is-danger{color:var(--accent)}
+/* short confirmation */
+#storeToast{position:fixed;z-index:3000;left:50%;bottom:calc(28px + env(safe-area-inset-bottom,0px));margin:0;padding:14px 20px;border-radius:999px;background:#111;color:#fff;font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transform:translate(-50%,12px);transition:opacity .18s,transform .18s;pointer-events:none}
+#storeToast.is-on{opacity:1;transform:translate(-50%,0)}
+.info-body .store-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.info-body .store-form>*{grid-column:1/-1;min-width:0}
+.info-body .store-form>.half{grid-column:auto}
+.store-admin-app .store-panel-flat{min-height:0}
+/* the boss: own picture, no larger than the name needs */
+.store-admin-app .home-boss{grid-template-columns:44px minmax(0,1fr) auto}
+#storeBossCard{grid-template-columns:44px minmax(0,1fr)}
+.store-admin-app .boss-face,#storeBossCard .boss-face{width:44px;height:44px;overflow:hidden}
+.store-admin-app .boss-face svg{width:24px;height:24px}
+.boss-face img{display:block;width:100%;height:100%;object-fit:cover}
+#storeBossCard strong{font-size:17px}
+/* store items: a sign for each */
+.info-item>summary,.info-link{gap:14px;min-height:64px}
+.info-item>summary>i,.info-link>i{display:grid;flex:none;place-items:center;width:40px;height:40px;border-radius:14px;background:#f4f4f2;color:#111}
+.info-item>summary>i svg,.info-link>i svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.info-title{display:none}
+@media(max-width:360px){.info-item>summary,.info-link{gap:10px}}
+@media(min-width:1000px){
+  .store-admin-main:has(#store-admin-store.active){max-width:1080px}
+  .info-layout{position:relative}
+  .store-admin-app .info-layout .info-list{position:static;width:340px;padding:8px}
+  .info-item+.info-item,#storeInfoForm~.info-item{border-top:0}
+  .info-item>summary,.info-link{padding:0 12px;border-radius:16px}
+  .info-item>summary:hover,.info-link:hover{background:#f8f8f7}
+  .info-item[open]>summary{background:#f4f4f2}
+  .info-item[open]>summary>i{background:#111;color:#fff}
+  .info-item>summary::after,.info-item[open]>summary::after{margin:0 3px 0 0;transform:rotate(-45deg)}
+  .info-item>.info-body{position:absolute;top:0;left:356px;right:0;padding:28px;border-radius:24px;background:#fff}
+  .info-title{display:block;margin:0 0 22px;font-size:20px;font-weight:800;letter-spacing:-.03em}
+  .info-body .primary-btn.wide,.info-body .store-promo-form>.primary-btn{justify-self:end;width:auto;min-width:160px}
+}
+/* claim QR: as plain as the benefit QR */
+.store-admin-app .qr-display .qr-placeholder{width:min(100%,264px);padding:0;box-sizing:border-box;border-radius:0;background:#fff;image-rendering:pixelated}
+.store-admin-app .qr-meta p{margin:0;color:#111;font-size:15px;font-weight:600}
+@media(min-width:760px){.store-admin-app .qr-display{grid-template-columns:264px minmax(0,1fr);align-items:center;gap:32px}.store-admin-app .qr-meta p{text-align:left}}
+.store-admin-app .info-body .store-promo-form{max-width:none}

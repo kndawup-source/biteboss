@@ -1025,8 +1025,17 @@
 
       const hadOrganizationBeforeChallenge = Boolean(String(bridge.organization?.id || "").trim());
 
+      let qrToken = cleanToken;
+      if(SHORT_QR.test(cleanToken)){
+        const opened = await sb.rpc("biteboss_qr_open_v1076", { p_code:cleanToken });
+        if(opened.error) console.warn("BiteBoss short QR:", opened.error);
+        if(opened.error) return (0, bridge.toast)("QR을 확인하지 못했습니다. 잠시 후 다시 스캔해 주세요.");
+        if(!opened.data) return (0, bridge.toast)("더 이상 사용할 수 없는 QR입니다.");
+        qrToken = String(opened.data);
+      }
+
       const { data, error } = await sb.rpc("biteboss_claim_store", {
-        p_qr_token:cleanToken,
+        p_qr_token:qrToken,
         p_lat:pos.coords.latitude,
         p_lng:pos.coords.longitude,
         p_accuracy_m:Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null
@@ -1238,16 +1247,23 @@
       await claimByQrToken(token);
     }
 
+    // Printed QR codes carry a short address, /q/CODE; the token behind it is asked for when the claim starts.
+    const SHORT_QR = /^[2-9A-HJKMNP-Z]{8}$/i;
+    function shortQrCode(url){
+      const code = /^\/q\/([^/]+)\/?$/i.exec(url.pathname)?.[1] || "";
+      return SHORT_QR.test(code) ? code.toUpperCase() : "";
+    }
+
     // Unlike extractToken, only a link that really carries ?claim= counts.
     function extractClaimLinkToken(raw){
-      try{ return String(new URL(String(raw || "")).searchParams.get("claim") || "").trim(); }
+      try{ const url = new URL(String(raw || "")); return String(url.searchParams.get("claim") || shortQrCode(url) || "").trim(); }
       catch{ return ""; }
     }
 
     function extractToken(raw){
       try{
         const parsed = new URL(raw);
-        return parsed.searchParams.get("claim") || raw;
+        return parsed.searchParams.get("claim") || shortQrCode(parsed) || raw;
       }catch{
         return raw;
       }

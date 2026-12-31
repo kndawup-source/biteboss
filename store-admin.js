@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.74" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.76" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.74");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.76");
 
   let session = null;
   let storeAccount = null;
@@ -337,6 +337,7 @@
     $("#menuForm")?.addEventListener("submit", addMenu);
     $("#offerForm")?.addEventListener("submit", addOffer);
     $("#benefitPassForm")?.addEventListener("submit", redeemBenefitPass);
+    bindInfoLayout();
     $$("[data-benefit-scan]").forEach(button => button.addEventListener("click", scanBenefitPass));
   }
 
@@ -430,7 +431,7 @@
     if(snapshotResult.error) throw snapshotResult.error;
     snapshot = snapshotResult.data || {};
     // The summary only knows a boss while the seat is protected. The game board is what players see: a boss stays until someone wins.
-    if(seatResult?.data?.ok) snapshot.current_boss_nickname = seatResult.data.current_boss_nickname || null;
+    if(seatResult?.data?.ok) Object.assign(snapshot, { current_boss_nickname:seatResult.data.current_boss_nickname || null, current_boss_avatar_url:seatResult.data.current_boss_avatar_url || "" });
     else if(seatResult?.error) console.warn("BiteBoss store seat:", seatResult.error);
     if(!(new Date(snapshot.protected_until || 0).getTime() > Date.now())) snapshot.protected_until = null;
     currentStorePlan = planResult.error
@@ -477,11 +478,45 @@
     const card = $("#storeBossCard");
     if(card){
       card.innerHTML = `
-        <i aria-hidden="true">${$(".home-boss i")?.innerHTML || ""}</i>
+        <i class="boss-face" aria-hidden="true"></i>
         <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 도전 가능` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "도전 가능")}</p></div>
       `;
     }
+    $$(".boss-face").forEach(paintBossFace);
     $("#clearBossBtn")?.classList.toggle("hidden", !snapshot.protected_until);
+  }
+
+  // The boss's own picture; the crown stands in when there is none.
+  function paintBossFace(face){
+    const url = snapshot.current_boss_nickname ? String(snapshot.current_boss_avatar_url || "").trim() : "";
+    const crown = () => { face.classList.remove("has-photo"); face.innerHTML = '<svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>'; };
+    if(!/^https:\/\//.test(url)) return crown();
+    const image = new Image();
+    image.alt = ""; image.decoding = "async";
+    image.onerror = crown;
+    image.src = url;
+    face.classList.add("has-photo");
+    face.replaceChildren(image);
+  }
+
+  // On a wide screen the list stays on the left and the open item is shown beside it.
+  function bindInfoLayout(){
+    const layout = $(".info-layout"), wide = window.matchMedia("(min-width:1000px)");
+    if(!layout) return;
+    const items = $$(".info-item");
+    const fit = () => { const body = layout.querySelector(".info-item[open] .info-body"); layout.style.minHeight = wide.matches && body ? `${body.offsetHeight}px` : ""; };
+    const watch = new ResizeObserver(fit);
+    const only = item => {
+      items.forEach(other => { other.open = other === item; });
+      watch.disconnect(); watch.observe(item.querySelector(".info-body")); fit();
+    };
+    const settle = () => { if(wide.matches) only(items.find(item => item.open) || items[0]); else fit(); };
+    items.forEach(item => {
+      item.querySelector("summary").addEventListener("click", event => { if(wide.matches){ event.preventDefault(); only(item); } });
+      item.addEventListener("toggle", () => { if(wide.matches && item.open && items.some(other => other !== item && other.open)) only(item); });
+    });
+    wide.addEventListener("change", settle);
+    settle();
   }
 
   function impactNumber(value){
@@ -1212,20 +1247,27 @@
     if(!activeQr){
       const rotated = await storeSb.rpc("biteboss_rotate_qr", { p_store_id:currentStore.id });
       if(rotated.error) return console.warn(rotated.error);
-      activeQr = { token:rotated.data };
+      activeQr = await newestQr(rotated.data);
     }
     renderQr();
   }
 
+  // Issuing returns the token only; the row also holds the short code.
+  async function newestQr(token){
+    const { data } = await storeSb.from("biteboss_qr_codes").select("*").eq("store_id", currentStore.id).eq("is_active", true).maybeSingle();
+    return data || { token };
+  }
+
   function qrLink(){
     if(!activeQr?.token) return "";
+    if(activeQr.short_code) return `${location.origin}/q/${activeQr.short_code}`;
     return `${location.origin}${location.pathname.replace(/store-admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(activeQr.token)}`;
   }
 
   function renderQr(){
     const link = qrLink();
     setText("#storeQrToken", activeQr?.token || "-");
-    setText("#storeQrLink", link || "-");
+    setText("#storeQrLink", activeQr?.short_code ? link.replace(/^https?:\/\//, "") : link || "-");
 
     const image = $("#storeQrImage");
     if(!image) return;
@@ -1239,6 +1281,23 @@
     image.onload = null;
     image.onerror = null;
     try {
+      const small = window.BiteBossQr?.forLink(link);
+      if (small) {
+        const canvas = document.createElement("canvas"), count = small.getModuleCount(), cell = 20;
+        // White quiet zone of four modules.
+        canvas.width = canvas.height = (count + 8) * cell;
+        const pen = canvas.getContext("2d");
+        pen.fillStyle = "#ffffff";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.fillStyle = "#000000";
+        for (let row = 0; row < count; row += 1) for (let col = 0; col < count; col += 1) {
+          if (small.isDark(row, col)) pen.fillRect((col + 4) * cell, (row + 4) * cell, cell, cell);
+        }
+        image.alt = "매장 점령 QR";
+        image.classList.remove("qr-error");
+        image.src = canvas.toDataURL("image/png");
+        return;
+      }
       if (typeof window.QRCode !== "function") throw new Error("QR_LIBRARY_UNAVAILABLE");
       // Render locally. Never include the claim link in a network request or log.
       const target = document.createElement("div");
@@ -1276,7 +1335,7 @@
     if(!await confirm("기존 QR은 바로 쓸 수 없게 됩니다. 인쇄해 둔 QR도 새로 바꿔야 합니다. 재발급할까요?")) return;
     const { data, error } = await storeSb.rpc("biteboss_rotate_qr", { p_store_id:currentStore.id });
     if(error) return alert(error.message);
-    activeQr = { token:data };
+    activeQr = await newestQr(data);
     renderQr();
     toast("새 QR을 발급했습니다");
   }

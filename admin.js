@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.68" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.76" } }
       })
     : null;
 
@@ -1590,7 +1590,7 @@
     let map = new Map();
     if(ids.length){
       const { data, error } = await adminSb.from("biteboss_qr_codes")
-        .select("store_id,token,is_active,expires_at,created_at")
+        .select("*")
         .in("store_id", ids).eq("is_active", true);
       if(error){ box.innerHTML = `<div class="admin-empty">QR을 불러오지 못했습니다.</div>`; return; }
       map = new Map((data || []).map(row => [row.store_id, row]));
@@ -1607,7 +1607,7 @@
       box.innerHTML = filtered.slice((page-1)*ADMIN_PAGE_SIZE,page*ADMIN_PAGE_SIZE).map(store => {
         const qr = map.get(store.id);
         const valid = qr && (!qr.expires_at || new Date(qr.expires_at).getTime()>Date.now());
-        const link = valid ? `${location.origin}${location.pathname.replace(/admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(qr.token)}` : "";
+        const link = valid && qr.short_code ? `${location.origin}/q/${qr.short_code}` : valid ? `${location.origin}${location.pathname.replace(/admin\.html.*$/, "index.html")}?claim=${encodeURIComponent(qr.token)}` : "";
         return `<article class="admin-qr-row">
           <div class="admin-qr-main"><div class="admin-qr-head"><div class="admin-qr-identity"><strong>${escapeHtml(store.name)}</strong><span class="admin-qr-state ${qr ? "is-active" : ""} ${valid ? "is-valid" : ""}">${valid ? "사용 가능" : qr ? "만료" : "미발급"}</span></div><p>${escapeHtml([store.city,store.district].filter(Boolean).join(" ")||"정식 제휴")}</p></div></div>
           <div class="admin-qr-actions">${link ? `<button class="secondary-btn" data-copy="${escapeAttr(link)}" type="button">링크 복사</button>` : ""}<button class="secondary-btn" data-rotate="${escapeAttr(store.id)}" type="button">${qr ? "재발급" : "QR 발급"}</button></div>

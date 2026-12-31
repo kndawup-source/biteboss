@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.75" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.76" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.75"></script>
-  <script src="/vendor/supabase.js?v=1.0.75" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.75"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.75" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.75" />
+  <script src="./app-config.js?v=1.0.76"></script>
+  <script src="/vendor/supabase.js?v=1.0.76" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.76"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.76" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.76" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -96,7 +96,7 @@
       </section>
 
       <button class="home-boss" data-open-store-page="game" type="button">
-        <i aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
+        <i class="boss-face" aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
         <span><strong id="storeMetricBoss">-</strong></span>
         <em id="storeMetricExpire">-</em>
       </button>
@@ -141,12 +141,14 @@
     <section class="store-admin-page" id="store-admin-store">
       <div class="store-admin-head"><div><h2>매장 정보</h2></div></div>
 
+      <div class="info-layout">
       <section class="store-subsection info-list">
         <form id="storeInfoForm">
           <input name="hours" type="hidden" />
         <details class="info-item" data-info="basic">
-          <summary><span>기본 정보</span><em data-info-state="basic"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 10v9h15v-9M3.5 6.5 5 4h14l1.5 2.5V8a2.6 2.6 0 0 1-5.5.5 3 3 0 0 1-6 0A2.6 2.6 0 0 1 3.5 8zM10 19v-5h4v5"/></svg></i><span>기본 정보</span><em data-info-state="basic"></em></summary>
           <div class="info-body">
+<h3 class="info-title">기본 정보</h3>
 <div class="store-form">
           <label>매장명<input name="name" class="input" required /></label>
           <label>카테고리<select name="category" class="input"><option value="restaurant">식당</option><option value="cafe">카페</option><option value="dessert">디저트</option><option value="bakery">베이커리</option><option value="fastfood">패스트푸드</option><option value="pub">펍</option></select></label>
@@ -159,8 +161,9 @@
           </div>
         </details>
         <details class="info-item" data-info="hours">
-          <summary><span>영업시간</span><em data-info-state="hours"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></i><span>영업시간</span><em data-info-state="hours"></em></summary>
           <div class="info-body">
+<h3 class="info-title">영업시간</h3>
 <div class="store-form">
 <label class="half">영업 시작<select name="hours_open" class="input"><option value="">선택</option><option value="00:00">00:00</option>
 <option value="00:30">00:30</option>
@@ -267,8 +270,9 @@
           </div>
         </details>
         <details class="info-item" data-info="contact">
-          <summary><span>연락처와 채널</span><em data-info-state="contact"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4h2.5l1.3 4-2 1.5a11 11 0 0 0 5.2 5.2l1.5-2 4 1.3V17a2.5 2.5 0 0 1-2.8 2.5A14.5 14.5 0 0 1 4.5 6.8 2.5 2.5 0 0 1 7 4z"/></svg></i><span>연락처와 채널</span><em data-info-state="contact"></em></summary>
           <div class="info-body">
+<h3 class="info-title">연락처와 채널</h3>
 <div class="store-form">
           <label>전화번호<input name="phone" class="input" /></label>
 <label>웹사이트<input name="website_url" class="input" type="url" inputmode="url" placeholder="https://" /></label>
@@ -282,8 +286,9 @@
         </details>
         </form>
         <details class="info-item" data-info="photos">
-          <summary><span>사진</span><em data-info-state="photos"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.7" r="3.2"/></svg></i><span>사진</span><em data-info-state="photos"></em></summary>
           <div class="info-body">
+<h3 class="info-title">사진</h3>
         <div class="photo-action-row">
           <button id="takePhotoBtn" class="primary-btn" type="button">사진 찍기</button>
           <button id="choosePhotoBtn" class="secondary-btn" type="button">앨범에서 선택</button>
@@ -295,8 +300,9 @@
           </div>
         </details>
         <details class="info-item" data-info="menu">
-          <summary><span>메뉴</span><em data-info-state="menu"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3.5v17M4.2 3.5V8a2.8 2.8 0 0 0 5.6 0V3.5M17 20.5v-17c-2.4 1-3.5 3.6-3.5 7.5 0 1.7 1 2.5 3.5 2.5"/></svg></i><span>메뉴</span><em data-info-state="menu"></em></summary>
           <div class="info-body">
+<h3 class="info-title">메뉴</h3>
         <div id="menuList" class="store-list"></div>
         <form id="menuForm" class="store-form compact">
           <label>메뉴명<input name="name" class="input" required /></label>
@@ -308,20 +314,23 @@
           </div>
         </details>
         <details class="info-item" data-info="profile">
-          <summary><span>소개와 편의시설</span><em data-info-state="profile"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 6.5h14M5 12h14M5 17.5h8"/></svg></i><span>소개와 편의시설</span><em data-info-state="profile"></em></summary>
           <div class="info-body">
+<h3 class="info-title">소개와 편의시설</h3>
         <div id="storeProfileEditor"></div>
           </div>
         </details>
         <details class="info-item" data-info="busy">
-          <summary><span>붐비는 시간</span><em data-info-state="busy"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 19v-5M10 19V9M14 19V5M18 19v-8"/></svg></i><span>붐비는 시간</span><em data-info-state="busy"></em></summary>
           <div class="info-body">
+<h3 class="info-title">붐비는 시간</h3>
         <div id="storeBusyEditor"></div>
           </div>
         </details>
         <details class="info-item" data-info="video">
-          <summary><span>영상</span><em data-info-state="video"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m10.3 9.5 4.2 2.5-4.2 2.5z"/></svg></i><span>영상</span><em data-info-state="video"></em></summary>
           <div class="info-body">
+<h3 class="info-title">영상</h3>
         <form id="storeVideoForm" class="store-form compact">
           <label class="wide">YouTube 주소<input name="video_url" class="input" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." /></label>
           <div class="wide store-form-actions"><button class="primary-btn" type="submit">영상 추가</button></div>
@@ -331,8 +340,9 @@
           </div>
         </details>
         <details class="info-item" data-info="url">
-          <summary><span>매장 페이지 주소</span><em data-info-state="url"></em></summary>
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 14a3.6 3.6 0 0 0 5.2 0l2.8-2.8A3.7 3.7 0 0 0 12.8 6l-1.3 1.3M14 10a3.6 3.6 0 0 0-5.2 0L6 12.8A3.7 3.7 0 0 0 11.2 18l1.3-1.3"/></svg></i><span>매장 페이지 주소</span><em data-info-state="url"></em></summary>
           <div class="info-body">
+<h3 class="info-title">매장 페이지 주소</h3>
         <form id="storeSeoForm" class="store-form compact store-url-settings">
           <label class="wide">주소<input name="slug" class="input" type="text" inputmode="url" autocomplete="off" placeholder="예: sample-store"/></label>
           <div id="storeUrlPreview" class="inline-status wide"></div>
@@ -344,8 +354,9 @@
       </section>
 
       <section class="store-subsection info-list">
-        <button class="info-link" data-store-pin type="button"><span>비밀번호 변경</span></button>
+        <button class="info-link" data-store-pin type="button"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i><span>비밀번호 변경</span></button>
       </section>
+      </div>
     </section>
 
     <section class="store-admin-page" id="store-admin-game">
@@ -435,13 +446,14 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.75"></script>
-<script src="./dialog.js?v=1.0.75"></script>
-<script src="./store-promo.js?v=1.0.75"></script>
-<script src="./store-profile.js?v=1.0.75"></script>
-<script src="./store-qr-print.js?v=1.0.75"></script>
-<script src="./store-pass-scan.js?v=1.0.75"></script>
-<script src="./store-report.js?v=1.0.75"></script>
-<script src="./store-admin.js?v=1.0.75"></script>
+<script src="./error-report.js?v=1.0.76"></script>
+<script src="./dialog.js?v=1.0.76"></script>
+<script src="./store-promo.js?v=1.0.76"></script>
+<script src="./store-profile.js?v=1.0.76"></script>
+<script src="./qr-small.js?v=1.0.76"></script>
+<script src="./store-qr-print.js?v=1.0.76"></script>
+<script src="./store-pass-scan.js?v=1.0.76"></script>
+<script src="./store-report.js?v=1.0.76"></script>
+<script src="./store-admin.js?v=1.0.76"></script>
 </body>
 </html>
