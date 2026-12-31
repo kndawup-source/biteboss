@@ -316,7 +316,7 @@
     });
     paintChips();
 
-    return Object.freeze({ apply, close, refresh(){ if(isOpen) drawMarkers(); }, isFiltered:() => filter !== "all", isBossFilter:() => filter === "boss" });
+    return Object.freeze({ apply, close, refresh(){ if(isOpen) drawMarkers(); }, isFiltered:() => filter !== "all", showsFar:() => filter === "boss" || filter === "benefit" });
   }
 
   window.BiteBossMapView = Object.freeze({ FILTERS, create });

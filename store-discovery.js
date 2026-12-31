@@ -245,6 +245,30 @@
       return rows;
     }
 
+    // A store with a benefit but no boss may be in neither list; it still belongs on the map and under "혜택".
+    async function withBenefitStores(rows){
+      const known = new Set(rows.map(store => String(store.id)));
+      const missing = [...benefitStores].filter(id => !known.has(id)).slice(0, 100);
+      if(!missing.length) return rows;
+      let result;
+      try{
+        result = await sb.from("biteboss_stores")
+          .select("id,name,category,city,district,address,latitude,longitude,photo_url,hours,partnership_status")
+          .in("id", missing).eq("status", "active");
+      }catch(error){ result = { error }; }
+      if(result.error || !Array.isArray(result.data)){
+        if(result.error) console.warn("BiteBoss benefit store rows:", result.error);
+        return rows;
+      }
+      const at = bridge.lastPosition?.coords, radius = Number(bridge.config.nearby_radius_m || 3000);
+      result.data.forEach(store => {
+        const spot = at && normalizeStoreCoordinates(store);
+        store.distance_m = spot ? Math.round(haversineMeters(at.latitude, at.longitude, spot.latitude, spot.longitude)) : null;
+        store.is_far = Boolean(at && !(store.distance_m <= radius && spot));
+      });
+      return [...rows, ...result.data];
+    }
+
     async function loadStores(){
       let result;
       const held = heldStoresRequest(), benefits = loadBenefitStores();
@@ -269,8 +293,9 @@
         return;
       }
 
-      bridge.stores = dropUnknownDistances(await withHeldStores(Array.isArray(result.data) ? result.data : [], held));
+      const listed = await withHeldStores(Array.isArray(result.data) ? result.data : [], held);
       await benefits;
+      bridge.stores = dropUnknownDistances(await withBenefitStores(listed));
       markBenefits(bridge.stores);
       bridge.storesLoaded = true;
       sortNearbyStores(bridge.stores);
@@ -313,7 +338,7 @@
         });
 
         if(!refreshed.error){
-          const nextStores = Array.isArray(refreshed.data) ? await withHeldStores(refreshed.data) : bridge.stores;
+          const nextStores = Array.isArray(refreshed.data) ? await withBenefitStores(await withHeldStores(refreshed.data)) : bridge.stores;
           const beforeIds = bridge.stores.map(store => String(store.id)).join("|");
           const afterIds = nextStores.map(store => String(store.id)).join("|");
           bridge.stores = markBenefits(nextStores);

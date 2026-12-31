@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.81";
+  const BITEBOSS_BUILD = "1.0.82";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1753,8 +1753,8 @@
     if(!box) return;
 
     storeBaseRows = Array.isArray(list) ? list : [];
-    // Far taken stores belong to the map and the "점령 중" filter, not to the list around me.
-    const listed = storeMapView?.isBossFilter() ? storeBaseRows : storeBaseRows.filter(store => !store.is_far);
+    // Far stores belong to the map and to the filters that ask for them, not to the list around me.
+    const listed = storeMapView?.showsFar() ? storeBaseRows : storeBaseRows.filter(store => !store.is_far);
     storeViewRows = storeMapView ? storeMapView.apply(listed) : listed;
     storeMapView?.refresh();
     if(options.resetPage) storePage = 1;
