@@ -134,7 +134,7 @@
     }
 
     // Every crew tab opens with my own crew, or with the way to start one.
-    function showMyCrew({ index = -1, crew = null, value = "" } = {}){
+    function showMyCrew({ index = -1, crew = null, value = "", note = "" } = {}){
       const box = (0, bridge.$)("#myRankSummary");
       if(!box) return;
       const mine = bridge.organization;
@@ -163,9 +163,41 @@
         <span ${trigger} aria-label="${(0, bridge.escapeAttr)(name)} 크루 프로필 열기">${(0, bridge.bossAvatarMarkup)(avatar, name, "my-rank-avatar")}</span>
         <div class="my-rank-copy">
           <b ${trigger}>${(0, bridge.escapeHtml)(name)}</b>
-          <small>${value ? `멤버 ${members}명` : `멤버 ${members}명 · 점령지 ${territories}곳`}</small>
+          <small>${note ? (0, bridge.escapeHtml)(note) : value ? `멤버 ${members}명` : `멤버 ${members}명 · 점령지 ${territories}곳`}</small>
         </div>`;
       box.classList.remove("hidden");
+    }
+
+    // Weekly crew war: newly taken stores since Monday. Everyone starts from zero each week.
+    async function showCrewWar(war, isCurrentRequest, commitRankView){
+      const rows = await hydrateCrewLeaderNames(Array.isArray(war.rows) ? war.rows : [], ["id"]);
+      if(!isCurrentRequest() || !commitRankView()) return;
+      const days = Math.max(1, Math.ceil((new Date(war.ends_at).getTime() - Date.now()) / 86400000));
+      const box = (0, bridge.$)("#crewWar");
+      if(box){
+        box.innerHTML = `
+          <div><h3>주간 크루전</h3><p>이번 주에 새로 점령한 매장이 많은 크루가 이겨요</p></div>
+          <strong>${days > 1 ? `${days}일 남음` : "오늘 마감"}</strong>
+          ${war.last?.name ? `<p class="crew-war-last"><span>지난주 우승</span><b>${(0, bridge.escapeHtml)(war.last.name)}</b><em>${Number(war.last.score || 0)}곳</em></p>` : ""}`;
+        box.classList.remove("hidden");
+      }
+      const mine = String(bridge.organization?.id || "").trim();
+      const index = mine ? rows.findIndex(row => String(row.id || "") === mine) : -1;
+      const gap = index > 0 ? Number(rows[0].score || 0) - Number(rows[index].score || 0) : 0;
+      showMyCrew({ index, crew:rows[index], note:index === 0 ? "지금 1위예요" : index > 0 ? (gap ? `1위까지 ${gap + 1}곳` : "한 곳만 더 점령하면 1위") : "매장을 새로 점령하면 참가해요" });
+      setRankItems(rows.map((row,rank) => {
+        const id = (0, bridge.escapeAttr)(row.id || ""), name = (0, bridge.escapeHtml)(row.name || "크루");
+        return `
+          <article class="rank-card organization-rank-card">
+            <span class="rank-number">${rank + 1}</span>
+            <span class="rank-avatar-slot crew-rank-profile-trigger" data-organization-profile="${id}" role="button" tabindex="0" aria-label="${(0, bridge.escapeAttr)(row.name || "크루")} 크루 프로필 열기">${(0, bridge.bossAvatarMarkup)(row.avatar_url || "", row.name || "크루", "crew-rank-avatar")}</span>
+            <div class="rank-copy crew-rank-copy">
+              <strong class="rank-title crew-rank-name-link crew-rank-profile-trigger" data-organization-profile="${id}" role="button" tabindex="0">${name}</strong>
+              <div class="rank-meta meta">${crewMetaMarkup(row)}</div>
+            </div>
+            <div class="rank-result"><b>${Number(row.score || 0).toLocaleString("ko-KR")}</b><span>곳</span></div>
+          </article>`;
+      }), "이번 주 첫 점령을 노려보세요.");
     }
 
     async function loadRank(){
@@ -180,6 +212,7 @@
       const commitRankView = ({ hideMyRank = true } = {}) => {
         if(!isCurrentRequest()) return false;
         if(hideMyRank) myBox?.classList.add("hidden");
+        (0, bridge.$)("#crewWar")?.classList.add("hidden");
         return true;
       };
 
@@ -256,6 +289,13 @@
       const rankingRequest = usePeriodRanking
         ? sb.rpc("biteboss_period_rank_v8160", { p_scope:requestedRank, p_period:period, p_limit:50 })
         : sb.rpc("biteboss_game_rankings_v656", { p_scope:requestedRank, p_limit:50 });
+      if(requestedRank === "organizations" && period === "week"){
+        let war = null;
+        try{ war = await sb.rpc("biteboss_crew_war_v1027"); }catch(error){ war = { error }; }
+        if(!isCurrentRequest()) return;
+        if(!war.error && war.data?.ok) return showCrewWar(war.data, isCurrentRequest, commitRankView);
+        console.warn("BiteBoss crew war:", war.error);
+      }
       const { data, error } = await rankingRequest;
       if(!isCurrentRequest()) return;
 

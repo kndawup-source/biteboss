@@ -1,171 +1,142 @@
-/* A short runner for the wait. It stands ready with the countdown; the first tap starts it. It never touches the capture itself. */
+/* A 30-second game for the wait: crowns pop out of nine plates, tap them before they hide. It never touches the capture itself. */
 (function(){
   "use strict";
-  const BEST_KEY = "biteboss-wait-best";
-  const CROWN = "M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1z";
+  const BEST_KEY = "biteboss-tap-best";
+  const ROUND = 30;
+  const PAUSED = new Set(["hold", "outside", "low_accuracy", "cancelled"]);
+  const POINTS = Object.freeze({ crown:1, gold:3, bomb:-2 });
+  const CROWN = '<svg viewBox="2 4 20 17"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg>';
+  const BOMB = '<svg viewBox="0 0 24 24"><circle cx="11" cy="14.5" r="7.5" fill="#8b8b95"/><path d="M8 11.5a4 4 0 0 1 2.4-1.6" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><path d="m15.6 8.6 1.5-1.7q1.2-1.2 2.6-.4" fill="none" stroke="#c9c9d0" stroke-width="1.6" stroke-linecap="round"/><path d="m20.6 3.4.5 2 1.9.6-1.9.7-.5 2-.7-2-1.9-.7 1.9-.6z" fill="#ff5a63"/></svg>';
   let game = null;
 
   const readBest = () => { try{ return Number(localStorage.getItem(BEST_KEY)) || 0; }catch{ return 0; } };
   const saveBest = value => { try{ localStorage.setItem(BEST_KEY, String(value)); }catch{} };
 
-  function start(host, { character = "" } = {}){
+  function start(host, { character = "", onScore = null } = {}){
     stop();
     if(!host) return null;
+    const screen = host.closest(".takeover-screen") || host;
+    const points = screen.querySelector(".wait-game-points");
     host.hidden = false;
-    host.innerHTML = '<p class="wait-game-score"><b>0</b><span></span></p><canvas aria-label="화면을 눌러 포크를 뛰어넘는 게임"></canvas><p class="wait-game-hint">화면을 누르면 뛰어요</p>';
-    const canvas = host.querySelector("canvas");
-    const ctx = canvas.getContext("2d");
-    const score = host.querySelector("b");
-    const best = host.querySelector(".wait-game-score span");
-    const hint = host.querySelector(".wait-game-hint");
-    const crown = new Path2D(CROWN);
-    const state = { frame:0, last:0, w:0, h:0, y:0, vy:0, time:0, next:0, forks:[], score:0, best:readBest(), over:false, overAt:0, running:false };
-    // The operator picks who runs: an uploaded picture, an emoji, or the crown.
-    const isPicture = /^https:\/\//.test(character);
-    const picture = isPicture ? new Image() : null;
-    if(picture){ picture.decoding = "async"; picture.src = character; }
-    const emoji = isPicture ? "" : character;
-    const size = character ? 46 : 38, left = 30, gravity = 2300, jump = 760;
+    host.innerHTML = `<div class="wait-game-board" aria-hidden="true">${'<div class="wait-game-cell"><i class="wait-game-plate"></i><div class="wait-game-mask"><span class="wait-game-pop"></span></div></div>'.repeat(9)}</div><p class="wait-game-note" aria-hidden="true"></p>`;
+    const board = host.querySelector(".wait-game-board"), note = host.querySelector(".wait-game-note");
+    const cells = [...host.querySelectorAll(".wait-game-cell")].map(node => ({ node, pop:node.querySelector(".wait-game-pop"), kind:"", until:0, free:0 }));
+    const state = { frame:0, last:0, clock:0, played:0, next:.25, score:0, best:readBest(), running:false, over:false, top:null, sent:0 };
 
-    function fit(){
-      const box = canvas.getBoundingClientRect();
-      const ratio = Math.min(3, window.devicePixelRatio || 1);
-      state.w = box.width; state.h = box.height;
-      canvas.width = Math.round(box.width * ratio); canvas.height = Math.round(box.height * ratio);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    // The operator picks who pops up: an uploaded picture, an emoji, or the crown.
+    let face = CROWN;
+    if(/^https:\/\//.test(character)){
+      const picture = new Image();
+      picture.onload = () => { face = `<img src="${picture.src.replace(/"/g, "%22")}" alt="" draggable="false">`; };
+      picture.src = character;
+    }else if(character){
+      const span = document.createElement("span");
+      span.className = "wait-game-emoji";
+      span.textContent = character;
+      face = span.outerHTML;
     }
 
-    function paintScore(){
-      score.textContent = String(state.score);
-      best.textContent = state.best ? `최고 ${state.best}` : "";
+    const isPaused = () => PAUSED.has(screen.dataset.status);
+
+    function paint(){
+      if(points) points.textContent = state.running ? `${state.score}점` : "";
+      const top = state.top;
+      // The store's best stands here; until someone has one, my own.
+      const goal = top && state.score <= top.score ? `${top.mine ? "내가 1등" : `1등 ${top.name}`} · ${top.score}점` : top ? "신기록!" : state.best > state.score ? `내 최고 ${state.best}점` : "";
+      note.textContent = state.over ? "탭하면 다시" : state.running ? goal : "튀어나오면 탭하세요";
+    }
+
+    // Each finished round is reported once, and only when it beats the last one reported.
+    function report(){
+      if(!onScore || state.score <= state.sent) return;
+      state.sent = state.score;
+      onScore(state.score);
+    }
+
+    function hide(cell){
+      cell.kind = "";
+      cell.free = state.clock + .3;
+      cell.node.classList.remove("is-up");
+    }
+
+    function show(){
+      const free = cells.filter(cell => !cell.kind && cell.free <= state.clock);
+      const pace = Math.min(1, state.played / ROUND);
+      state.next = state.running ? .64 - pace * .26 : 1;
+      if(!free.length) return;
+      const cell = free[Math.floor(Math.random() * free.length)], luck = Math.random();
+      cell.kind = !state.running || state.played < 1.5 ? "crown" : luck < .12 ? "gold" : luck < .3 ? "bomb" : "crown";
+      cell.until = state.clock + (state.running ? (1.15 - pace * .4) * (cell.kind === "gold" ? .75 : 1) : 1.6);
+      cell.pop.innerHTML = cell.kind === "bomb" ? BOMB : face;
+      cell.node.classList.remove("is-hit");
+      cell.node.dataset.kind = cell.kind;
+      cell.node.classList.add("is-up");
     }
 
     function reset(){
-      Object.assign(state, { y:0, vy:0, time:0, next:.75, forks:[], score:0, over:false });
-      hint.textContent = state.running ? "" : "화면을 누르면 시작해요";
-      paintScore();
+      cells.forEach(hide);
+      Object.assign(state, { played:0, next:.35, score:0, over:false });
+      paint();
     }
 
     function press(event){
-      if(event?.target?.closest?.("button,a")) return;
-      if(event?.cancelable) event.preventDefault();
-      if(state.over){ if(performance.now() - state.overAt > 350) reset(); return; }
-      if(!state.running){ state.running = true; hint.textContent = ""; }
-      if(state.y === 0) state.vy = jump;
-    }
-
-    function key(event){
-      if(event.code !== "Space" && event.code !== "ArrowUp") return;
-      if(event.target?.closest?.("button,a")) return;
-      press(event);
-    }
-
-    function step(delta){
-      state.time += delta;
-      const speed = Math.min(330, 185 + state.time * 5.5);
-      state.y += state.vy * delta;
-      state.vy -= gravity * delta;
-      if(state.y <= 0){ state.y = 0; state.vy = 0; }
-      state.next -= delta;
-      if(state.next <= 0){
-        const pair = state.time > 7 && Math.random() < .3;
-        state.forks.push({ x:state.w + 10, w:pair ? 30 : 13, h:32 + Math.random() * 16, done:false });
-        state.next = .95 + Math.random() * .75;
-      }
-      state.forks.forEach(fork => {
-        fork.x -= speed * delta;
-        if(!fork.done && fork.x + fork.w < left){
-          fork.done = true;
-          state.score += 1;
-          if(state.score > state.best){ state.best = state.score; saveBest(state.best); }
-          paintScore();
-        }
-        // A little forgiving at the edges: a graze is not a hit.
-        if(fork.x + 4 < left + size - 8 && fork.x + fork.w - 4 > left + 8 && state.y < fork.h - 7){
-          state.over = true;
-          state.overAt = performance.now();
-          hint.textContent = "다시 하려면 화면을 눌러요";
-        }
-      });
-      state.forks = state.forks.filter(fork => fork.x > -40);
-    }
-
-    function drawFork(x, ground, height){
-      ctx.beginPath();
-      ctx.moveTo(x + 6.5, ground); ctx.lineTo(x + 6.5, ground - height + 15);
-      ctx.moveTo(x + 1.5, ground - height); ctx.lineTo(x + 1.5, ground - height + 9);
-      ctx.quadraticCurveTo(x + 1.5, ground - height + 15, x + 6.5, ground - height + 15);
-      ctx.quadraticCurveTo(x + 11.5, ground - height + 15, x + 11.5, ground - height + 9);
-      ctx.lineTo(x + 11.5, ground - height);
-      ctx.moveTo(x + 6.5, ground - height); ctx.lineTo(x + 6.5, ground - height + 12);
-      ctx.stroke();
-    }
-
-    function draw(){
-      const ground = state.h - 6;
-      ctx.clearRect(0, 0, state.w, state.h);
-      ctx.strokeStyle = "rgba(255,255,255,.4)"; ctx.lineWidth = 1.5; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(state.w, ground); ctx.stroke();
-      ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
-      state.forks.forEach(fork => { drawFork(fork.x, ground, fork.h); if(fork.w > 20) drawFork(fork.x + 17, ground, fork.h - 5); });
-
-      const foot = ground - state.y, still = !state.running || state.y > 0 || state.over;
-      ctx.save();
-      ctx.globalAlpha = state.over ? .55 : 1;
-      if(picture ? picture.naturalWidth : emoji) drawCharacter(foot, still);
-      else drawCrown(foot, still);
-      ctx.restore();
-    }
-
-    function drawCharacter(foot, still){
-      const bounce = still ? 0 : Math.abs(Math.sin(state.time * 14)) * 4;
-      if(picture){
-        const scale = Math.min(size / picture.naturalWidth, size / picture.naturalHeight);
-        const width = picture.naturalWidth * scale, height = picture.naturalHeight * scale;
-        ctx.drawImage(picture, left + (size - width) / 2, foot - height - bounce, width, height);
-        return;
-      }
-      ctx.fillStyle = "#fff";
-      ctx.font = `${size - 6}px system-ui, "Apple Color Emoji", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(emoji, left + size / 2, foot - 5 - bounce);
-    }
-
-    function drawCrown(foot, still){
-      const stride = still ? 0 : Math.sin(state.time * 22) * 4;
-      ctx.beginPath();
-      ctx.moveTo(left + 13, foot - 9); ctx.lineTo(left + 12 + stride, foot - 1);
-      ctx.moveTo(left + 25, foot - 9); ctx.lineTo(left + 26 - stride, foot - 1);
-      ctx.stroke();
-      ctx.translate(left, foot - size + 4);
-      ctx.scale(size / 18.3, size / 18.3);
-      ctx.translate(-2.85, -5.2);
-      ctx.fillStyle = "#fff";
-      ctx.fill(crown);
+      if(event.target?.closest?.("button,a") || !host.contains(event.target)) return;
+      if(event.cancelable) event.preventDefault();
+      if(isPaused()) return;
+      if(state.over){ if(performance.now() - state.overAt > 600) reset(); return; }
+      const node = event.target.closest(".wait-game-cell"), cell = cells.find(item => item.node === node);
+      if(!cell?.kind) return;
+      if(!state.running){ state.running = true; state.played = 0; screen.classList.add("is-running"); }
+      const gain = POINTS[cell.kind];
+      state.score = Math.max(0, state.score + gain);
+      if(state.score > state.best){ state.best = state.score; saveBest(state.best); }
+      const mark = document.createElement("b");
+      mark.className = `wait-game-gain${gain < 0 ? " is-loss" : ""}`;
+      mark.textContent = gain > 0 ? `+${gain}` : `−${-gain}`;
+      mark.addEventListener("animationend", () => mark.remove());
+      cell.node.append(mark);
+      cell.node.classList.add("is-hit");
+      hide(cell);
+      paint();
     }
 
     function loop(now){
-      const delta = Math.min(.034, (now - (state.last || now)) / 1000);
+      const delta = Math.min(.05, (now - (state.last || now)) / 1000);
       state.last = now;
-      if(state.running && !state.over) step(delta);
-      draw();
+      const paused = isPaused();
+      // Away from the store the big number and one line are enough, unless a round is on.
+      screen.classList.toggle("is-board", screen.dataset.status !== "cancelled" && (!paused || state.running));
+      if(!paused && !state.over){
+        state.clock += delta;
+        if(state.running) state.played += delta;
+        cells.forEach(cell => { if(cell.kind && state.clock >= cell.until) hide(cell); });
+        state.next -= delta;
+        if(state.next <= 0) show();
+        if(state.played >= ROUND){
+          state.over = true;
+          state.overAt = performance.now();
+          cells.forEach(hide);
+          paint();
+          report();
+        }
+      }
       state.frame = requestAnimationFrame(loop);
     }
 
-    const screen = host.closest(".takeover-screen") || host;
-    screen.classList.add("is-playing");
-    fit(); reset();
+    reset();
+    screen.classList.toggle("is-board", !isPaused());
     screen.addEventListener("pointerdown", press);
-    window.addEventListener("keydown", key);
-    window.addEventListener("resize", fit);
     state.frame = requestAnimationFrame(loop);
-    game = { state, press, end(){
+    game = { setTop(top){
+      if(!top?.name) return;
+      state.top = { name:String(top.name), score:Number(top.score) || 0, mine:top.mine === true };
+      paint();
+    }, end(){
+      if(!state.over) report();
       cancelAnimationFrame(state.frame);
-      screen.classList.remove("is-playing");
+      screen.classList.remove("is-board", "is-running");
       screen.removeEventListener("pointerdown", press);
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("resize", fit);
+      if(points) points.textContent = "";
       host.hidden = true;
       host.innerHTML = "";
     } };

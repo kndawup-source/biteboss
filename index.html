@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.25" />
+  <meta name="biteboss-build" content="1.0.29" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.25" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.25" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.29" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.29" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -82,7 +82,7 @@
       </div>
 
       <button id="challengeNextCard" class="challenge-hero" type="button" aria-label="다음 목표 매장 정보 열기">
-        <span class="challenge-hero-label">다음 목표</span>
+        <span id="challengeNextLabel" class="challenge-hero-label">다음 목표</span>
         <strong id="challengeNextTarget">주변 매장을 찾고 있어요</strong>
         <small id="challengeNextMeta" class="hidden"></small>
         <b id="challengeNextDistance" class="hidden"></b>
@@ -97,7 +97,7 @@
       <section id="gamePulse" class="game-pulse hidden" aria-label="지금 할 일"></section>
       <section class="page-sheet" aria-label="매장 목록">
       <div class="store-filters" data-store-filters role="group" aria-label="매장 골라 보기"></div>
-      <div id="storeList" class="store-list challenge-store-list"></div>
+      <div id="storeList" class="store-list challenge-store-list"><div class="store-skeleton" role="status" aria-label="매장을 불러오는 중"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
       <nav id="storePagination" class="list-pagination hidden" aria-label="매장 목록 페이지"></nav>
       </section>
     </section>
@@ -113,6 +113,7 @@
         </div>
         <div class="page-meter-track"><span id="rankMeterBar"></span></div>
       </section>
+      <section id="crewWar" class="crew-war hidden" aria-label="주간 크루전"></section>
       <section id="myRankSummary" class="my-rank-summary hidden" aria-label="내 순위"></section>
       <section class="page-sheet" aria-label="순위 목록">
       <div class="rank-tabs rank-type-tabs" role="group" aria-label="순위 종류">
@@ -285,8 +286,8 @@
 </section>
 
 <section id="takeoverScreen" class="takeover-screen hidden" aria-live="polite" aria-atomic="true">
-  <div class="takeover-flood" aria-hidden="true"></div>
   <div class="takeover-screen-inner">
+    <button id="takeoverCancelBtn" class="takeover-cancel" type="button" aria-label="점령 취소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     <div class="takeover-title-block">
       <span id="takeoverEyebrow" class="takeover-eyebrow">점령 중</span>
       <strong id="takeoverStoreName" class="takeover-store-name">매장</strong>
@@ -300,14 +301,12 @@
     </aside>
     <div class="takeover-count-wrap">
       <div id="takeoverCount" class="takeover-count" aria-live="off"></div>
-      <div id="waitGame" class="wait-game" hidden></div>
+      <p id="takeoverStatus" class="takeover-status">매장 안에 머물러 주세요</p>
+      <b class="wait-game-points" aria-hidden="true"></b>
     </div>
     <div class="takeover-bottom">
-      <div class="takeover-bottom-grid">
-        <p id="takeoverStatus" class="takeover-status">매장 안에 머물러 주세요.</p>
-      </div>
       <div class="takeover-progress" aria-hidden="true"><span id="takeoverProgressBar"></span></div>
-      <button id="takeoverCancelBtn" class="takeover-cancel" type="button">취소</button>
+      <div id="waitGame" class="wait-game" hidden></div>
     </div>
   </div>
 </section>
@@ -348,15 +347,15 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.0.25"></script>
-<script src="/dialog.js?v=1.0.25"></script>
-<script src="/store-promo.js?v=1.0.25"></script>
-<script src="/wait-game.js?v=1.0.25"></script>
-<script src="/store-profile.js?v=1.0.25"></script>
-<script src="/map-engine.js?v=1.0.25"></script>
-<script src="/sheriff.js?v=1.0.25"></script>
-<script src="/store-map-view.js?v=1.0.25"></script>
-<script src="/legal-page.js?v=1.0.25"></script>
-<script src="/bootstrap.js?v=1.0.25"></script>
+<script src="/error-report.js?v=1.0.29"></script>
+<script src="/dialog.js?v=1.0.29"></script>
+<script src="/store-promo.js?v=1.0.29"></script>
+<script src="/wait-game.js?v=1.0.29"></script>
+<script src="/store-profile.js?v=1.0.29"></script>
+<script src="/map-engine.js?v=1.0.29"></script>
+<script src="/sheriff.js?v=1.0.29"></script>
+<script src="/store-map-view.js?v=1.0.29"></script>
+<script src="/legal-page.js?v=1.0.29"></script>
+<script src="/bootstrap.js?v=1.0.29"></script>
 </body>
 </html>

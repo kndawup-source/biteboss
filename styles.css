@@ -994,7 +994,6 @@ body.user-app .store-card-boss{color:#111;font-weight:700}body.user-app .store-c
 /* Capture screen: black turns red as the seat is taken. Type does the work. */
 .takeover-screen{--done:0;background:#0b0b0d;color:#fff;isolation:isolate}
 .takeover-screen-inner{position:relative;z-index:1}
-.takeover-flood{position:absolute;z-index:0;inset:0;background:var(--accent);transform:translateY(calc(100% - var(--done)*1%));transition:transform .35s linear,background-color .4s}
 .takeover-eyebrow{color:#fff;font-size:13px;font-weight:500}
 body.user-app .takeover-store-name{font-size:clamp(34px,9.6vw,48px);line-height:1.18;font-weight:700;letter-spacing:-.04em;text-wrap:balance}
 .takeover-rival{display:block;margin-top:8px;font-size:14px;line-height:1.45;color:#fff}
@@ -1006,7 +1005,6 @@ body.user-app .takeover-store-name{font-size:clamp(34px,9.6vw,48px);line-height:
 .takeover-seconds.is-beat{animation:takeoverBeat .4s ease-out}
 @keyframes takeoverBeat{from{opacity:.25;transform:translateY(.05em)}}
 .takeover-count.is-hold{opacity:.45}
-.takeover-screen:is([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"],[data-status="cancelled"]) .takeover-flood{background:#3a3a3f}
 .takeover-bottom-grid{display:block}
 .takeover-status{color:#fff;font-size:14px;line-height:1.45;font-weight:500;text-align:center}
 .takeover-progress{display:none}
@@ -1054,7 +1052,7 @@ body.user-app .boss-victory-text{margin:2px 0 0;color:#fff;font-size:14px;line-h
 @keyframes duelGrow{from{width:0}}
 .boss-duel .duel-me u{background:var(--accent)}
 @media(max-height:700px){.boss-victory-scene{padding-top:0}.boss-seat{padding-top:36px}.boss-victory-crown{width:38px;margin-left:-19px}.boss-face.is-me{width:76px;height:76px;font-size:22px}.boss-face.is-rival{width:42px;height:42px;font-size:14px}.boss-victory dl,.boss-duel{margin-top:14px}.boss-victory-stage{padding:8px 0 16px}body.user-app .boss-victory-title{font-size:30px}body.user-app .boss-victory-store{margin-top:8px}}
-@media(prefers-reduced-motion:reduce){.takeover-screen *,.boss-victory *{animation:none!important}.takeover-flood{transition:none}}
+@media(prefers-reduced-motion:reduce){.takeover-screen *,.boss-victory *{animation:none!important}}
 /* Home */
 body.user-app .boss-home-hook{margin-bottom:22px;font-size:clamp(38px,11vw,60px);line-height:1.14;font-weight:800;letter-spacing:-.05em}
 .boss-home-action-label{font-size:14px;font-weight:600}
@@ -1886,19 +1884,6 @@ body.user-app #page-rank .rank-title{display:block;overflow:hidden;text-overflow
 .crew-start-mark svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .crew-start-btn{grid-column:3;grid-row:1;min-height:40px;padding:0 16px;border-radius:12px;background:#fff;color:#111;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer}
 .crew-start-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-/* capture: the seconds, and a game that is ready to run under them */
-.takeover-screen .takeover-count{font-size:clamp(140px,44vw,210px)!important;line-height:.9}
-.takeover-screen:has(.wait-game:not([hidden])){touch-action:none;user-select:none;-webkit-user-select:none}
-.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:18px;padding:10px 0}
-.takeover-screen[data-status="cancelled"] .wait-game{display:none}
-.wait-game{width:100%}
-.wait-game[hidden]{display:none}
-.wait-game canvas{display:block;width:100%;height:150px}
-.wait-game-score{display:flex;align-items:baseline;justify-content:space-between;margin:0;color:#fff;font-size:13px}
-.wait-game-score b{font-size:20px;font-weight:800;letter-spacing:-.03em}
-.wait-game-hint{min-height:20px;margin:8px 0 0;color:#fff;font-size:13px;line-height:20px;text-align:center;opacity:.85}
-@media(max-height:760px){.takeover-screen .takeover-count{font-size:112px!important}.wait-game canvas{height:120px}.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:10px}}
-@media(max-height:620px){.takeover-screen .takeover-count{font-size:72px!important}.wait-game canvas{height:96px}.takeover-screen:has(.wait-game:not([hidden])) .takeover-count-wrap{gap:4px;padding:4px 0}.takeover-screen:has(.wait-game:not([hidden])) .takeover-rival{display:none}.wait-game-hint{margin-top:2px}}
 /* sheriff: a game character, drawn as a star badge so it never looks like a person */
 .boss-mark.is-sheriff{background:#fff;color:#111;box-shadow:inset 0 0 0 2px #111}
 .boss-mark.is-sheriff svg,.boss-face.is-sheriff svg{fill:currentColor;stroke:none}
@@ -1921,3 +1906,84 @@ body.user-app .store-detail-modal .boss-strip.has-sheriff strong{white-space:now
 body.user-app .challenge-page .game-pulse-item:is(.is-guide,.is-partner-banner) strong{font-size:14px;line-height:1.4;font-weight:700}
 body.user-app .challenge-page .game-pulse-item:is(.is-guide,.is-partner-banner) small{font-size:12px;line-height:1.45;color:#6b6b73}
 @media(max-width:360px){body.user-app .store-detail-modal .boss-strip.is-empty:not(.has-sheriff) strong{font-size:16px}.store-detail-modal .boss-strip.is-empty .boss-strip-crew{font-size:13px}}
+/* records: faces, periods and counts */
+.store-detail-modal .boss-strip .boss-strip-crew{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.store-detail-modal .store-figures{grid-template-columns:repeat(3,minmax(0,1fr))}
+.store-detail-modal .store-figures strong{font-size:22px}
+.store-reigns.has-faces li{justify-content:flex-start;gap:14px;padding:12px 0}
+.store-reigns.has-faces li:first-child{padding-top:4px}
+.store-reigns.has-faces li>span:not(.boss-mark){flex:1}
+.store-reigns.has-faces strong{font-size:15px;font-weight:700}
+.store-reigns.has-faces small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.store-reigns.has-faces .is-now small{color:#6b6b73}
+.store-reigns.has-faces b{font-size:15px;font-weight:700}
+.store-reigns.has-faces .boss-mark{flex:none}
+.store-reigns-note{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:#f4f4f2;color:#111;font-size:13px;font-weight:600;line-height:1.5;text-align:center}
+.store-reigns.has-faces .boss-mark.has-face{padding:4px;background:none}
+.store-reigns.has-faces .boss-mark.has-face>i{right:-4px;bottom:-3px;background:#111;color:#fff}
+.store-reigns.has-faces .boss-mark.has-face.is-mine>i{background:var(--accent)}
+.store-reigns.has-faces .boss-mark.is-past{background:#f0f0ee;color:#6b6b73;font-size:16px;font-weight:700}
+/* loading rows, crew war */
+.store-skeleton{display:grid}
+.store-skeleton i{display:block;height:76px;background:radial-gradient(circle at 24px 38px,#ececea 23.5px,transparent 24px),linear-gradient(#ececea,#ececea) 62px 22px/38% 14px no-repeat,linear-gradient(#f3f3f1,#f3f3f1) 62px 44px/24% 11px no-repeat;animation:store-skeleton 1.2s ease-in-out infinite alternate}
+@keyframes store-skeleton{to{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.store-skeleton i{animation:none}}
+.crew-war{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;margin:0 0 12px;padding:20px;border-radius:24px;background:#fff;color:#111}
+.crew-war.hidden{display:none}
+.crew-war h3{margin:0;color:#111;font-size:20px;font-weight:800;line-height:1.3;letter-spacing:-.03em}
+.crew-war p{margin:4px 0 0;color:#6b6b73;font-size:13px;line-height:1.5;word-break:keep-all}
+.crew-war>strong{align-self:start;padding:6px 12px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+.crew-war .crew-war-last{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid #ececea}
+.crew-war-last :is(b,em){color:#111}
+.crew-war-last b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.crew-war-last em{font-style:normal;font-weight:700}
+.wait-game-score span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wait-game-score{gap:16px}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot){display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;row-gap:2px;align-content:center;text-align:left}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot) .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#111;color:#fff}
+.challenge-page .game-pulse-item.is-retake .guide-mark{background:var(--accent)}
+.challenge-page .game-pulse-item.is-retake .guide-mark svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot) :is(strong,small){grid-column:2;margin:0}
+body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) strong{font-size:14px;line-height:1.4;font-weight:700}
+body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font-size:12px;line-height:1.45;color:#6b6b73}
+/* capture: one number, one line under it, and a game along the bottom edge */
+.takeover-screen .takeover-count{font-size:clamp(150px,46vw,220px)!important;line-height:.86}
+.takeover-screen .takeover-count-wrap{gap:22px;padding:16px 0}
+.takeover-screen .takeover-status{font-size:16px;font-weight:600;letter-spacing:-.02em;word-break:keep-all}
+.takeover-screen .takeover-title-block{padding-right:52px}
+.takeover-screen .takeover-rival:empty{display:none}
+.takeover-screen .takeover-cancel{position:absolute;z-index:2;right:10px;top:calc(max(24px,var(--safe-top,0px)) + 5px);display:grid;place-items:center;width:48px;height:48px;min-width:0;margin:0;padding:0;border-radius:50%;background:none;color:#fff}
+.takeover-screen .takeover-cancel svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-height:640px){.takeover-screen .takeover-count{font-size:96px!important}.takeover-screen .takeover-count-wrap{gap:12px;padding:8px 0}.takeover-screen:has(.takeover-promo-slot:not(.hidden),.takeover-ad-slot:not(.hidden)) .takeover-rival{display:none}}
+@media(max-height:700px){.takeover-screen .takeover-cancel{top:calc(max(24px,var(--safe-top,0px)) - 11px)}}
+/* capture with the game: seconds, one line and points in a row, then nine plates */
+.takeover-screen .takeover-bottom{display:block;min-height:0}
+.takeover-screen .takeover-count.is-final{color:#ff4d57}
+.wait-game-points:empty,.takeover-screen:not(.is-board) .wait-game{display:none}
+.takeover-screen.is-board{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.takeover-screen.is-board .takeover-screen-inner{max-width:480px;grid-template-rows:auto auto auto minmax(0,1fr)}
+.takeover-screen.is-board .takeover-count-wrap{display:flex;align-items:center;gap:12px;padding:22px 0 14px}
+.takeover-screen.is-board .takeover-count{flex:none;justify-content:flex-start;min-width:1.2em;margin:0;font-size:48px!important;line-height:1;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.takeover-screen.is-board .takeover-count.is-word{font-size:32px!important}
+.takeover-screen.is-board .takeover-status{flex:1;min-width:0;font-size:14px;font-weight:500;line-height:1.4;text-align:left}
+.wait-game-points{flex:none;color:#fff;font-size:22px;font-weight:800;letter-spacing:-.03em}
+.wait-game{display:flex;flex-direction:column;height:100%;min-height:0}
+.wait-game[hidden]{display:none}
+.wait-game-board{flex:1 1 0;min-height:0;max-height:396px;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:6px 10px}
+.wait-game-cell{position:relative;min-height:0;container-type:size}
+.wait-game-plate{position:absolute;left:4%;right:4%;bottom:2%;height:30%;border-radius:50%;background:#1d1d22;box-shadow:inset 0 0 0 2px #3d3d46}
+.wait-game-mask{position:absolute;left:4%;right:4%;top:0;bottom:5%;overflow:hidden;border-radius:0 0 50% 50%/0 0 14% 14%}
+.wait-game-pop{position:absolute;left:50%;bottom:4%;display:grid;place-items:center;width:64px;height:64px;width:min(80cqh,72cqw);height:min(80cqh,72cqw);transform:translate(-50%,130%);transition:transform .13s ease-in;pointer-events:none}
+.is-up>.wait-game-mask>.wait-game-pop{transform:translate(-50%,0);transition:transform .16s cubic-bezier(.2,1.5,.5,1)}
+.is-hit>.wait-game-mask>.wait-game-pop{transition-duration:.09s}
+.wait-game-pop>:is(svg,img){display:block;width:92%;height:92%;fill:#fff;object-fit:contain}
+.wait-game-emoji{font-size:44px;font-size:min(54cqh,52cqw);line-height:1}
+[data-kind="gold"]>.wait-game-mask>.wait-game-pop{border-radius:50%;background:var(--accent)}
+[data-kind="gold"]>.wait-game-mask>.wait-game-pop>:is(svg,img){width:62%;height:62%}
+[data-kind="gold"] .wait-game-emoji{font-size:min(40cqh,38cqw)}
+.wait-game-gain{position:absolute;left:0;right:0;top:12%;color:#fff;font-size:26px;font-weight:800;text-align:center;pointer-events:none;animation:waitGameGain .55s ease-out forwards}
+.wait-game-gain.is-loss{color:#ff4d57}
+@keyframes waitGameGain{from{transform:translateY(14px) scale(.8)}25%{transform:none}to{opacity:0;transform:translateY(-16px)}}
+.wait-game-note{flex:none;min-height:20px;margin:14px 0 0;overflow:hidden;color:#fff;font-size:14px;font-weight:500;line-height:20px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.takeover-screen:is([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"]) .wait-game{opacity:.3}
+@media(max-height:640px){.takeover-screen.is-board .takeover-count-wrap{padding:12px 0 8px}.takeover-screen.is-board .takeover-count{font-size:40px!important}.wait-game-note{margin-top:8px}}

@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.25" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.29" } }
       })
     : null;
 
@@ -571,7 +571,7 @@
     if(page === "ads") await loadAds();
     if(page === "news") { await loadConfig(); await loadNewsAdmin(); }
     if(page === "ad-performance") await loadAds();
-    if(page === "partner-requests") await loadPartnerRequests();
+    if(page === "partner-requests") await Promise.all([loadPartnerRequests(), BiteBossInquiries.load(adminRpc)]);
     if(page === "comments") await loadAdminComments();
     if(page === "sheriff") await BiteBossSheriffAdmin.load(adminRpc);
     if(page === "issues") await BiteBossIssues.load(adminRpc, () => Promise.all([loadStores(), loadDashboard()]));

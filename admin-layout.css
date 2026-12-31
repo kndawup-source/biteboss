@@ -201,3 +201,5 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 #sheriffRoles{display:flex;margin:12px 0 4px}
 #waitGameCharacter .guide-mark-preview:not(.is-default){border-radius:16px}
 #waitGameCharacter .guide-mark-preview img{object-fit:contain;border-radius:0}
+.issue-row.is-done .issue-copy{opacity:.55}
+.issue-copy .inquiry-contact{color:#111;font-weight:600}

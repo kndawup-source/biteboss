@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.0.25" rel="stylesheet"/>
-<link href="./admin.css?v=1.0.25" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.0.25" rel="stylesheet"/>
+<link href="./styles.css?v=1.0.29" rel="stylesheet"/>
+<link href="./admin.css?v=1.0.29" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.0.29" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.0.25"></script>
-<script src="/vendor/supabase.js?v=1.0.25" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.0.29"></script>
+<script src="/vendor/supabase.js?v=1.0.29" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -224,6 +224,7 @@
 </div></section>
 <section class="admin-page" id="admin-partner-requests">
 <div class="admin-page-head"><div><h2>제휴 신청</h2></div></div><div class="admin-page-body">
+<section class="admin-section-card admin-page-section"><div class="admin-section-title"><h3>제휴 문의</h3><span id="inquiryCount" class="field-help"></span></div><div id="inquiryList"></div></section>
 <section class="admin-section-card admin-page-section partner-request-section">
 <div class="partner-request-counters" id="partnerRequestCounters"><div><span>확인 대기</span><strong id="partnerCountPending">0</strong><small>검토 필요</small></div><div><span>승인 완료</span><strong id="partnerCountApproved">0</strong><small>누적 승인</small></div><div><span>반려</span><strong id="partnerCountRejected">0</strong><small>누적 반려</small></div></div>
 <div class="partner-request-toolbar">
@@ -377,10 +378,10 @@
 <button class="primary-btn wide" type="submit">앱 공지 저장</button>
 </form>
 <p class="asset-status" id="firstCaptureGuideStatus"></p></div>
-<div class="admin-setting-block"><div class="admin-setting-head"><h3>점령 대기 게임</h3><p class="admin-helper">점령을 기다리는 동안 하는 게임입니다. 배경이 투명한 PNG를 올리면 캐릭터만 깔끔하게 보입니다.</p></div>
+<div class="admin-setting-block"><div class="admin-setting-head"><h3>점령 대기 게임</h3><p class="admin-helper">점령을 기다리는 동안 접시에서 튀어나오는 캐릭터를 잡는 게임입니다. 배경이 투명한 PNG를 올리면 캐릭터만 깔끔하게 보입니다.</p></div>
 <form class="form-grid" id="waitGameForm">
 <label>게임<select class="input" id="waitGameEnabled"><option value="true">ON</option><option value="false">OFF</option></select></label>
-<fieldset class="guide-mark-field wide" id="waitGameCharacter"><legend>달리는 캐릭터</legend>
+<fieldset class="guide-mark-field wide" id="waitGameCharacter"><legend>튀어나오는 캐릭터</legend>
 <span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
 <div class="guide-mark-inputs">
 <label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: 🍔"/></label>
@@ -792,14 +793,15 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.0.25"></script>
-<script src="./store-promo.js?v=1.0.25"></script>
-<script src="./store-profile.js?v=1.0.25"></script>
-<script src="./admin-issues.js?v=1.0.25"></script>
-<script src="./admin-sheriff.js?v=1.0.25"></script>
-<script src="./admin-app.config.js?v=1.0.25"></script>
-<script src="./admin-layout.js?v=1.0.25"></script>
-<script src="./admin-brand.js?v=1.0.25"></script>
-<script src="./admin.js?v=1.0.25"></script>
+<script src="./dialog.js?v=1.0.29"></script>
+<script src="./store-promo.js?v=1.0.29"></script>
+<script src="./store-profile.js?v=1.0.29"></script>
+<script src="./admin-issues.js?v=1.0.29"></script>
+<script src="./admin-sheriff.js?v=1.0.29"></script>
+<script src="./admin-inquiries.js?v=1.0.29"></script>
+<script src="./admin-app.config.js?v=1.0.29"></script>
+<script src="./admin-layout.js?v=1.0.29"></script>
+<script src="./admin-brand.js?v=1.0.29"></script>
+<script src="./admin.js?v=1.0.29"></script>
 </body>
 </html>

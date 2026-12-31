@@ -46,3 +46,44 @@
     .then(company => { if(company) fill(company); })
     .catch(() => {});
 })();
+
+/* 제휴 문의 양식: 앱에 로그인하지 않아도 남길 수 있다. */
+(() => {
+  "use strict";
+  const form = document.getElementById("inquiryForm");
+  if(!form) return;
+  const status = document.getElementById("inquiryStatus");
+  const button = form.querySelector("button");
+  const say = text => { status.textContent = text; };
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const value = name => String(form.elements[name].value || "").trim();
+    const contact = value("contact");
+    if(!value("store")) return say("매장 이름을 적어 주세요.");
+    if(!/\d[\d\s().+-]{6,}\d/.test(contact) && !/[^\s@]+@[^\s@]+\.[^\s@]+/.test(contact)) return say("전화번호나 이메일을 확인해 주세요.");
+    if(!form.elements.agree.checked) return say("개인정보 이용에 동의해 주세요.");
+    button.disabled = true;
+    say("보내는 중…");
+    const config = window.BITEBOSS_CONFIG || {};
+    let result = null;
+    try{
+      const response = await fetch(`${config.supabaseUrl}/rest/v1/rpc/biteboss_partner_inquiry_v1027`, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json", apikey:config.supabaseAnonKey },
+        body:JSON.stringify({ p_store_name:value("store"), p_contact:contact, p_message:value("message") })
+      });
+      if(response.ok) result = await response.json();
+    }catch{ /* 아래에서 이메일을 안내한다. */ }
+    button.disabled = false;
+    if(result?.ok){
+      const done = document.createElement("p");
+      done.className = "inquiry-done";
+      done.textContent = "문의를 받았습니다. 남겨 주신 연락처로 답변드리겠습니다.";
+      form.replaceWith(done);
+      status.textContent = "";
+      return;
+    }
+    say(result?.error === "INVALID_INPUT" ? "매장 이름과 연락처를 확인해 주세요." : "보내지 못했습니다. 아래 이메일로 문의해 주세요.");
+  });
+})();

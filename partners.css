@@ -39,3 +39,15 @@
 .partner-shell .partner-plan:first-child{padding-top:6px}
 .partner-shell .support-faq{padding:0}
 .partner-shell section.partner-close{margin-top:12px;padding:24px 18px;border-radius:24px;background:#fff}
+.inquiry-form{display:grid;gap:16px}
+.inquiry-form>label{display:grid;gap:8px;font-size:14px;font-weight:600}
+.inquiry-form .input{width:100%;box-sizing:border-box;font-size:16px;font-weight:400}
+.inquiry-form textarea.input{min-height:96px;padding-top:12px;resize:vertical}
+.inquiry-form .inquiry-agree{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:400;line-height:1.6;color:#44444b}
+.inquiry-agree input{flex:none;width:20px;height:20px;margin:1px 0 0;accent-color:#111}
+.inquiry-agree a,.inquiry-mail a{text-decoration:underline}
+.inquiry-form .partner-cta{width:100%;border:0}
+.inquiry-form .partner-cta:disabled{opacity:.5}
+.partner-close .inquiry-status{min-height:20px;margin:12px 0 0;color:#111;font-size:14px;font-weight:600}
+.partner-close .inquiry-mail{margin:4px 0 0;font-size:13px}
+.partner-close .inquiry-done{margin:0;padding:20px;border-radius:16px;background:#f4f4f2;color:#111;font-weight:600}

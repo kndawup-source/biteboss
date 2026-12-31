@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.20" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.29" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.20");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.29");
 
   let session = null;
   let storeAccount = null;
@@ -293,6 +293,9 @@
       if(reportStoreId && reportStoreId===String(currentStore?.id) && storeAccount && !$("#storeReportPrint").disabled) window.print();
     });
 
+    $("#printQrBtn")?.addEventListener("click", () => {
+      if(!BiteBossQrPrint.open({ link:qrLink(), name:currentStore?.name })) alert("정식 제휴 매장만 QR을 인쇄할 수 있습니다.");
+    });
     const cameraInput = $("#cameraPhotoInput");
     const libraryInput = $("#libraryPhotoInput");
     $("#takePhotoBtn")?.addEventListener("click", () => cameraInput?.click());
@@ -484,7 +487,7 @@
     const content=$("#storeReportContent"), print=$("#storeReportPrint");
     if(content) content.hidden=true;
     if(print) print.disabled=true;
-    for(const id of ["storeReportMetrics","storeReportChart","storeReportRows"]) $("#"+id)?.replaceChildren();
+    for(const id of ["storeReportVisits","storeReportMetrics","storeReportChart","storeReportRows"]) $("#"+id)?.replaceChildren();
     for(const id of ["storeReportName","storeReportPeriod","storeReportNotes","storeReportStatus"]) setText("#"+id,"");
   }
   function closeStoreReport(){
@@ -510,15 +513,34 @@
     const request=reportRequest, storeId=String(currentStore.id);
     setText("#storeReportStatus","보고서를 불러오는 중입니다.");
     let response;
-    try{response=await storeSb.rpc("biteboss_store_month_report_v900",{p_store_id:storeId,p_month:month+"-01"});}catch{response={error:true};}
+    let visits=null;
+    try{
+      const [report,summary]=await Promise.all([
+        storeSb.rpc("biteboss_store_month_report_v900",{p_store_id:storeId,p_month:month+"-01"}),
+        Promise.resolve(storeSb.rpc("biteboss_store_month_visits_v1027",{p_store_id:storeId,p_month:month+"-01"})).catch(error=>({error}))
+      ]);
+      response=report; visits=summary?.error || summary?.data?.ok!==true ? null : summary.data;
+    }catch{response={error:true};}
     if(request!==reportRequest || !dialog.open || !storeAccount || String(currentStore?.id)!==storeId || input.value!==month) return;
     const d=response?.data;
     if(response?.error || d?.ok!==true || d.start_date!==month+"-01" || !Array.isArray(d.daily) || !d.daily.length || d.daily.length>31){setText("#storeReportStatus","보고서를 조회할 수 없습니다. 매장 권한 및 SQL 적용을 확인하세요.");return;}
     const fmt=v=>impactNumber(v)===null?"미확인":impactNumber(v).toLocaleString("ko-KR");
     setText("#storeReportName",currentStore.name || "내 매장");
     setText("#storeReportPeriod",`${d.start_date} ~ ${d.end_date} · 한국 시간${d.complete_calendar_month===true?"":" · 집계 중"}`);
+        const summaryBox=$("#storeReportVisits");
+    if(visits){
+      const was=visits.complete===true ? visits.previous || {} : {};
+      const card=(label,value,previous)=>{
+        const box=document.createElement("section"), title=document.createElement("span"), number=document.createElement("strong"), note=document.createElement("small");
+        const n=impactNumber(value), p=impactNumber(previous);
+        title.textContent=label; number.textContent=n===null ? "—" : n.toLocaleString("ko-KR");
+        note.textContent=n===null ? (visits.pro===true ? "기록 없음" : "PRO에서 볼 수 있어요") : p!==null ? (n===p ? "지난달과 같음" : `지난달보다 ${Math.abs(n-p).toLocaleString("ko-KR")} ${n>p?"늘었어요":"줄었어요"}`) : "";
+        box.append(title,number,note); return box;
+      };
+      summaryBox.append(card("방문",visits.current?.visits,was.visits),card("다시 온 회원",visits.current?.returning,was.returning),card("보스 도전",visits.current?.challenges,was.challenges),card("혜택 사용",d.benefits_allowed===true ? d.recorded_redemptions : null,null));
+    }
     const metrics=$("#storeReportMetrics");
-    for(const [label,value,previous] of [["조회 계정·일",d.account_days,d.previous_account_days],["고유 조회 계정",d.unique_accounts,d.previous_unique_accounts],["기간 내 재조회 계정",d.repeat_accounts,d.previous_repeat_accounts],["혜택 사용 확인",d.recorded_redemptions,null]]){
+    for(const [label,value,previous] of [["조회 계정·일",d.account_days,d.previous_account_days],["고유 조회 계정",d.unique_accounts,d.previous_unique_accounts],["기간 내 재조회 계정",d.repeat_accounts,d.previous_repeat_accounts],...(visits ? [] : [["혜택 사용 확인",d.recorded_redemptions,null]])]){
       const box=document.createElement("section"), title=document.createElement("span"), number=document.createElement("strong"), note=document.createElement("small");
       title.textContent=label; number.textContent=label==="혜택 사용 확인" && d.benefits_allowed!==true?"PRO 전용":fmt(value);
       const n=impactNumber(value), p=impactNumber(previous);
@@ -1150,7 +1172,7 @@
 
   async function rotateQr(){
     if(currentStore?.partnership_status !== "partnered") return alert("정식 제휴 매장만 QR을 사용할 수 있습니다.");
-    if(!await confirm("기존 QR은 즉시 무효화됩니다. 재발급할까요?")) return;
+    if(!await confirm("기존 QR은 바로 쓸 수 없게 됩니다. 인쇄해 둔 QR도 새로 바꿔야 합니다. 재발급할까요?")) return;
     const { data, error } = await storeSb.rpc("biteboss_rotate_qr", { p_store_id:currentStore.id });
     if(error) return alert(error.message);
     activeQr = { token:data };

@@ -129,11 +129,11 @@
     }
 
     function takeoverRivalMarkup(store,mode){
-      if(mode==="reclaim") return "내 자리를 다시 지키는 중이에요";
+      if(mode==="reclaim") return "";
       const boss=storeBossLabel(store);
       const sheriff=boss ? null : bridge.sheriffs?.of(store);
       if(sheriff) return `<span class="boss-face is-small is-sheriff" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><span>지키는 보안관<b>${(0, bridge.escapeHtml)(sheriff.name)}</b></span>`;
-      if(!boss) return "아직 보스가 없는 매장이에요";
+      if(!boss) return "";
       return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
     }
 
@@ -165,16 +165,28 @@
       (0, bridge.$)("#takeoverStoreName").textContent=bridge.takeoverUi.storeName;
       const rival=(0, bridge.$)("#takeoverRival");
       if(rival) rival.innerHTML=takeoverRivalMarkup(store,mode);
-      const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
-      if(cancelButton) cancelButton.textContent="취소";
       updateTakeoverUi(state.status||"tracking",state.reason||"");
       screen.classList.remove("hidden");
       document.body.classList.add("takeover-active");
       (0, bridge.renderTakeoverAd)((0, bridge.activeCampaignFor)("takeover"));
       startTakeoverUiTicker();
       if(String(bridge.config.wait_game_enabled ?? "true").toLowerCase()!=="false"){
-        window.BiteBossWaitGame?.start((0, bridge.$)("#waitGame"),{ character:String(bridge.config.wait_game_character||"").trim() });
+        const storeId=String(store.id);
+        const game=window.BiteBossWaitGame?.start((0, bridge.$)("#waitGame"),{
+          character:String(bridge.config.wait_game_character||"").trim(),
+          onScore:score=>void saveWaitGameScore(storeId,score,game)
+        });
+        if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).then(({data,error})=>{ if(!error) game.setTop(data); }).catch(()=>{});
       }
+    }
+
+    // Scores are only for fun: a failed save never touches the capture.
+    async function saveWaitGameScore(storeId,score,game){
+      if(!bridge.playerSession?.authenticated) return;
+      try{
+        const {data,error}=await sb.rpc("biteboss_wait_game_submit_v1027",{p_store_id:storeId,p_score:Math.min(100,score)});
+        if(!error && data?.ok) game?.setTop(data.top);
+      }catch{}
     }
 
     function startTakeoverUiTicker(){
@@ -227,20 +239,20 @@
       const label=(0, bridge.$)("#takeoverStatus");
       const count=(0, bridge.$)("#takeoverCount");
       if(status==="hold" || status==="outside"){
-        if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "비정상 이동이 감지되어 점령을 확인 중입니다." : "일시정지 · 매장 가까이 돌아오면 계속됩니다.";
+        if(label) label.textContent=reason==="SUSPICIOUS_SPEED" ? "위치를 확인하고 있어요" : "매장 안으로 돌아와 주세요";
         count?.classList.add("is-hold");
       }else if(status==="low_accuracy"){
-        if(label) label.textContent="일시정지 · GPS 정확도를 확인하고 있습니다.";
+        if(label) label.textContent="위치를 확인하고 있어요";
         count?.classList.add("is-hold");
       }else if(status==="cancelled"){
-        if(label) label.textContent="점령이 취소되었습니다. 매장 가까이에서 다시 시작하세요.";
+        if(label) label.textContent="취소됐어요. 매장 안에서 다시 시작해 주세요";
         count?.classList.add("is-hold");
       }else if(status==="ready"){
         if(label) label.textContent="점령 판정 중…";
         count?.classList.remove("is-hold");
         renderTakeoverCount(0);
       }else{
-        if(label) label.textContent="매장 안에 머물러 주세요.";
+        if(label) label.textContent="매장 안에 머물러 주세요";
         count?.classList.remove("is-hold");
       }
       renderTakeoverCount(bridge.takeoverRemaining);
@@ -281,8 +293,6 @@
       }
       if(state.mode) bridge.takeoverUi.mode=String(state.mode);
       (0, bridge.$)("#takeoverEyebrow").textContent=takeoverModeLabel(bridge.takeoverUi.mode);
-      const cancelButton=(0, bridge.$)("#takeoverCancelBtn");
-      if(cancelButton) cancelButton.textContent="취소";
       updateTakeoverUi(status,state.reason||"");
     }
 

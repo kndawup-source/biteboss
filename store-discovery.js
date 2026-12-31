@@ -207,10 +207,10 @@
 
     // The nearby list stops at the closest rows and the list without a position at
     // the newest, so taken stores are loaded on their own and never look empty.
-    async function withHeldStores(rows){
+    async function withHeldStores(rows, request = heldStoresRequest()){
       const at = bridge.lastPosition?.coords;
       let result;
-      try{ result = await sb.rpc("biteboss_held_stores_v112", { p_lat:at?.latitude ?? null, p_lng:at?.longitude ?? null }); }
+      try{ result = await request; }
       catch(error){ result = { error }; }
       if(result.error || !Array.isArray(result.data)){
         if(result.error) console.warn("BiteBoss held stores:", result.error);
@@ -223,8 +223,14 @@
       return at ? [...rows, ...held] : [...held, ...rows];
     }
 
+    function heldStoresRequest(){
+      const at = bridge.lastPosition?.coords;
+      return Promise.resolve(sb.rpc("biteboss_held_stores_v112", { p_lat:at?.latitude ?? null, p_lng:at?.longitude ?? null })).catch(error => ({ error }));
+    }
+
     async function loadStores(){
       let result;
+      const held = heldStoresRequest();
 
       if(bridge.lastPosition){
         result = await sb.rpc("biteboss_nearby_stores_v631", {
@@ -246,9 +252,8 @@
         return;
       }
 
-      bridge.stores = dropUnknownDistances(await withHeldStores(Array.isArray(result.data) ? result.data : []));
+      bridge.stores = dropUnknownDistances(await withHeldStores(Array.isArray(result.data) ? result.data : [], held));
       bridge.storesLoaded = true;
-      await applyReclaimProtectionOverlay(bridge.stores);
       bridge.stores.sort(compareNearbyStores);
 
       // Fast first paint: show the nearby RPC result immediately.

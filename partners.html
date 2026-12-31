@@ -10,9 +10,9 @@
   <meta property="og:description" content="손님이 매장에 직접 와서 참여하는 위치 기반 게임, BiteBoss 제휴를 안내합니다." />
   <meta property="og:image" content="https://biteboss.dasaft.com/brand/share.jpg" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css?v=1.0.20" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.29" />
   <link rel="canonical" href="https://biteboss.dasaft.com/partners.html" />
-  <link rel="stylesheet" href="./partners.css?v=1.0.20" />
+  <link rel="stylesheet" href="./partners.css?v=1.0.29" />
 </head>
 <body class="user-app biteboss-info-page partner-page">
   <header class="info-top"><a class="info-brand" href="/">BiteBoss</a><a href="./store-admin.html">매장 관리자 로그인</a></header>
@@ -20,7 +20,7 @@
     <section class="partner-hero">
       <h1>손님이 매장에 와야<br>이길 수 있는 게임</h1>
       <p>매장에 직접 방문한 손님만 보스가 됩니다.<br>자리를 지키려면 다시 방문해야 합니다.</p>
-      <div class="partner-actions"><a class="partner-cta" data-contact-email data-keep-text data-subject="BiteBoss 매장 제휴 문의" href="mailto:aufdass@gmail.com?subject=BiteBoss%20%EB%A7%A4%EC%9E%A5%20%EC%A0%9C%ED%9C%B4%20%EB%AC%B8%EC%9D%98">제휴 문의하기</a><a class="partner-sub" href="/discover">제휴 매장 보기</a></div>
+      <div class="partner-actions"><a class="partner-cta" href="#inquiry">제휴 문의하기</a><a class="partner-sub" href="/discover">제휴 매장 보기</a></div>
     </section>
 
     <section><h2>매장에서는 이렇게 쓰입니다</h2>
@@ -48,12 +48,23 @@
       </div>
     </section>
 
-    <section class="partner-close"><h2>우리 매장에 맞는지 먼저 이야기해 보세요</h2><p>매장 이름과 위치, 연락받을 방법을 보내주시면 이용 방법과 조건을 안내합니다.</p><a class="partner-cta" data-contact-email data-keep-text data-subject="BiteBoss 매장 제휴 문의" href="mailto:aufdass@gmail.com">제휴 문의하기</a></section>
+    <section class="partner-close" id="inquiry"><h2>제휴 문의</h2><p>매장 이름과 연락처만 남겨 주세요. 이용 방법과 조건을 안내해 드립니다.</p>
+      <form id="inquiryForm" class="inquiry-form" novalidate>
+        <label>매장 이름<input class="input" name="store" maxlength="60" autocomplete="organization" required /></label>
+        <label>연락처<input class="input" name="contact" maxlength="80" placeholder="전화번호 또는 이메일" required /></label>
+        <label>궁금한 점 (선택)<textarea class="input" name="message" maxlength="500" rows="3"></textarea></label>
+        <label class="inquiry-agree"><input type="checkbox" name="agree" /><span>문의 답변을 위해 매장 이름과 연락처를 1년 동안 보관하는 데 동의합니다. <a href="./privacy-policy.html">자세히</a></span></label>
+        <button class="partner-cta" type="submit">문의 보내기</button>
+      </form>
+      <p id="inquiryStatus" class="inquiry-status" role="status"></p>
+      <p class="inquiry-mail">이메일 문의 <a data-contact-email data-subject="BiteBoss 매장 제휴 문의" href="mailto:aufdass@gmail.com">aufdass@gmail.com</a></p>
+    </section>
     <div class="company-info">
       <nav aria-label="약관 및 안내"><a href="./terms.html">이용약관</a><a href="./location-terms.html">위치기반서비스 이용약관</a><a href="./privacy-policy.html">개인정보 처리방침</a><a href="./support.html">고객지원</a></nav>
       <dl data-company-info></dl>
     </div>
   </main>
-<script src="./legal-page.js?v=1.0.20"></script>
+<script src="./app-config.js?v=1.0.29"></script>
+<script src="./legal-page.js?v=1.0.29"></script>
 </body>
 </html>
