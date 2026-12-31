@@ -103,7 +103,7 @@
     }
 
     function takeoverModeLabel(mode){
-      return ({takeover:"점령 중",challenge:"도전 중",retake:"탈환 중",hot:"경쟁이 치열한 매장 도전 중",reclaim:"재점령 중"})[String(mode||"")] || "점령 중";
+      return ({takeover:"점령 중",challenge:"도전 중",retake:"탈환 중",hot:"도전 중",reclaim:"점령 연장 중"})[String(mode||"")] || "점령 중";
     }
 
     function takeoverModeFromStore(store){
@@ -816,7 +816,7 @@
             const won=String(data?.status||"")!=="crew";
             setTakeoverCountDisplay(won ? "보스" : "실패");
             const status=(0, bridge.$)("#takeoverStatus");
-            if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 재점령 완료` : `${nearest.store.name||"매장"} 점령 완료`);
+            if(status) status.textContent=String(data?.status||"")==="crew" ? "도전 결과를 확인하세요." : (String(data?.status||"")==="boss_reclaim" ? `${nearest.store.name||"매장"} 점령 연장` : `${nearest.store.name||"매장"} 점령 완료`);
             // The full-screen result takes over from the capture screen.
             closeTakeoverUi(outcomeStatus==="boss_visit" ? 900 : 0);
           }
@@ -1087,7 +1087,7 @@
               <span class="boss-seat">${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-me")}<svg class="boss-victory-crown" viewBox="2 4.6 20 15.4"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></span>
               ${bossFace(bridge.profile?.avatar_url,bridge.profile?.nickname||bridge.playerSession?.nickname,"is-rival")}
             </div>
-            <strong class="boss-victory-title">${needed > 1 ? `${needed - 1} 차이로 졌어요` : needed ? "아슬아슬했어요" : "이번엔 졌어요"}</strong>
+            <strong class="boss-victory-title">${needed > 1 ? `${needed - 1} 차이 패배` : needed ? "동점 패배" : "도전 실패"}</strong>
             <p class="boss-victory-store">${(0, bridge.escapeHtml)(storeName)}</p>
             <p class="boss-victory-text">${(0, bridge.escapeHtml)(copy)}</p>
             ${myPower && bossPower ? `<div class="boss-duel">${row(boss,bossPower,"duel-boss")}${row("나",myPower,"duel-me")}</div>` : ""}
@@ -1116,7 +1116,7 @@
         const rivalStore = bridge.stores.find(item => id ? String(item.id) === id : item.name === storeName) || { id, name:storeName };
         (0, bridge.openModal)("도전 결과", defeatMarkup({
           storeName, store:rivalStore, myPower, bossPower, needed,
-          copy:hadOrganizationBefore ? "내 크루는 그대로예요." : "보스의 크루에 들어갔어요."
+          copy:hadOrganizationBefore ? "크루 유지" : "보스 크루 합류"
         }), { type:"victory" });
         (0, bridge.$)("#defeatOkBtn")?.addEventListener("click", bridge.closeModal);
         (0, bridge.$)("#defeatStoreBtn")?.addEventListener("click", async () => {
@@ -1127,15 +1127,15 @@
       }
 
       if(outcome === "boss_visit"){
-        return (0, bridge.toast)(`${storeName} 보스 활동이 갱신되었습니다. 이 매장의 방어력 감소가 초기화됩니다.`);
+        return (0, bridge.toast)(`${storeName} 점령 유지 · 방어력 회복`);
       }
 
       if(outcome === "boss_reclaim"){
-        (0, bridge.openModal)("재점령 완료", victoryMarkup({
-          title:"자리를 지켰어요",
+        (0, bridge.openModal)("점령 연장", victoryMarkup({
+          title:"점령 연장",
           storeName,
           me:myFace(),
-          copy:"점령 기간이 이어지고, 보호 시간이 다시 시작됐어요.",
+          copy:"보호 시간 재시작",
           actions:'<button id="reclaimOkBtn" class="primary-btn" type="button">확인</button>'
         }), { type:"victory" });
         celebrateVictory();
@@ -1161,7 +1161,7 @@
         storeName,
         me:myFace(),
         rival:previousBoss && previousBoss !== myNickname ? bossFace(store.current_boss_avatar_url||store.boss_avatar_url,previousBoss,"is-rival") : sheriff ? `<span class="boss-face is-rival is-sheriff">${window.BiteBossSheriff.STAR_SVG}</span>` : "",
-        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss}의 자리를 빼앗았어요.` : bossPower ? "보스 자리를 빼앗았어요." : sheriff ? `${sheriff.name} 격파! 이 매장의 보스가 됐어요.` : "이 매장의 첫 보스가 됐어요.",
+        copy:previousBoss && previousBoss !== myNickname ? `${previousBoss} 격파` : bossPower ? "보스 격파" : sheriff ? `${sheriff.name} 격파` : "첫 점령",
         power:myPower ? `<dl><div><dt>내 파워</dt><dd>${myPower}</dd></div>${bossPower ? `<div><dt>이전 방어력</dt><dd>${bossPower}</dd></div>` : ""}</dl>` : "",
         actions:`<button id="victoryOkBtn" class="primary-btn" type="button">확인</button>
             <div class="boss-victory-secondary-actions">
@@ -1192,25 +1192,25 @@
 
     function claimErrorMessage(rawMessage){
       const message = String(rawMessage || "");
-      if(message.includes("MEMBER_LOGIN_REQUIRED")) return "회원 로그인이 필요합니다.";
-      if(message.includes("PARTNER_ONLY_QR")) return "QR 점령은 제휴 매장에서만 사용할 수 있습니다.";
-      if(message.includes("INVALID_QR")) return "유효하지 않거나 만료된 QR입니다.";
-      if(message.includes("STORE_NOT_AVAILABLE")) return "현재 점령할 수 없는 매장입니다.";
-      if(message.includes("STORE_OWNER_CANNOT_CLAIM") || message.includes("STORE_MANAGER_CANNOT_CLAIM")) return "내가 관리하는 매장에서는 보스에 도전할 수 없습니다.";
-      if(message.includes("STORE_STAFF_CANNOT_CLAIM")) return "이 매장의 직원 계정은 보스에 도전할 수 없습니다.";
-      if(message.includes("ADMIN_CANNOT_CLAIM")) return "운영자 계정은 보스 경쟁에서 제외됩니다.";
+      if(message.includes("MEMBER_LOGIN_REQUIRED")) return "로그인이 필요해요.";
+      if(message.includes("PARTNER_ONLY_QR")) return "QR 점령은 제휴 매장에서만 쓸 수 있어요.";
+      if(message.includes("INVALID_QR")) return "사용할 수 없는 QR이에요.";
+      if(message.includes("STORE_NOT_AVAILABLE")) return "지금은 도전할 수 없는 매장이에요.";
+      if(message.includes("STORE_OWNER_CANNOT_CLAIM") || message.includes("STORE_MANAGER_CANNOT_CLAIM")) return "내가 관리하는 매장에는 도전할 수 없어요.";
+      if(message.includes("STORE_STAFF_CANNOT_CLAIM")) return "이 매장의 직원은 도전할 수 없어요.";
+      if(message.includes("ADMIN_CANNOT_CLAIM")) return "운영자 계정은 도전할 수 없어요.";
       if(message.includes("LOCATION_REQUIRED")) return "현재 위치를 확인할 수 없습니다.";
       if(message.includes("STORE_LOCATION_MISSING")) return "매장 위치가 아직 등록되지 않았습니다.";
       if(message.includes("LOCATION_ACCURACY_LOW")) return "GPS 정확도가 낮습니다. 매장 가까이에서 다시 시도하세요.";
       if(message.includes("TOO_FAR:")){
         const meters = Number(message.split("TOO_FAR:")[1]?.match(/\d+/)?.[0]);
-        return Number.isFinite(meters) ? `매장과 약 ${meters}m 떨어져 있습니다.` : "매장 가까이에서만 점령할 수 있습니다.";
+        return Number.isFinite(meters) ? `매장까지 약 ${meters}m 남았어요.` : "매장에 더 가까이 가 주세요.";
       }
-      if(message.includes("STORE_PROTECTED:")) return `현재 보스 보호시간이 남아 있습니다. ${secondsFromError(message, "STORE_PROTECTED:")}`;
-      if(message.includes("ALREADY_BOSS:")) return `이미 이 매장의 보스입니다. ${secondsFromError(message, "ALREADY_BOSS:")}`;
-      if(message.includes("CAPTURE_COOLDOWN:")) return `다음 매장 점령 대기 중입니다. ${secondsFromError(message, "CAPTURE_COOLDOWN:")}`;
-      if(message.includes("RECLAIM_COOLDOWN:")) return `이 매장은 아직 다시 점령할 수 없습니다. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
-      if(message.includes("DAILY_LIMIT_REACHED")) return "오늘 이 매장에서 가능한 점령 횟수를 모두 사용했습니다.";
+      if(message.includes("STORE_PROTECTED:")) return `아직 보호 중이에요. ${secondsFromError(message, "STORE_PROTECTED:")}`;
+      if(message.includes("ALREADY_BOSS:")) return `이미 내가 보스예요. ${secondsFromError(message, "ALREADY_BOSS:")}`;
+      if(message.includes("CAPTURE_COOLDOWN:")) return `아직 점령 대기 중이에요. ${secondsFromError(message, "CAPTURE_COOLDOWN:")}`;
+      if(message.includes("RECLAIM_COOLDOWN:")) return `아직 연장할 수 없어요. ${secondsFromError(message, "RECLAIM_COOLDOWN:")}`;
+      if(message.includes("DAILY_LIMIT_REACHED")) return "오늘 이 매장의 점령 횟수를 다 썼어요.";
       if(message.includes("ACCOUNT_BLOCKED")) return "현재 이 계정에서는 보스 기능을 사용할 수 없습니다.";
       return "점령에 실패했습니다. 잠시 후 다시 시도하세요.";
     }

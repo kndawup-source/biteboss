@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.43";
+  const BITEBOSS_BUILD = "1.0.44";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1620,10 +1620,10 @@
         card.dataset.storeId = "";
         card.disabled = true;
       }
-      if(target) target.textContent = "다음 점령 대기 중";
+      if(target) target.textContent = "점령 대기";
       ["#challengeNextDistance","#challengeNextCrown"].forEach(id => $(id)?.classList.add("hidden"));
       if(meta){
-        meta.textContent = `${formatRemaining(captureCooldown.cooldown_until)} 후 다음 매장 점령 가능`;
+        meta.textContent = `${formatRemaining(captureCooldown.cooldown_until)} 후 가능`;
         meta.classList.remove("hidden");
       }
       return;
@@ -1643,13 +1643,13 @@
       card.dataset.storeId = next?.id ? String(next.id) : "";
       card.disabled = !next?.id;
     }
-    if(target) target.textContent = next?.name ? String(next.name) : "주변 매장을 찾고 있어요";
+    if(target) target.textContent = next?.name ? String(next.name) : "주변 매장 찾는 중";
     syncPulseBanner();
     if(meta){
       const boss = String(next?.current_boss_nickname || "").trim();
       const occupied = Boolean(boss && boss !== "No Boss" && boss !== "미점령");
       const distance = next && next.distance_m != null && Number.isFinite(Number(next.distance_m)) ? formatDistance(next.distance_m) : "";
-      const summary = next && next === lost ? `${boss}님이 가져갔어요. 되찾으러 갈까요?` : next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : sheriffs?.of(next) ? sheriffs.of(next).name : "아직 보스가 없어요"].filter(Boolean).join(" · ") : "";
+      const summary = next && next === lost ? `${boss}님이 점령` : next ? [distance ? "" : shortPlace(next), categoryLabel(next.category), occupied ? `보스 ${boss}` : sheriffs?.of(next) ? sheriffs.of(next).name : "보스 없음"].filter(Boolean).join(" · ") : "";
       meta.textContent = summary;
       meta.classList.toggle("hidden", !summary);
       $("#challengeNextCrown")?.classList.remove("hidden");
@@ -2162,7 +2162,7 @@
     const availableAt = reclaim?.is_boss ? String(reclaim.available_at || "").trim() : "";
 
     card.classList.toggle("is-unavailable", !availableAt);
-    if(label) label.textContent = getOwnStoreReclaimRemainingSeconds(availableAt) > 0 ? "재점령까지" : "재점령";
+    if(label) label.textContent = "점령 연장";
     if(value){
       value.id = availableAt ? "ownerReclaimCountdown" : "";
       if(availableAt){
@@ -2175,8 +2175,8 @@
     }
     if(note){
       note.textContent = availableAt
-        ? (reclaim?.eligible ? "방문하면 재점령" : "이후 방문하면 재점령")
-        : "현재 점령 상태를 확인할 수 없습니다.";
+        ? (reclaim?.eligible ? "방문 시 연장" : "이후 방문 시 연장")
+        : "점령 상태 확인 불가";
     }
     startOwnerReclaimCountdown();
   }
@@ -2201,7 +2201,7 @@
     const remaining = Math.max(0, Number(state?.remaining_seconds ?? config.gps_dwell_seconds ?? 30));
 
     if((status === "tracking" || status === "grace") && String(state?.mode || "") === "reclaim"){
-      if(label) label.textContent = "재점령 확인";
+      if(label) label.textContent = "연장 확인";
       value.textContent = formatPresenceSeconds(remaining);
       delete value.dataset.reclaimAt;
       if(note) note.textContent = "이 자리에 머물러 주세요.";
@@ -2210,7 +2210,7 @@
     }
 
     if(status === "outside"){
-      if(label) label.textContent = "재점령 확인";
+      if(label) label.textContent = "연장 확인";
       value.textContent = `${radius}m 이내`;
       delete value.dataset.reclaimAt;
       if(note) note.textContent = "매장 위치 안으로 들어오면 자동 확인이 시작됩니다.";
@@ -2218,7 +2218,7 @@
     }
 
     if(status === "low_accuracy"){
-      if(label) label.textContent = "재점령 확인";
+      if(label) label.textContent = "연장 확인";
       value.textContent = "GPS 확인 중";
       delete value.dataset.reclaimAt;
       if(note) note.textContent = "위치 정확도가 안정되면 자동으로 계속 진행됩니다.";
@@ -2446,7 +2446,7 @@
         <div class="store-detail-offers">
           <article class="partner-benefit is-eligible">
             <div>
-              <strong>현재 점령 혜택</strong>
+              <strong>보스 혜택</strong>
               <p>혜택 제공 여부는 매장 정책에 따라 달라질 수 있습니다.</p>
             </div>
             <button class="text-btn benefit-use-btn" type="button" data-default-benefit-store="${escapeAttr(store.id || "")}" data-default-benefit-name="${escapeAttr(store.name || "매장")}">인증하기</button>
@@ -2552,21 +2552,21 @@
       <section class="store-owner-conversion approved" aria-label="내 관리 매장">
         <span class="store-owner-kicker">매장 관리자</span>
         <strong>내가 관리하는 매장입니다.</strong>
-        <p>공정한 점령을 위해 이 매장에서는 점령·재점령에 참여할 수 없습니다.</p>
+        <p>공정한 점령을 위해 이 매장에서는 점령과 연장에 참여할 수 없습니다.</p>
         <button id="detailManagedStoreAdmin" class="primary-btn" type="button">매장 관리자 열기</button>
       </section>
     ` : "";
 
     // My own seat: its strength sits on the boss card, with the times that matter below it.
     const ownsSeat = isBoss && bossExists && !managedByMe;
-    const defenseTime = protectedNow ? ["보호 시간", formatRemaining(protectionUntil)] : nextDefenseAt ? ["약해지기까지", formatRemaining(nextDefenseAt)] : null;
+    const defenseTime = protectedNow ? ["보호 종료", formatRemaining(protectionUntil)] : nextDefenseAt ? ["방어력 감소", formatRemaining(nextDefenseAt)] : null;
     const ownerFootHtml = ownsSeat ? `
             <div class="boss-foot">
               ${defenseTime ? `<article><span>${defenseTime[0]}</span><strong>${escapeHtml(defenseTime[1])}</strong></article>` : ""}
               ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
-                <span>${getOwnStoreReclaimRemainingSeconds(reclaimAvailableAt) > 0 ? "재점령까지" : "재점령"}</span>
+                <span>점령 연장</span>
                 <strong id="ownerReclaimCountdown" data-reclaim-at="${escapeAttr(reclaimAvailableAt)}">${escapeHtml(formatOwnStoreReclaim(reclaimAvailableAt))}</strong>
-              </article>` : `<article class="owner-store-reclaim is-unavailable"><span>재점령</span><strong></strong></article>`)}
+              </article>` : `<article class="owner-store-reclaim is-unavailable"><span>점령 연장</span><strong></strong></article>`)}
             </div>` : "";
 
     // Waiting times are shown beside the boss, so the bottom only holds what can be done now.
@@ -2606,8 +2606,8 @@
     // Under the name: how long the seat has been held, then the crew.
     const heldSince = arena.current_reign_started_at || (allReigns[0] && !allReigns[0].ended_at ? allReigns[0].started_at : "");
     const heldText = bossExists && Number.isFinite(new Date(heldSince || NaN).getTime())
-      ? (hours => hours < 1 ? "방금 점령" : `${spanText(hours)}째 보스`)(hoursBetween(heldSince)) : "";
-    const bossLine = (seatIsMine ? ["내 점령지", heldText.replace(" 보스","")] : [bossCrewName ? heldText.replace(" 보스","") : heldText, bossCrewName]).filter(Boolean).join(" · ");
+      ? (hours => hours < 1 ? "방금 점령" : `점령 ${spanText(hours)}`)(hoursBetween(heldSince)) : "";
+    const bossLine = [heldText, seatIsMine ? "" : bossCrewName].filter(Boolean).join(" · ");
     const longestText = arenaLongestHours ? spanText(arenaLongestHours) : "";
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
     // Sheriffs keep their own record, never mixed with the people who held the seat.
@@ -2616,8 +2616,8 @@
           <section class="store-detail-section">
             <h4>보안관 기록</h4>
             <ol class="store-reigns">
-              ${sheriff ? `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</strong><small>지금 근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
-              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>자리를 내줬어요</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
+              ${sheriff ? `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</strong><small>근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
+              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>근무 종료</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
             </ol>
           </section>` : "";
     const gameTopHtml = data.gameTop?.name ? `
@@ -2642,10 +2642,10 @@
               ${reigns.map(row => {
                 const now = !row.ended_at, from = dayText(row.started_at), to = now ? "" : dayText(row.ended_at);
                 const mark = now && bossExists ? bossMarkMarkup(seat) : `<span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(row.boss_nickname || "보스").trim())[0])}</span>`;
-                return `<li${now ? ` class="is-now"` : ""}>${mark}<span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${escapeHtml(now ? `${from}부터` : from === to ? from : `${from} – ${to}`)}${row.captures > 1 ? ` · 점령 ${row.captures}번` : ""}</small></span><b>${spanText(hoursBetween(row.started_at,row.ended_at))}${now && hoursBetween(row.started_at) >= 1 ? "째" : ""}</b></li>`;
+                return `<li${now ? ` class="is-now"` : ""}>${mark}<span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${escapeHtml(now ? `${from}부터` : from === to ? from : `${from} – ${to}`)}${row.captures > 1 ? ` · 점령 ${row.captures}회` : ""}</small></span><b>${spanText(hoursBetween(row.started_at,row.ended_at))}</b></li>`;
               }).join("")}
             </ol>
-            ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull ? `<p class="store-reigns-note">${seatIsMine ? "아직 한 번도 뺏기지 않았어요" : "아직 아무도 뺏지 못한 자리예요"}</p>` : ""}
+            ${allReigns.length === 1 && !allReigns[0].ended_at && !historyIsFull ? `<p class="store-reigns-note">빼앗긴 적 없음</p>` : ""}
           </section>` : ""}
           ${visitCount || impactChallengers ? `
           <section class="store-detail-section">
@@ -2655,7 +2655,7 @@
               ${impactChallengers ? figure(Number(impactChallengers).toLocaleString("ko-KR"),"도전") : ""}
             </div>
           </section>` : ""}` : `
-          <p class="store-record-empty">아직 기록이 없어요.${bossExists ? "" : "<br>이 매장의 첫 보스가 되어 보세요."}</p>`;
+          <p class="store-record-empty">기록 없음</p>`;
     const tabs = [
       {id:"info", label:"정보", html:`
           ${storeBusyMarkup(data.busy, businessInfo, store.category)}
@@ -2723,7 +2723,7 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}${sheriff ? " has-sheriff" : ""}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "아직 보스가 없어요"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 머물면 내가 보스</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || "이기면 내가 보스")}</span>` : ""}</span>
+            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "보스 없음"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 체류 시 점령</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || (seatIsMine ? "내 점령지" : "승리 시 점령"))}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
             ${ownsSeat ? `<em class="boss-defense" role="img" aria-label="방어력 ${bossDefense}" title="방어력"><svg viewBox="0 0 48 54" aria-hidden="true"><path d="M24 1.5c6 4.4 13 6.6 20.5 7v17.6c0 12-8 21-20.5 26.4C11.5 47.1 3.5 38.1 3.5 26.1V8.5C11 8.1 18 5.9 24 1.5z"/></svg><b>${bossDefense}</b></em>` : ""}${ownerFootHtml}
           </div>
@@ -3004,7 +3004,7 @@
     if(list){
       list.innerHTML = items.length
         ? items.map(comment => storeCommentMarkup(comment)).join("")
-        : `<div class="store-comment-empty">아직 한마디가 없습니다.</div>`;
+        : `<div class="store-comment-empty">한마디 없음</div>`;
     }
 
     bindStoreCommentRows(root, storeId);
@@ -3697,20 +3697,20 @@
     const { storeName } = activityStoreState(row);
     const copy = (mark, detail) => ({ storeName, mark, detail });
     if(result === "boss_win"){
-      if(side === "defender") return copy("lost", rival ? `${rival}님에게 자리를 뺏겼어요` : "자리를 뺏겼어요");
-      if(side === "org_defender") return copy("lost", "크루 점령지를 뺏겼어요");
-      if(side === "org_challenger") return copy("crown", rival ? `${rival}님이 점령했어요` : "우리 크루가 점령했어요");
-      return copy("crown", "보스가 됐어요");
+      if(side === "defender") return copy("lost", rival ? `점령 상실 · ${rival}` : "점령 상실");
+      if(side === "org_defender") return copy("lost", "크루 점령 상실");
+      if(side === "org_challenger") return copy("crown", rival ? `크루 점령 · ${rival}` : "크루 점령");
+      return copy("crown", "점령 성공");
     }
     if(result === "crew"){
-      if(side === "defender") return copy("shield", rival ? `${rival}님의 도전을 막았어요` : "도전을 막았어요");
-      if(side === "org_defender") return copy("shield", "우리 크루가 도전을 막았어요");
-      if(side === "org_challenger") return copy("lost", "우리 크루가 도전에 졌어요");
-      return copy("lost", "도전했지만 졌어요");
+      if(side === "defender") return copy("shield", rival ? `방어 성공 · ${rival}` : "방어 성공");
+      if(side === "org_defender") return copy("shield", "크루 방어 성공");
+      if(side === "org_challenger") return copy("lost", "크루 도전 실패");
+      return copy("lost", "도전 실패");
     }
-    if(result === "boss_visit") return copy("shield", "내 자리를 지켰어요");
-    if(result === "boss_reclaim") return copy("crown", "보스 자리를 이어가요");
-    return copy("lost", "보스에 도전했어요");
+    if(result === "boss_visit") return copy("shield", "점령 유지");
+    if(result === "boss_reclaim") return copy("crown", "점령 연장");
+    return copy("lost", "보스 도전");
   }
 
   const ACTIVITY_MARK_SVG = Object.freeze({
@@ -3724,7 +3724,7 @@
     const row = item.row || {};
     const isVisit = item.type === "visit";
     const { storeId, storeDeleted, storeName } = activityStoreState(row);
-    const copy = isVisit ? { storeName, mark:"visit", detail:"방문했어요" } : battleActivityCopy(row);
+    const copy = isVisit ? { storeName, mark:"visit", detail:"방문" } : battleActivityCopy(row);
     const tag = storeDeleted ? "div" : "button";
     const attrs = storeDeleted ? 'role="group"' : `type="button" ${isVisit ? "data-visit-store" : "data-activity-store"}="${escapeAttr(storeId)}"`;
     const time = isVisit ? (row.claimed_at || row.visited_at || row.created_at) : row.created_at;
@@ -3781,7 +3781,7 @@
 
     body.innerHTML=`
       <div class="profile-activity-all">
-        ${pageItems.length ? pageItems.map(profileActivityLine).join("") : `<div class="profile-record-empty">아직 활동 기록이 없습니다.</div>`}
+        ${pageItems.length ? pageItems.map(profileActivityLine).join("") : `<div class="profile-record-empty">활동 기록 없음</div>`}
       </div>
       ${items.length > PROFILE_ACTIVITY_ALL_PAGE_SIZE ? `
         <nav class="list-pagination profile-activity-pagination" aria-label="전체 활동 페이지">
@@ -3865,7 +3865,7 @@
 
   function renderActivityRows(rows, compact){
     if(!rows.length){
-      return `<div class="activity-empty">${compact ? "최근 활동이 없습니다." : "아직 활동 기록이 없습니다."}</div>`;
+      return `<div class="activity-empty">${compact ? "활동 기록 없음" : "활동 기록 없음"}</div>`;
     }
 
     return rows.map(row => {
@@ -3894,8 +3894,8 @@
         title = "방어 유지";
         detail = actor;
       }else if(result === "boss_reclaim"){
-        title = "재점령";
-        detail = "보스 자리를 이어가요";
+        title = "점령 연장";
+        detail = "점령 연장";
       }
 
       if(compact){
@@ -4617,7 +4617,7 @@
     if(list){
       list.innerHTML=items.length
         ? items.map(comment=>newsCommentMarkup(comment)).join('')
-        : '<div class="store-comment-empty">아직 한마디가 없습니다.</div>';
+        : '<div class="store-comment-empty">한마디 없음</div>';
     }
     bindNewsCommentRows(root,postId);
     renderPagination(pagination,safePage,total,10,next=>loadNewsComments(postId,next));
@@ -4939,10 +4939,10 @@
     lostSeats = retakes;
     updateChallengeCommand(storeBaseRows);
     if(retakes[0]){
-      items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>뺏긴 매장 · 되찾으러 가기</small></button>`);
+      items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>뺏긴 매장</small></button>`);
     }
     if(hot[0]){
-      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${CROWN_SVG}</span><strong>${escapeHtml(hot[0].store_name||"인기 매장")}</strong><small>가장 치열한 점령지</small></button>`);
+      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${CROWN_SVG}</span><strong>${escapeHtml(hot[0].store_name||"인기 매장")}</strong><small>최다 도전 매장</small></button>`);
     }
 
     if(!items.length){
@@ -4992,7 +4992,7 @@
           ${eligible ? "" : `<small>${role === "boss" ? "보스가 되면 사용할 수 있습니다" : "크루가 되면 사용할 수 있습니다"}</small>`}
         </article>
       `;
-    }).join("") || `<div class="app-state">아직 새로운 매장 소식이 없습니다.</div>`;
+    }).join("") || `<div class="app-state">새 소식 없음</div>`;
   }
 
 
@@ -5900,7 +5900,7 @@
     const cooldownActive = Boolean(organizationCooldown?.active);
     const cooldownUntil = organizationCooldown?.cooldown_until || null;
 
-    setText("#organizationName", hasOrg ? name : "아직 크루가 없어요");
+    setText("#organizationName", hasOrg ? name : "크루 없음");
     $("#organizationPanelOpen")?.classList.toggle("is-empty", !hasOrg);
     setText(
       "#organizationRole",
@@ -6426,16 +6426,16 @@
   function playerActivityLine(row){
     const result = String(row.result || ""), took = Boolean(row.as_challenger);
     const [mark, detail] = {
-      boss_win:took ? ["crown", "보스가 됐어요"] : ["lost", "자리를 뺏겼어요"],
-      crew:took ? ["lost", "도전했지만 졌어요"] : ["shield", "도전을 막았어요"],
-      boss_visit:["shield", "자리를 지켰어요"],
-      boss_reclaim:["crown", "보스 자리를 이어가요"],
-      crew_kicked:["visit", "크루에서 나왔어요"],
-      crew_left:["visit", "크루를 탈퇴했어요"],
-      crew_joined:["visit", "크루에 합류했어요"],
-      crew_disbanded:["visit", "크루가 해산했어요"],
-      crew_leader_changed:["visit", "크루 개설자가 바뀌었어요"]
-    }[result] || ["lost", "보스에 도전했어요"];
+      boss_win:took ? ["crown", "점령 성공"] : ["lost", "점령 상실"],
+      crew:took ? ["lost", "도전 실패"] : ["shield", "방어 성공"],
+      boss_visit:["shield", "점령 유지"],
+      boss_reclaim:["crown", "점령 연장"],
+      crew_kicked:["visit", "크루 제외"],
+      crew_left:["visit", "크루 탈퇴"],
+      crew_joined:["visit", "크루 합류"],
+      crew_disbanded:["visit", "크루 해산"],
+      crew_leader_changed:["visit", "개설자 변경"]
+    }[result] || ["lost", "보스 도전"];
     const storeId = String(row.store_id || "").trim();
     const tag = storeId ? "button" : "div";
     return `
@@ -6499,7 +6499,7 @@
         <section class="who-card">
           <h4>최근 활동</h4>
           <div>${recent.map(playerActivityLine).join("")}</div>
-        </section>` : total ? "" : `<section class="who-card who-empty">아직 활동 기록이 없어요</section>`}
+        </section>` : total ? "" : `<section class="who-card who-empty">활동 기록 없음</section>`}
         ${playerSession?.role === "member" && String(playerSession.player_user_id || "") !== String(userId) ? `<button class="player-block-btn" data-block-player type="button">이 사용자 차단</button>` : ""}
       </div>
     `;
@@ -6600,7 +6600,7 @@
 
     list.innerHTML=items.length
       ? items.map(profileCommentRowMarkup).join("")
-      : `<div class="profile-record-empty">아직 남긴 한마디가 없습니다.</div>`;
+      : `<div class="profile-record-empty">한마디 없음</div>`;
     bindProfileCommentRows(list);
   }
 
@@ -6638,7 +6638,7 @@
 
     body.innerHTML=`
       <div class="profile-comment-all">
-        ${items.length ? items.map(profileCommentRowMarkup).join("") : `<div class="profile-record-empty">아직 남긴 한마디가 없습니다.</div>`}
+        ${items.length ? items.map(profileCommentRowMarkup).join("") : `<div class="profile-record-empty">한마디 없음</div>`}
       </div>
       ${total > 10 ? `<nav id="profileCommentAllPagination" class="list-pagination profile-comment-pagination" aria-label="내 한마디 페이지"></nav>` : ""}
     `;
@@ -6877,7 +6877,7 @@
             <div data-crew-territory-list></div>
             <nav class="list-pagination hidden" data-crew-territory-pagination aria-label="크루 점령지 페이지"></nav>
             ${!isOwnOrganization && Number(org.territory_count || allTerritories.length) > publicTerritories.length
-              ? `<p class="who-note">다른 크루는 최근 ${publicTerritories.length}곳만 볼 수 있어요</p>`
+              ? `<p class="who-note">최근 ${publicTerritories.length}곳만 공개</p>`
               : ""}
           </div>
           <div class="hidden" data-crew-detail-panel="members">
@@ -6909,7 +6909,7 @@
       const slice = pageSlice(groups, territoryPage, REGION_PAGE_SIZE);
       territoryPage = slice.page;
 
-      list.innerHTML = !source.length ? `<p class="who-empty">아직 점령지가 없어요</p>`
+      list.innerHTML = !source.length ? `<p class="who-empty">점령지 없음</p>`
         : isOwnOrganization ? slice.rows.map((group,index) => territoryRegionCardMarkup(group, index, groups.length === 1)).join("")
         : source.map(territoryStoreMarkup).join("");
       bindTerritoryRows();
@@ -6946,7 +6946,7 @@
       if(!list || !nav) return;
       const slice = pageSlice(members, memberPage, CREW_PAGE_SIZE);
       memberPage = slice.page;
-      list.innerHTML = slice.rows.map(memberRowMarkup).join("") || `<p class="who-empty">아직 멤버가 없어요</p>`;
+      list.innerHTML = slice.rows.map(memberRowMarkup).join("") || `<p class="who-empty">멤버 없음</p>`;
       renderPagination(nav, memberPage, members.length, CREW_PAGE_SIZE, nextPage => {
         memberPage = nextPage;
         renderMemberPage();
@@ -7916,7 +7916,7 @@
               `;
             }).join("") || `
               <div class="notification-empty-state">
-                <strong>아직 알림이 없습니다.</strong>
+                <strong>알림 없음</strong>
                 <p>점령, 방어, 크루 변화가 생기면 이곳에 표시됩니다.</p>
               </div>`}
           </div>
@@ -8281,8 +8281,8 @@
       const card = target.closest(".owner-store-reclaim");
       const label = card?.querySelector("span");
       const note = card?.querySelector("small");
-      if(label) label.textContent = "재점령";
-      if(note) note.textContent = "방문하면 재점령";
+      if(label) label.textContent = "점령 연장";
+      if(note) note.textContent = "방문 시 연장";
       storeReclaimTimer = clearIntervalRef(storeReclaimTimer);
       return false;
     }

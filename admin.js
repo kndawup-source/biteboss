@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.33" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.44" } }
       })
     : null;
 
@@ -4702,7 +4702,7 @@
     return ({
       boss_claimed:"보스 점령",
       boss_released:"보스 해제",
-      boss_reclaim:"보스 재점령",
+      boss_reclaim:"점령 연장",
       crew_claimed:"크루 점령",
       qr_rotated:"QR 재발급",
       claim_rejected_distance:"GPS 거리 차단",

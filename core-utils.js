@@ -43,7 +43,7 @@
   function formatOwnStoreReclaim(value){
     const totalSeconds = getOwnStoreReclaimRemainingSeconds(value);
     if(totalSeconds === null) return "확인 불가";
-    if(totalSeconds <= 0) return "지금 가능";
+    if(totalSeconds <= 0) return "가능";
 
     const hours = Math.floor(totalSeconds / 3600);
     const minutes = Math.floor((totalSeconds % 3600) / 60);

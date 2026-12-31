@@ -235,7 +235,7 @@
         territoryStorePage = slice.page;
         list.innerHTML = slice.rows.length ? slice.rows.map(row => {
           const protectedNow = Boolean(row.protected_until && new Date(row.protected_until).getTime() > Date.now());
-          const status = protectedNow ? `보호 ${(0, bridge.formatRemaining)(row.protected_until)} 남음` : "지금 도전할 수 있어요";
+          const status = protectedNow ? `보호 ${(0, bridge.formatRemaining)(row.protected_until)} 남음` : "도전 가능";
           return `
             <button class="who-row" type="button" data-territory-store="${(0, bridge.escapeAttr)(row.store_id || "")}">
               <span>
@@ -244,7 +244,7 @@
               </span>
               <i class="who-go" aria-hidden="true"></i>
             </button>`;
-        }).join("") : `<div class="app-state">현재 점령 중인 매장이 없습니다.</div>`;
+        }).join("") : `<div class="app-state">점령한 매장 없음</div>`;
         bindStoreRows();
         (0, bridge.renderPagination)(nav, territoryStorePage, rows.length, TERRITORY_STORE_PAGE_SIZE, nextPage => {
           territoryStorePage = nextPage;

@@ -36,7 +36,7 @@
       rankPage = view.page;
       // What the numbers count is said once, above the list.
       const heading = rankHeading ? `<p class="rank-list-head${rankPage === 1 ? " is-top" : ""}"><span>${(0, bridge.escapeHtml)(rankHeading[0])}</span><span>${(0, bridge.escapeHtml)(rankHeading[1])}</span></p>` : "";
-      box.innerHTML = view.rows.length ? heading + view.rows.join("") : `<div class="app-state">표시할 순위가 없습니다.</div>`;
+      box.innerHTML = view.rows.length ? heading + view.rows.join("") : `<div class="app-state">순위 없음</div>`;
       (0, bridge.renderPagination)("#rankPagination", rankPage, rankViewItems.length, RANK_PAGE_SIZE, nextPage => {
         rankPage = nextPage;
         renderRankPage();
@@ -50,7 +50,7 @@
       rankPage = 1;
       if(!rankViewItems.length){
         const box = (0, bridge.$)("#rankList");
-        if(box) box.innerHTML = `<div class="app-state">${(0, bridge.escapeHtml)(emptyText || "표시할 순위가 없습니다.")}</div>`;
+        if(box) box.innerHTML = `<div class="app-state">${(0, bridge.escapeHtml)(emptyText || "순위 없음")}</div>`;
         const nav = (0, bridge.$)("#rankPagination");
         nav?.classList.add("hidden");
         if(nav) nav.innerHTML = "";
@@ -181,7 +181,7 @@
       const box = (0, bridge.$)("#crewWar");
       if(box){
         box.innerHTML = `
-          <div><h3>주간 크루전</h3><p>이번 주에 새로 점령한 매장이 많은 크루가 이겨요</p></div>
+          <div><h3>주간 크루전</h3><p>이번 주 점령 매장 수 대결</p></div>
           <strong>${days > 1 ? `${days}일 남음` : "오늘 마감"}</strong>
           ${war.last?.name ? `<p class="crew-war-last"><span>지난주 우승</span><b>${(0, bridge.escapeHtml)(war.last.name)}</b><em>${Number(war.last.score || 0)}곳</em></p>` : ""}`;
         box.classList.remove("hidden");
@@ -189,7 +189,7 @@
       const mine = String(bridge.organization?.id || "").trim();
       const index = mine ? rows.findIndex(row => String(row.id || "") === mine) : -1;
       const gap = index > 0 ? Number(rows[0].score || 0) - Number(rows[index].score || 0) : 0;
-      showMyCrew({ index, crew:rows[index], note:index === 0 ? "지금 1위예요" : index > 0 ? (gap ? `1위까지 ${gap + 1}곳` : "한 곳만 더 점령하면 1위") : "매장을 새로 점령하면 참가해요" });
+      showMyCrew({ index, crew:rows[index], note:index === 0 ? "현재 1위" : index > 0 ? (gap ? `1위까지 ${gap + 1}곳` : "1곳 더 점령 시 1위") : "점령 시 참가" });
       setRankItems(rows.map((row,rank) => {
         const id = (0, bridge.escapeAttr)(row.id || ""), name = (0, bridge.escapeHtml)(row.name || "크루");
         return `
@@ -202,7 +202,7 @@
             </div>
             <div class="rank-result"><b>${Number(row.score || 0).toLocaleString("ko-KR")}</b></div>
           </article>`;
-      }), "이번 주 첫 점령을 노려보세요.", ["크루", "점령한 매장"]);
+      }), "이번 주 점령 없음", ["크루", "점령한 매장"]);
     }
 
     async function loadRank(){
@@ -291,7 +291,7 @@
                 <b>${Number(row.territory_count || 0)}</b>
               </div>
             </article>
-          `), "주변에 점령지를 가진 크루가 아직 없습니다.", ["크루", "점령지"]);
+          `), "주변 크루 없음", ["크루", "점령지"]);
         return;
       }
 
@@ -357,7 +357,7 @@
               <b>${Number(usePeriodRanking ? row.score : (row.territory_count || 0)).toLocaleString("ko-KR")}</b>
             </div>
           </article>
-        `), "아직 크루 순위가 없습니다.", ["크루", usePeriodRanking ? "활동 점수" : "점령지"]);
+        `), "크루 순위 없음", ["크루", usePeriodRanking ? "활동 점수" : "점령지"]);
         return;
       }
 
@@ -397,7 +397,7 @@
                 <b>${Number(row.store_count || 0)}</b>
               </div>
             </article>`;
-        }), "아직 현재 점령 순위가 없습니다.", ["지역", "점령한 매장"]);
+        }), "점령한 매장 없음", ["지역", "점령한 매장"]);
         return;
       }
 
@@ -434,7 +434,7 @@
           ${(0, bridge.bossAvatarMarkup)(myAvatar, bridge.profile?.nickname || bridge.playerSession?.nickname || "나", "my-rank-avatar")}
           <div class="my-rank-copy">
             <b>${(0, bridge.escapeHtml)(bridge.profile?.nickname || bridge.playerSession?.nickname || "나")}</b>
-            <small>매장을 점령하면 순위에 올라요</small>
+            <small>점령 기록 없음</small>
           </div>`;
         myBox.classList.remove("hidden");
       }
@@ -462,7 +462,7 @@
               <b>${Number(usePeriodRanking ? row.score : (row.xp || 0)).toLocaleString("ko-KR")}</b>
             </div>
           </article>`;
-      }), "아직 사용자 순위가 없습니다.", ["사용자", usePeriodRanking ? "활동 점수" : "XP"]);
+      }), "사용자 순위 없음", ["사용자", usePeriodRanking ? "활동 점수" : "XP"]);
     }
 
     function battleCount(value){

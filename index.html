@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="BiteBoss" />
-  <meta name="biteboss-build" content="1.0.43" />
+  <meta name="biteboss-build" content="1.0.44" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.43" />
-  <link rel="stylesheet" href="/styles.css?v=1.0.43" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.0.44" />
+  <link rel="stylesheet" href="/styles.css?v=1.0.44" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -83,7 +83,7 @@
 
       <button id="challengeNextCard" class="challenge-hero" type="button" aria-label="다음 목표 매장 정보 열기">
         <span id="challengeNextLabel" class="challenge-hero-label">다음 목표</span>
-        <strong id="challengeNextTarget">주변 매장을 찾고 있어요</strong>
+        <strong id="challengeNextTarget">주변 매장 찾는 중</strong>
         <small id="challengeNextMeta" class="hidden"></small>
         <b id="challengeNextDistance" class="hidden"></b>
         <i id="challengeNextCrown" class="challenge-hero-crown hidden" aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
@@ -120,7 +120,7 @@
         <button class="chip active" data-rank="players" type="button">사용자</button>
         <button class="chip" data-rank="organizations" type="button">크루</button>
         <button class="chip" data-rank="local_crew" type="button">주변 크루</button>
-        <button class="chip" data-rank="territory" type="button">현재 점령</button>
+        <button class="chip" data-rank="territory" type="button">지역별</button>
       </div>
       <div id="rankPeriodTabs" class="rank-tabs rank-period-tabs" role="group" aria-label="순위 기간">
         <button class="chip active" data-rank-period="week" type="button" aria-pressed="true">이번 주</button>
@@ -128,9 +128,9 @@
         <button class="chip" data-rank-period="all" type="button" aria-pressed="false">전체</button>
       </div>
 
-      <section id="territoryMapSection" class="territory-map-section hidden" aria-label="현재 점령 지도">
+      <section id="territoryMapSection" class="territory-map-section hidden" aria-label="점령 지도">
         <div class="territory-map-head">
-          <span>현재 점령 지도</span>
+          <span>점령 지도</span>
           <strong id="territoryMapSummary">매장 0개</strong>
         </div>
         <div class="territory-map-legend">
@@ -189,7 +189,7 @@
             <span id="organizationAvatarFallback" aria-hidden="true">C</span>
           </button>
           <div class="crew-profile-copy">
-            <strong id="organizationName">아직 크루가 없어요</strong>
+            <strong id="organizationName">크루 없음</strong>
             <small id="organizationRole" class="hidden"></small>
           </div>
         </div>
@@ -347,15 +347,15 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.0.43"></script>
-<script src="/dialog.js?v=1.0.43"></script>
-<script src="/store-promo.js?v=1.0.43"></script>
-<script src="/wait-game.js?v=1.0.43"></script>
-<script src="/store-profile.js?v=1.0.43"></script>
-<script src="/map-engine.js?v=1.0.43"></script>
-<script src="/sheriff.js?v=1.0.43"></script>
-<script src="/store-map-view.js?v=1.0.43"></script>
-<script src="/legal-page.js?v=1.0.43"></script>
-<script src="/bootstrap.js?v=1.0.43"></script>
+<script src="/error-report.js?v=1.0.44"></script>
+<script src="/dialog.js?v=1.0.44"></script>
+<script src="/store-promo.js?v=1.0.44"></script>
+<script src="/wait-game.js?v=1.0.44"></script>
+<script src="/store-profile.js?v=1.0.44"></script>
+<script src="/map-engine.js?v=1.0.44"></script>
+<script src="/sheriff.js?v=1.0.44"></script>
+<script src="/store-map-view.js?v=1.0.44"></script>
+<script src="/legal-page.js?v=1.0.44"></script>
+<script src="/bootstrap.js?v=1.0.44"></script>
 </body>
 </html>
