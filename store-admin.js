@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.72" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.74" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.72");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.74");
 
   let session = null;
   let storeAccount = null;
@@ -305,7 +305,7 @@
     $("#operatorAdminLink")?.classList.add("hidden");
   }
 
-  function openStoreAdminPage(name){
+  function openStoreAdminPage(name, item = ""){
     const page = $(`#store-admin-${name}`);
     if(!page) return;
     $$(".store-admin-nav").forEach(item => item.classList.toggle("active", item.dataset.storeAdmin === name));
@@ -313,6 +313,8 @@
     page.classList.add("active");
     if(name === "comments") void loadStoreCommentAdmin(commentAdminPage);
     if(name === "promo") mountStorePromo();
+    const target = item ? page.querySelector(`[data-info="${item}"]`) : null;
+    if(target){ target.open = true; target.scrollIntoView({ block:"center" }); return; }
     window.scrollTo({ top:0, behavior:"smooth" });
   }
   function mountStorePromo(){
@@ -328,6 +330,8 @@
   }
   function bindForms(){
     $("#storeInfoForm")?.addEventListener("submit", saveStoreInfo);
+    // A field that needs attention may sit in a closed item.
+    $("#storeInfoForm")?.addEventListener("invalid", event => { const item = event.target.closest("details"); if(item) item.open = true; }, true);
     $("#storeVideoForm")?.addEventListener("submit", saveStoreVideo);
     $("#storeSeoForm")?.addEventListener("submit", saveStoreSeo);
     $("#menuForm")?.addEventListener("submit", addMenu);
@@ -435,8 +439,8 @@
     renderOverview();
     void loadStorePerformance();
     renderStoreForm();
-    BiteBossStoreProfile.mount($("#storeProfileEditor"), { client:storeSb, storeId:currentStore.id });
-    BiteBossStoreProfile.mountBusy($("#storeBusyEditor"), { client:storeSb, storeId:currentStore.id });
+    BiteBossStoreProfile.mount($("#storeProfileEditor"), { client:storeSb, storeId:currentStore.id, onState:on => infoState("profile", on ? "등록" : "") });
+    BiteBossStoreProfile.mountBusy($("#storeBusyEditor"), { client:storeSb, storeId:currentStore.id, onState:on => infoState("busy", on ? "등록" : "") });
     if($("#store-admin-promo")?.classList.contains("active")) mountStorePromo();
     renderBoss();
     setText("#storeSyncStatus", "최신 상태");
@@ -473,7 +477,7 @@
     const card = $("#storeBossCard");
     if(card){
       card.innerHTML = `
-        <div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div>
+        <i aria-hidden="true">${$(".home-boss i")?.innerHTML || ""}</i>
         <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 도전 가능` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "도전 가능")}</p></div>
       `;
     }
@@ -612,7 +616,7 @@
       store:currentStore, month, report:report.data, views:views?.error || views?.data?.ok!==true ? null : views.data,
       setup:{ ...storeSetup, hours:Boolean(String(currentStore.hours || "").trim()) },
       boss:snapshot.current_boss_nickname || "",
-      onGo:page=>{ closeStoreReport(); openStoreAdminPage(page); }
+      onGo:(page,item)=>{ closeStoreReport(); openStoreAdminPage(page,item); }
     });
     reportStoreId=storeId; content.hidden=false; $("#storeReportPrint").disabled=false; setText("#storeReportStatus","");
     dialog.scrollTop=0;
@@ -679,6 +683,28 @@
     });
   }
 
+  // Every item says what is in it, so an empty one stands out without opening it.
+  function infoState(item, value){
+    const state = $(`[data-info-state="${item}"]`);
+    if(!state) return;
+    state.textContent = value || "미등록";
+    state.classList.toggle("is-empty", !value);
+  }
+
+  let toastTimer = 0;
+  function toast(text){
+    let node = $("#storeToast");
+    if(!node){
+      node = document.createElement("p");
+      node.id = "storeToast"; node.setAttribute("role", "status");
+      document.body.append(node);
+    }
+    node.textContent = text;
+    node.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove("is-on"), 2200);
+  }
+
   function renderStoreForm(){
     const form = $("#storeInfoForm");
     if(!form) return;
@@ -687,6 +713,10 @@
     });
     applyStoreHoursForm(form, currentStore.hours);
     bindStoreHoursControls(form);
+    const hours = parseStoreHours(currentStore.hours), channels = ["phone","website_url","instagram_url","youtube_url","tiktok_url","naver_blog_url"].filter(key => String(currentStore[key] || "").trim());
+    infoState("basic", currentStore.address ? "등록" : "");
+    infoState("hours", hours.open24 ? "24시간" : hours.open && hours.close ? `${hours.open}–${hours.close}` : "");
+    infoState("contact", channels.length ? `${channels.length}개` : "");
   }
 
   async function saveStoreInfo(event){
@@ -729,6 +759,7 @@
       return alert(updateError.message);
     }
     await refreshStore();
+    toast("저장했습니다");
   }
 
   function storePublicUrl(slug){
@@ -742,6 +773,7 @@
     const serverCustom=String(data?.custom_slug || "");
     if(input && (document.activeElement !== input || !lastSeoSyncSignature)) input.value=serverCustom;
     setText("#storeUrlPreview",storePublicUrl(String(data?.slug || "")));
+    infoState("url", serverCustom || "자동");
     lastSeoSyncSignature=JSON.stringify([serverCustom,String(data?.slug || "")]);
   }
   async function saveStoreSeo(event){
@@ -819,6 +851,7 @@
   function renderStoreVideoRows(rows){
     const list=Array.isArray(rows) ? rows : [];
     lastVideoSyncSignature=JSON.stringify(list.map(item=>[String(item?.id || ""),String(item?.video_url || ""),Number(item?.sort_order || 0)]));
+    infoState("video", list.length ? `${list.length}개` : "");
     const box=$("#storeVideoList");
     if(!box) return;
     box.innerHTML=list.map((item,index)=>{
@@ -828,7 +861,7 @@
         <div class="store-video-thumb-copy"><strong>영상 ${index+1}</strong><span>${escapeHtml(item.video_url || "")}</span></div>
         <button class="text-btn danger-text" data-delete-store-video="${escapeAttr(item.id)}" type="button">삭제</button>
       </article>`;
-    }).join("") || `<div class="timeline-item muted">등록된 영상이 없습니다.</div>`;
+    }).join("");
     $$("[data-delete-store-video]").forEach(button=>button.onclick=()=>withButtonLock(button,()=>deleteStoreVideo(button.dataset.deleteStoreVideo)));
   }
 
@@ -897,14 +930,16 @@
     const { data, error } = await storeSb.from("biteboss_store_photos").select("*").eq("store_id", currentStore.id).order("sort_order").order("created_at", { ascending:false });
     if(error) return console.warn(error);
     storeSetup.photos = (data || []).length;
+    infoState("photos", storeSetup.photos ? `${storeSetup.photos}장` : "");
     const box = $("#photoList");
     if(!box) return;
     box.innerHTML = (data || []).map(photo => `
       <article class="store-photo-card">
         <img src="${escapeAttr(photo.image_url)}" alt="" />
-        <div><strong>${escapeHtml(photo.caption || (photo.is_cover ? "대표 사진" : "매장 사진"))}</strong><button class="badge bad" data-delete-photo="${escapeAttr(photo.id)}" type="button">삭제</button></div>
+        ${photo.is_cover ? `<span>대표</span>` : ""}
+        <button data-delete-photo="${escapeAttr(photo.id)}" type="button" aria-label="사진 삭제"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
       </article>
-    `).join("") || `<div class="timeline-item muted">등록된 사진이 없습니다.</div>`;
+    `).join("");
     $$("[data-delete-photo]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
       if(!await confirm("이 사진을 삭제할까요?")) return;
       try{
@@ -995,10 +1030,12 @@
     if(status) status.textContent = "사진을 저장하는 중…";
     try{
       await uploadStorePhoto(file);
-      if(status) status.textContent = "사진이 등록되었습니다.";
+      if(status) status.textContent = "";
+      toast("사진을 등록했습니다");
       await loadPhotos();
     }catch(error){
       console.error(error);
+      toast("사진을 등록하지 못했습니다");
       if(status) status.textContent = `사진 등록 실패 · ${error?.message || "다시 시도해주세요."}`;
     }finally{
       photoUploadBusy = false;
@@ -1074,12 +1111,14 @@
     const { data, error } = await storeSb.from("biteboss_menu_items").select("*").eq("store_id", currentStore.id).order("sort_order").order("created_at");
     if(error) return console.warn(error);
     storeSetup.menu = (data || []).length;
+    infoState("menu", storeSetup.menu ? `${storeSetup.menu}개` : "");
     const box = $("#menuList");
     if(!box) return;
     box.innerHTML = (data || []).map(item => `
-      <article class="store-card"><div><strong>${escapeHtml(item.name)}</strong><div class="meta">${item.price ? `${Number(item.price).toLocaleString("ko-KR")}원` : "가격 미정"}${item.is_signature ? " · Signature" : ""}</div>${item.description ? `<div class="meta">${escapeHtml(item.description)}</div>` : ""}</div><button class="badge bad" data-delete-menu="${escapeAttr(item.id)}" type="button">삭제</button></article>
-    `).join("") || `<div class="timeline-item muted">등록된 메뉴가 없습니다.</div>`;
+      <article class="menu-row"><div><strong>${escapeHtml(item.name)}${item.is_signature ? `<em>대표</em>` : ""}</strong><span>${item.price ? `${Number(item.price).toLocaleString("ko-KR")}원` : "가격 미정"}</span>${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div><button data-delete-menu="${escapeAttr(item.id)}" type="button" aria-label="${escapeAttr(item.name)} 삭제">삭제</button></article>
+    `).join("");
     $$("[data-delete-menu]").forEach(btn => btn.onclick = () => withButtonLock(btn, async () => {
+      if(!await confirm("이 메뉴를 삭제할까요?")) return;
       const result = await storeSb.from("biteboss_menu_items").delete().eq("id", btn.dataset.deleteMenu).eq("store_id", currentStore.id).select("id");
       try{
         requireAffectedRows(result, "메뉴 삭제");
@@ -1113,6 +1152,7 @@
       }
       formEl.reset();
       await loadMenu();
+      toast("메뉴를 추가했습니다");
     });
   }
 
@@ -1226,7 +1266,9 @@
 
   async function copyQr(){
     const link = qrLink();
-    if(link) await navigator.clipboard.writeText(link);
+    if(!link) return alert("정식 제휴 매장만 QR을 사용할 수 있습니다.");
+    try{ await navigator.clipboard.writeText(link); toast("링크를 복사했습니다"); }
+    catch{ alert("링크를 복사하지 못했습니다."); }
   }
 
   async function rotateQr(){
@@ -1236,6 +1278,7 @@
     if(error) return alert(error.message);
     activeQr = { token:data };
     renderQr();
+    toast("새 QR을 발급했습니다");
   }
 
   function renderBoss(){
@@ -1311,7 +1354,7 @@
     });
   }
 
-  const PINNED_MARK = '<span class="store-comment-pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg>고정됨</span>';
+  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 댓글"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
   const OFFER_STATUS = Object.freeze({ active:"진행 중", draft:"준비 중", ended:"종료" });
   const OFFER_AUDIENCE = Object.freeze({ visitor:"모든 방문자", crew:"크루 + 보스", boss:"보스만" });
   const offerRole = item => String(item.minimum_role || (item.boss_only ? "boss" : "visitor"));
@@ -1368,6 +1411,7 @@
 
     if(!offerId) formEl.reset();
     await loadOffers();
+    toast(offerId ? "저장했습니다" : "혜택을 추가했습니다");
   }
 
   function scanBenefitPass(){
@@ -1578,9 +1622,9 @@
       list.innerHTML=items.length?items.map(item=>`
         <article class="store-list-row" data-admin-comment="${escapeAttr(item.id)}">
           <div class="store-list-main">
-            ${item.is_pinned?PINNED_MARK:""}<strong>${escapeHtml(item.nickname||"사용자")}${item.is_hidden?" · 숨김":""}</strong>
+            <strong>${escapeHtml(item.nickname||"사용자")}${item.is_hidden?" · 숨김":""}</strong>
             <p>${escapeHtml(item.body||"")}</p>
-            <small>${escapeHtml(formatDate(item.created_at))}${item.edited_at?" · 수정됨":""}${Number(item.report_count||0)>0?` · 신고 ${Number(item.report_count||0)}건`:""}</small>
+            <small>${item.is_pinned?PINNED_MARK:""}${escapeHtml(formatDate(item.created_at))}${item.edited_at?" · 수정됨":""}${Number(item.report_count||0)>0?` · 신고 ${Number(item.report_count||0)}건`:""}</small>
           </div>
           <div class="store-action-row">
             <button class="text-btn" data-comment-moderate="${item.is_pinned?"unpin":"pin"}" type="button">${item.is_pinned?"고정 해제":"고정"}</button>
@@ -1618,7 +1662,7 @@
     const box = $("#storeActivity");
     if(!box) return;
     if(error){ box.innerHTML = `<div class="timeline-item muted">활동을 불러오지 못했습니다.</div>`; return; }
-    box.innerHTML = (data || []).map(item => `<div class="timeline-item"><strong>${escapeHtml(eventLabel(item.event_type))}</strong><div class="meta">${escapeHtml(formatDate(item.created_at))}</div></div>`).join("") || `<div class="timeline-item muted">아직 활동이 없습니다.</div>`;
+    box.innerHTML = (data || []).map(item => `<div class="activity-row"><strong>${escapeHtml(eventLabel(item.event_type))}</strong><time>${escapeHtml(formatDate(item.created_at))}</time></div>`).join("") || `<div class="timeline-item muted">아직 활동이 없습니다.</div>`;
   }
 
   function eventLabel(type){
@@ -1627,7 +1671,12 @@
   function partnershipLabel(value){ return ({ unclaimed:"비제휴", claimed:"관리중", partnered:"정식 제휴" })[value] || "비제휴"; }
   function initials(value){ return String(value || "BB").trim().split(/\s+/).map(x => x[0]).join("").slice(0,2).toUpperCase() || "BB"; }
   function formatRemaining(value){ const diff = new Date(value).getTime() - Date.now(); if(diff <= 0) return "만료"; const m = Math.ceil(diff/60000); if(m < 60) return `${m}분`; return `${Math.floor(m/60)}시간${m%60 ? ` ${m%60}분` : ""}`; }
-  function formatDate(value){ return value ? new Date(value).toLocaleString("ko-KR") : "-"; }
+  function formatDate(value){ 
+    if(!value) return "-";
+    const date = new Date(value), options = { month:"long", day:"numeric", hour:"numeric", minute:"2-digit" };
+    if(date.getFullYear() !== new Date().getFullYear()) options.year = "numeric";
+    return date.toLocaleString("ko-KR", options);
+  }
   function setText(selector, value){ const el = $(selector); if(el) el.textContent = String(value ?? ""); }
   // Duplicate-submit guard for forms: one in-flight submission per form.
   async function withFormLock(formEl, task){

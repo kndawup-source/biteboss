@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.72";
+  const BITEBOSS_BUILD = "1.0.74";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1925,7 +1925,9 @@
     const protectionSummary = protectedNow ? "보호 중" : "";
     // One fact per line: who holds it, or what kind of place it is.
     const sheriff = bossExists ? null : sheriffs?.of(store);
-    const details = [bossExists || sheriff ? "" : categoryLabel(store.category), protectionSummary].filter(Boolean).join(" · ");
+    const openState = String(storeBusinessInfo(store.hours).status || "").split(" · ")[0];
+    const closedNow = ["영업 종료", "영업 전", "오늘 휴무", "브레이크 타임"].includes(openState) ? openState : "";
+    const details = [bossExists || sheriff ? "" : categoryLabel(store.category), protectionSummary, closedNow].filter(Boolean).join(" · ");
     const isPartner = String(store.partnership_status || "unclaimed") === "partnered";
     const presence = presenceState.get(String(store.id));
     const requiredSeconds = Math.max(30, Number(presence?.required_seconds || config.gps_dwell_seconds || 30));
@@ -1950,7 +1952,7 @@
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${sheriff ? `<div class="store-card-meta">${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</div>` : details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
+            ${sheriff ? `<div class="store-card-meta">${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}${closedNow ? ` · ${closedNow}` : ""}</div>` : details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
           </div>
         </div>
         <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : `<b>${escapeHtml(distance || place)}</b>`}</div>
@@ -3029,7 +3031,7 @@
       .trim();
   }
 
-  const PINNED_MARK = '<span class="store-comment-pinned"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg>고정됨</span>';
+  const PINNED_MARK = '<span class="store-comment-pinned" role="img" aria-label="고정된 댓글"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 3h6.8a.9.9 0 0 1 .5 1.6l-1.2 1V10l2.9 2.9a1 1 0 0 1-.7 1.7H13V20l-1 2-1-2v-5.4H7.1a1 1 0 0 1-.7-1.7L9.3 10V5.6l-1.2-1A.9.9 0 0 1 8.6 3z"/></svg></span>';
   function storeCommentMarkup(comment){
     const nickname = String(comment.nickname || "사용자");
     const time = formatCommentTime(comment.created_at);
@@ -3040,11 +3042,10 @@
           ${bossAvatarMarkup(comment.avatar_url || "", nickname, "store-comment-avatar")}
         </button>
         <div class="store-comment-copy">
-          ${comment.is_pinned ? PINNED_MARK : ''}
           <div class="store-comment-topline">
             <div class="store-comment-identity">
               <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || "")}">${escapeHtml(nickname)}</button>
-              <time>${escapeHtml(time + edited)}</time>
+              <time>${escapeHtml(time + edited)}</time>${comment.is_pinned ? PINNED_MARK : ''}
             </div>
             <div class="store-comment-actions">
               ${comment.is_mine ? `<button type="button" data-comment-edit>수정</button><button type="button" data-comment-delete>삭제</button>` : `<button type="button" data-comment-report>신고</button>`}
@@ -4537,11 +4538,10 @@
         ${bossAvatarMarkup(comment.avatar_url || '',nickname,'store-comment-avatar')}
       </button>
       <div class="store-comment-copy">
-        ${comment.is_pinned ? PINNED_MARK : ''}
         <div class="store-comment-topline">
           <div class="store-comment-identity">
             <button type="button" class="store-comment-name" data-player-profile="${escapeAttr(comment.user_id || '')}">${escapeHtml(nickname)}</button>
-            <time>${escapeHtml(time + edited)}</time>
+            <time>${escapeHtml(time + edited)}</time>${comment.is_pinned ? PINNED_MARK : ''}
           </div>
           <div class="store-comment-actions">
             ${comment.is_mine ? '<button type="button" data-news-comment-edit>수정</button><button type="button" data-news-comment-delete>삭제</button>' : '<button type="button" data-news-comment-report>신고</button>'}
