@@ -1,7 +1,7 @@
 /* 어드민 > 매장 수정 > 매장 계정: 사장님이 쓰는 ID를 만들고 비밀번호를 새로 발급한다. */
 (() => {
   "use strict";
-  const LOGIN_URL = "https://biteboss.dasaft.com/store-admin.html";
+  const LOGIN_URL = "https://biteboss.dasaft.com/store";
   const ERRORS = {
     INVALID_USERNAME:"ID는 영문 소문자와 숫자로 3자 이상 적어 주세요.",
     USERNAME_TAKEN:"이미 쓰고 있는 ID입니다. 다른 ID를 적어 주세요.",

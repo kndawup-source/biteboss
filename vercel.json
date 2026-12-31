@@ -115,6 +115,16 @@
   ],
   "redirects": [
     {
+      "source": "/store",
+      "destination": "/store-admin.html",
+      "permanent": false
+    },
+    {
+      "source": "/store/",
+      "destination": "/store-admin.html",
+      "permanent": false
+    },
+    {
       "source": "/sql/:path*",
       "destination": "/404.html",
       "permanent": false
