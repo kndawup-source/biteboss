@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.29";
+  const BITEBOSS_BUILD = "1.0.31";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1789,6 +1789,32 @@
     return String(store?.district || "").trim().split(/\s+/).pop() || String(store?.city || "").trim();
   }
 
+  // How busy the store usually is, hour by hour. Hidden until enough members have visited.
+  function storeBusyMarkup(busy, info, category){
+    const levels = Array.isArray(busy?.levels) && busy.levels.length === 24 ? busy.levels.map(value => Math.max(0, Math.min(100, Number(value) || 0))) : null;
+    if(!levels) return "";
+    const minutes = value => { const [h,m] = String(value || "").split(":").map(Number); return h * 60 + m; };
+    const start = info.open ? minutes(info.open) : 0, end = info.close ? minutes(info.close) : 0;
+    const known = !info.open24 && info.open && info.close;
+    const isOpen = hour => !known || (end <= start ? hour * 60 + 59 >= start || hour * 60 < end : hour * 60 + 59 >= start && hour * 60 < end);
+    const now = Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"Asia/Seoul"}).format(new Date()));
+    const shown = levels.map((value,hour) => isOpen(hour) ? value : 0);
+    const peak = shown.indexOf(Math.max(...shown));
+    if(!shown[peak]) return "";
+    const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
+    const closed = info.closedToday || /^(영업 전|영업 종료)/.test(info.status || "");
+    const title = closed ? "지금은 영업 시간이 아니에요" : shown[now] >= 67 ? "지금 붐비는 시간이에요" : shown[now] >= 34 ? "지금 보통이에요" : "지금 한산한 시간이에요";
+    const basis = busy.scope === "area" ? `${busy.district} ${categoryLabel(category)} 회원 방문 기준` : "이 매장 회원 방문 기준";
+    return `
+          <section class="store-detail-section store-busy">
+            <h4>${title}</h4>
+            <p>${clock(peak)}에 가장 붐벼요</p>
+            <div class="store-busy-bars" aria-hidden="true">${shown.map((value,hour) => `<i${hour === now && !closed ? ' class="is-now"' : ""} style="--level:${value}"></i>`).join("")}</div>
+            <div class="store-busy-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+            <small>${escapeHtml(basis)}</small>
+          </section>`;
+  }
+
   // Sheriffs live in their own records. Null when the file or the feature is absent.
   const sheriffs = window.BiteBossSheriff?.create({
     sb:{ rpc:(...args) => sb.rpc(...args) },
@@ -1872,7 +1898,7 @@
               <strong class="store-card-name">${escapeHtml(store.name)}</strong>
               ${badges.length ? `<div class="store-status-tags">${badges.map(tag => `<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>` : ""}
             </div>
-            ${sheriff ? `<div class="store-card-meta">${escapeHtml(sheriff.name)}</div>` : details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
+            ${sheriff ? `<div class="store-card-meta">${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</div>` : details || bossExists ? `<div class="store-card-meta">${bossExists ? `<b class="store-card-boss${ownedByMe ? " is-mine" : ""}">${managedByMe ? "내 매장" : ownedByMe ? "내 점령지" : escapeHtml(boss)}</b>${details ? " · " : ""}` : ""}${escapeHtml(details)}</div>` : ""}
           </div>
         </div>
         <div class="store-card-side">${capturing ? `<b class="is-live" aria-live="polite">${formatPresenceSeconds(remainingSeconds)}</b>` : `<b>${escapeHtml(distance || place)}</b>`}</div>
@@ -1965,7 +1991,8 @@
         sb.rpc("biteboss_store_game_board_v631",{p_store_id:storeId}),
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
         sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : [],
-        Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).catch(error=>({error}))
+        Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).catch(error=>({error})),
+        Promise.resolve(sb.rpc("biteboss_store_busy_hours_v1031",{p_store_id:storeId})).catch(error=>({error}))
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -2012,7 +2039,8 @@
           if(activeStoreDetailId===String(storeId)) renderStoreDetail(data,options);
         });
       }
-      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult])=>{
+      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult,busyResult])=>{
+        data.busy=busyResult?.error ? null : (busyResult?.data||null);
         data.gameTop=gameTopResult?.error ? null : (gameTopResult?.data||null);
         data.sheriffLog=Array.isArray(sheriffLog) ? sheriffLog : [];
         data.partnerRequest=partnerRequestResult?.error ? null : (partnerRequestResult?.data||null);
@@ -2572,8 +2600,8 @@
           <section class="store-detail-section">
             <h4>보안관 기록</h4>
             <ol class="store-reigns">
-              ${sheriff ? `<li><span><strong>${escapeHtml(sheriff.name)}</strong><small>지금 근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
-              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${escapeHtml(row.name)}</strong><small>자리를 내줬어요</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
+              ${sheriff ? `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</strong><small>지금 근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
+              ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>자리를 내줬어요</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
             </ol>
           </section>` : "";
     const gameTopHtml = data.gameTop?.name ? `
@@ -2614,6 +2642,7 @@
           <p class="store-record-empty">아직 기록이 없어요.${bossExists ? "" : "<br>이 매장의 첫 보스가 되어 보세요."}</p>`;
     const tabs = [
       {id:"info", label:"정보", html:`
+          ${storeBusyMarkup(data.busy, businessInfo, store.category)}
           ${noticeHtml}
           ${introHtml}
           ${storeInfoHtml}
@@ -2678,7 +2707,7 @@
         </header>
           <div class="boss-strip${seatIsMine ? " is-mine" : bossExists ? "" : " is-empty"}${sheriff ? " has-sheriff" : ""}">
             ${bossMarkMarkup(seat)}
-            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? escapeHtml(sheriff.name) : "아직 보스가 없어요"}</strong>${bossExists || sheriff ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 머물면 내가 보스</span>`}${sheriff ? `<span class="boss-strip-crew">게임 캐릭터 · 이기면 내가 보스</span>` : ""}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || "이기면 내가 보스")}</span>` : ""}</span>
+            <span class="boss-strip-copy"><strong>${bossExists ? escapeHtml(storeBossName(seat)) : sheriff ? window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name)) : "아직 보스가 없어요"}</strong>${bossExists ? "" : `<span class="boss-strip-crew">${Math.max(30, Number(config.gps_dwell_seconds || 30))}초 머물면 내가 보스</span>`}${bossExists ? `<span class="boss-strip-crew">${escapeHtml(bossLine || "이기면 내가 보스")}</span>` : ""}</span>
             ${seatState ? `<em class="seat-state is-${seatState.icon}" role="img" aria-label="${escapeAttr([seatState.label, seatState.time].filter(Boolean).join(" "))}" title="${escapeAttr(seatState.label)}">${SEAT_STATE_SVG[seatState.icon]}${seatState.time ? `<span>${escapeHtml(seatState.time)}</span>` : ""}</em>` : ""}
           </div>
         ${managedStoreHtml}

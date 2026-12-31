@@ -132,7 +132,7 @@
       if(mode==="reclaim") return "";
       const boss=storeBossLabel(store);
       const sheriff=boss ? null : bridge.sheriffs?.of(store);
-      if(sheriff) return `<span class="boss-face is-small is-sheriff" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><span>지키는 보안관<b>${(0, bridge.escapeHtml)(sheriff.name)}</b></span>`;
+      if(sheriff) return `<span class="boss-face is-small is-sheriff" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><span>지키는 보안관<b>${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(sheriff.name))}</b></span>`;
       if(!boss) return "";
       return `${bossFace(store?.current_boss_avatar_url||store?.boss_avatar_url,boss,"is-small")}<span>지금 보스<b>${(0, bridge.escapeHtml)(boss)}</b></span>`;
     }
@@ -415,7 +415,7 @@
                   <strong class="store-card-name">${(0, bridge.escapeHtml)(store.name||"매장")}</strong>
                   ${badges.length?`<div class="store-status-tags">${badges.map(tag=>`<span class="store-status-tag ${tag.cls}">${tag.label}</span>`).join("")}</div>`:""}
                 </div>
-                <div class="store-card-meta">${bossExists?`<b class="store-card-boss">${(0, bridge.escapeHtml)(boss)}</b> · `:bridge.sheriffs?.of(store)?`${(0, bridge.escapeHtml)(bridge.sheriffs.of(store).name)} · `:""}${(0, bridge.escapeHtml)(details)}</div>
+                <div class="store-card-meta">${bossExists?`<b class="store-card-boss">${(0, bridge.escapeHtml)(boss)}</b> · `:bridge.sheriffs?.of(store)?`${window.BiteBossSheriff.nameHtml((0, bridge.escapeHtml)(bridge.sheriffs.of(store).name))} · `:""}${(0, bridge.escapeHtml)(details)}</div>
               </div>
             </div>
           </article>

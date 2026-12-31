@@ -4,6 +4,10 @@
   const FRESH_MS = 3 * 60 * 1000;
   const STAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.5 5.6 6.1.6-4.6 4.1 1.3 6-5.3-3.1-5.3 3.1 1.3-6L3.4 9.4l6.1-.6z"/></svg>';
 
+  // The mark stays next to the name everywhere, so nobody takes a sheriff for a person.
+  const BOT_MARK = '<i class="bot-mark" role="img" aria-label="봇, 게임 캐릭터">BOT</i>';
+  const nameHtml = escapedName => `<span class="bot-name"><span>${escapedName}</span>${BOT_MARK}</span>`;
+
   function create({ sb, isHeld }){
     const posts = new Map();
     const checkedAt = new Map();
@@ -46,5 +50,5 @@
     return Object.freeze({ of, at, sync, log, leave:id => posts.delete(String(id || "")) });
   }
 
-  window.BiteBossSheriff = Object.freeze({ create, STAR_SVG });
+  window.BiteBossSheriff = Object.freeze({ create, STAR_SVG, nameHtml });
 })();

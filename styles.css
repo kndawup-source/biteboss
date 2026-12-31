@@ -1987,3 +1987,16 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .wait-game-note{flex:none;min-height:20px;margin:14px 0 0;overflow:hidden;color:#fff;font-size:14px;font-weight:500;line-height:20px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
 .takeover-screen:is([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"]) .wait-game{opacity:.3}
 @media(max-height:640px){.takeover-screen.is-board .takeover-count-wrap{padding:12px 0 8px}.takeover-screen.is-board .takeover-count{font-size:40px!important}.wait-game-note{margin-top:8px}}
+/* BOT mark beside a sheriff's name */
+.bot-name,.store-reigns li .bot-name{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:bottom}
+.bot-name>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bot-mark{flex:none;padding:0 6px;border-radius:999px;background:#ececea;color:#44444b;font-size:10px;font-style:normal;font-weight:700;line-height:17px;letter-spacing:0}
+:is(.boss-strip,.takeover-screen) .bot-mark{background:rgba(255,255,255,.2);color:#fff}
+/* how busy the store is, hour by hour */
+.store-detail-modal .store-busy h4{margin:0}
+.store-busy p{margin:4px 0 0;color:#6b6b73;font-size:14px;line-height:1.5}
+.store-busy-bars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));align-items:end;gap:3px;height:96px;margin-top:20px}
+.store-busy-bars i{display:block;height:max(4px,calc(var(--level)*1%));border-radius:4px;background:#d9d9d5}
+.store-busy-bars i.is-now{background:var(--accent)}
+.store-busy-hours{display:flex;justify-content:space-between;margin-top:8px;color:#6b6b73;font-size:12px;line-height:1.4}
+.store-busy small{display:block;margin-top:12px;color:#6b6b73;font-size:12px;line-height:1.5}
