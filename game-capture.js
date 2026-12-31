@@ -1126,6 +1126,8 @@
         return;
       }
 
+      // A visit to my own seat restores it, so the sheriff gives up.
+      if(outcome === "boss_visit" || outcome === "boss_reclaim") bridge.sheriffs?.calm(data?.store_id);
       if(outcome === "boss_visit"){
         return (0, bridge.toast)(`${storeName} 점령 유지 · 방어력 회복`);
       }

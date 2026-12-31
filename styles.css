@@ -1939,13 +1939,13 @@ body.user-app .challenge-page .game-pulse-item:is(.is-guide,.is-partner-banner) 
 .crew-war-last em{font-style:normal;font-weight:700}
 .wait-game-score span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wait-game-score{gap:16px}
-.challenge-page .game-pulse-item:is(.is-retake,.is-hot){display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;row-gap:2px;align-content:center;text-align:left}
-.challenge-page .game-pulse-item:is(.is-retake,.is-hot) .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#111;color:#fff}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack){display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:14px;row-gap:2px;align-content:center;text-align:left}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack) .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#111;color:#fff}
 .challenge-page .game-pulse-item.is-retake .guide-mark{background:var(--accent)}
 .challenge-page .game-pulse-item.is-retake .guide-mark svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.challenge-page .game-pulse-item:is(.is-retake,.is-hot) :is(strong,small){grid-column:2;margin:0}
-body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) strong{font-size:14px;line-height:1.4;font-weight:700}
-body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font-size:12px;line-height:1.45;color:#6b6b73}
+.challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack) :is(strong,small){grid-column:2;margin:0}
+body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack) strong{font-size:14px;line-height:1.4;font-weight:700}
+body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack) small{font-size:12px;line-height:1.45;color:#6b6b73}
 /* capture: one number, one line under it, and a game along the bottom edge */
 .takeover-screen .takeover-count{font-size:clamp(150px,46vw,220px)!important;line-height:.86}
 .takeover-screen .takeover-count-wrap{gap:22px;padding:16px 0}
@@ -2110,3 +2110,12 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 .boss-foot:not(:has(>article:not(.hidden,.is-unavailable)~article:not(.hidden,.is-unavailable))) article:not(.hidden,.is-unavailable){flex-direction:row;justify-content:space-between;border:0}
 .boss-foot:not(:has(>article:not(.hidden,.is-unavailable)~article:not(.hidden,.is-unavailable))) span{font-size:14px}
 @media(max-width:360px){.store-detail-modal .boss-strip.is-mine{gap:12px;padding:16px}.store-detail-modal .boss-strip.is-mine .boss-mark{width:52px;height:52px}.store-detail-modal .boss-strip.is-mine .boss-strip-crew{font-size:13px}}
+/* a sheriff challenging my weakened seat */
+.boss-attack{display:flex;flex:0 0 100%;align-items:center;gap:8px;margin:0;padding:10px 14px;border-radius:14px;background:#fff;color:#111;font-size:14px;line-height:1.4}
+.boss-attack>svg{flex:none;width:18px;height:18px;fill:var(--accent)}
+.boss-attack>span{flex:1;min-width:0;font-weight:600}
+.boss-attack>b{flex:none;color:var(--accent);font-weight:700}
+.boss-attack .bot-mark{background:#ececea!important;color:#55555d!important}
+.challenge-page .game-pulse-item.is-attack{grid-template-columns:44px minmax(0,1fr);column-gap:14px;align-content:center}
+.challenge-page .game-pulse-item.is-attack .guide-mark{grid-column:1;grid-row:1/span 2;align-self:center;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff}
+.challenge-page .game-pulse-item.is-attack :is(strong,small){grid-column:2}

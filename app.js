@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.44";
+  const BITEBOSS_BUILD = "1.0.45";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2021,7 +2021,8 @@
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
         sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : [],
         waitGameKind ? Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:waitGameKind})).catch(error=>({error})) : null,
-        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
+        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error})),
+        sheriffs ? sheriffs.challenges(storeId) : []
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([
@@ -2068,7 +2069,8 @@
           if(activeStoreDetailId===String(storeId)) renderStoreDetail(data,options);
         });
       }
-      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult,busyResult])=>{
+      void secondaryPromise.then(([partnerRequestResult,growthResult,arenaResult,historyResult,sheriffLog,gameTopResult,busyResult,sheriffAttacks])=>{
+        data.sheriffAttacks=Array.isArray(sheriffAttacks) ? sheriffAttacks : [];
         data.busy=busyResult?.error ? null : (busyResult?.data||null);
         data.gameTop=gameTopResult?.error || !gameTopResult?.data?.name ? null : {...gameTopResult.data,game:window.BiteBossWaitGame.LABELS[waitGameKind]};
         data.sheriffLog=Array.isArray(sheriffLog) ? sheriffLog : [];
@@ -2560,7 +2562,9 @@
     // My own seat: its strength sits on the boss card, with the times that matter below it.
     const ownsSeat = isBoss && bossExists && !managedByMe;
     const defenseTime = protectedNow ? ["보호 종료", formatRemaining(protectionUntil)] : nextDefenseAt ? ["방어력 감소", formatRemaining(nextDefenseAt)] : null;
+    const attack = ownsSeat && !protectedNow ? sheriffs?.attackOn(store.id) : null;
     const ownerFootHtml = ownsSeat ? `
+            ${attack ? `<p class="boss-attack">${window.BiteBossSheriff.STAR_SVG}<span>${window.BiteBossSheriff.nameHtml(escapeHtml(attack.name))}</span><b>도전 중</b></p>` : ""}
             <div class="boss-foot">
               ${defenseTime ? `<article><span>${defenseTime[0]}</span><strong>${escapeHtml(defenseTime[1])}</strong></article>` : ""}
               ${globalCaptureCooldownNow ? "" : (reclaimAvailableAt ? `<article class="owner-store-reclaim">
@@ -2612,11 +2616,13 @@
     const visitCount = Math.max(arenaMonthVisits, impactVisits);
     // Sheriffs keep their own record, never mixed with the people who held the seat.
     const sheriffLog = Array.isArray(data.sheriffLog) ? data.sheriffLog : [];
-    const sheriffHtml = sheriff || sheriffLog.length ? `
+    const sheriffAttacks = Array.isArray(data.sheriffAttacks) ? data.sheriffAttacks : [];
+    const sheriffHtml = sheriff || sheriffLog.length || sheriffAttacks.length ? `
           <section class="store-detail-section">
             <h4>보안관 기록</h4>
             <ol class="store-reigns">
               ${sheriff ? `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(sheriff.name))}</strong><small>근무 중</small></span><b>${escapeHtml(dayText(sheriff.posted_at))}부터</b></li>` : ""}
+              ${sheriffAttacks.map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>도전 · 방어 성공</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
               ${sheriffLog.filter(row => row.event_type === "defeated").map(row => `<li><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>근무 종료</small></span><b>${escapeHtml(dayText(row.created_at))}</b></li>`).join("")}
             </ol>
           </section>` : "";
@@ -4875,7 +4881,7 @@
     const banner=currentPartnerBanner();
     const markup=partnerBannerMarkup(banner);
     if(markup) items.push(markup);
-    items.push(...[...box.querySelectorAll(".is-retake,.is-hot")].map(item => { const copy=item.cloneNode(true); copy.removeAttribute("hidden"); return copy.outerHTML; }));
+    items.push(...[...box.querySelectorAll(".is-attack,.is-retake,.is-hot")].map(item => { const copy=item.cloneNode(true); copy.removeAttribute("hidden"); return copy.outerHTML; }));
 
     // This immediate painter shares #gamePulse with the guide. It must never
     // clear the guide just because a partner banner is unavailable.
@@ -4900,6 +4906,7 @@
     const partnerBanner=currentPartnerBanner();
     paintImmediatePartnerBanner();
 
+    const attackPromise = playerSession?.authenticated ? sheriffs?.currentAttack() : null;
     let data=null;
     try{
       const result=await sb.rpc("biteboss_game_pulse_v71");
@@ -4936,6 +4943,8 @@
       items.push(firstCaptureGuideMarkup());
     }
     if(partnerBanner) items.push(partnerBannerMarkup(partnerBanner));
+    const attack = playerSession?.authenticated ? await attackPromise : null;
+    if(attack) items.push(`<button class="game-pulse-item is-attack" type="button" data-pulse-store="${escapeAttr(attack.store_id)}" data-pulse-name="${escapeAttr(attack.store_name||"")}"><span class="guide-mark" aria-hidden="true">${window.BiteBossSheriff.STAR_SVG}</span><strong>${escapeHtml(attack.store_name||"내 점령지")}</strong><small>보안관 도전 · 방어력 낮음</small></button>`);
     lostSeats = retakes;
     updateChallengeCommand(storeBaseRows);
     if(retakes[0]){

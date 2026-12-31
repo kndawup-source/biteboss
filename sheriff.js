@@ -47,7 +47,26 @@
       }catch{ return []; }
     }
 
-    return Object.freeze({ of, at, sync, log, leave:id => posts.delete(String(id || "")) });
+    // A sheriff may challenge one weakened seat of mine a day. It never takes the seat;
+    // the sign stays until I visit the store again.
+    let attack = null, attackAt = 0;
+    async function challenges(storeId = null){
+      try{
+        const { data, error } = await sb.rpc("biteboss_npc_challenges_v1045", { p_store_id:storeId });
+        if(error || !data) return [];
+        attack = data.mine || null;
+        attackAt = Date.now();
+        return Array.isArray(data.log) ? data.log : [];
+      }catch{ return []; }
+    }
+    async function currentAttack(){
+      if(Date.now() - attackAt > FRESH_MS) await challenges();
+      return attack;
+    }
+    const attackOn = id => attack && String(attack.store_id) === String(id || "") ? attack : null;
+    const calm = id => { if(attackOn(id)) attack = null; };
+
+    return Object.freeze({ of, at, sync, log, challenges, currentAttack, attackOn, calm, leave:id => posts.delete(String(id || "")) });
   }
 
   window.BiteBossSheriff = Object.freeze({ create, STAR_SVG, nameHtml });
