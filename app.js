@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.50";
+  const BITEBOSS_BUILD = "1.0.53";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2665,10 +2665,10 @@
         </section>
 
           ${nearbyHtml}
-          ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장인가요? 알려주기</button>`}
+          ${isPartner || managedByMe ? "" : `<button class="store-closed-report" data-report-closed="${escapeAttr(store.id)}" type="button">폐업한 매장이라면 알려주세요</button>`}
         ${ownerClaimHtml ? `
           <div class="store-owner-entry">
-            <p class="store-owner-entry-copy">이 매장의 관리자이신가요? 매장을 인증하면 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
+            <p class="store-owner-entry-copy">이 매장을 운영하고 계신다면 인증 후 방문·도전 현황과 매장 정보를 직접 관리할 수 있습니다.</p>
             ${ownerClaimHtml}
           </div>
         ` : ""}`},
