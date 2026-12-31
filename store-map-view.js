@@ -19,7 +19,7 @@
   function hasBenefit(store){ return Boolean(store?.has_benefit || Number(store?.active_offer_count || 0) > 0); }
 
   function create(deps){
-    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, sheriffs, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast } = deps;
+    const { $, sb, getStores, getPosition, onFilter, openStore, mark:bossMark, sheriffs, isMine, categoryLabel, formatDistance, haversine, ensureLeaflet, toast, markBenefits } = deps;
     let filter = "all", drawn = "", map = null, pins = [], userPin = null, extra = new Map(), selected = "", seq = 0, isOpen = false, movedByUser = false, opening = null;
 
     const active = () => FILTERS.find(item => item.id === filter) || FILTERS[0];
@@ -168,7 +168,7 @@
       }
       // The server measured from the map centre; show the distance from the user.
       const at = getPosition()?.coords;
-      extra = new Map(result.data.map(store => {
+      extra = new Map(markBenefits(result.data).map(store => {
         const spot = coords(store);
         return [String(store.id), { ...store, distance_m:at && spot ? Math.round(haversine(at.latitude, at.longitude, spot[0], spot[1])) : null }];
       }));

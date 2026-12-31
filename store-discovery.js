@@ -229,9 +229,25 @@
       return Promise.resolve(sb.rpc("biteboss_held_stores_v112", { p_lat:at?.latitude ?? null, p_lng:at?.longitude ?? null })).catch(error => ({ error }));
     }
 
+    // Store rows come without their benefits, so the stores that offer one are asked for on their own.
+    let benefitStores = new Set(), benefitsAt = 0;
+    async function loadBenefitStores(){
+      if(Date.now() - benefitsAt < 60000) return;
+      try{
+        const { data, error } = await sb.rpc("biteboss_benefit_stores_v1077");
+        if(error) throw error;
+        benefitStores = new Set((Array.isArray(data) ? data : []).map(String));
+        benefitsAt = Date.now();
+      }catch(error){ console.warn("BiteBoss benefit stores:", error); }
+    }
+    function markBenefits(rows){
+      rows.forEach(row => { if(row) row.has_benefit = benefitStores.has(String(row.id)); });
+      return rows;
+    }
+
     async function loadStores(){
       let result;
-      const held = heldStoresRequest();
+      const held = heldStoresRequest(), benefits = loadBenefitStores();
 
       if(bridge.lastPosition){
         result = await sb.rpc("biteboss_nearby_stores_v631", {
@@ -254,8 +270,10 @@
       }
 
       bridge.stores = dropUnknownDistances(await withHeldStores(Array.isArray(result.data) ? result.data : [], held));
+      await benefits;
+      markBenefits(bridge.stores);
       bridge.storesLoaded = true;
-      bridge.stores.sort(compareNearbyStores);
+      sortNearbyStores(bridge.stores);
 
       // Fast first paint: show the nearby RPC result immediately.
       renderBaseStoreList({ resetPage:true });
@@ -271,7 +289,7 @@
       const roleTask = loadStoreRoles(bridge.stores)
         .then(async () => {
           await applyReclaimProtectionOverlay(bridge.stores);
-          bridge.stores.sort(compareNearbyStores);
+          sortNearbyStores(bridge.stores);
           renderBaseStoreList({ patch:true });
           void (0, bridge.loadGamePulse)(false);
           void (0, bridge.pingAccessTelemetry)();
@@ -298,12 +316,12 @@
           const nextStores = Array.isArray(refreshed.data) ? await withHeldStores(refreshed.data) : bridge.stores;
           const beforeIds = bridge.stores.map(store => String(store.id)).join("|");
           const afterIds = nextStores.map(store => String(store.id)).join("|");
-          bridge.stores = nextStores;
+          bridge.stores = markBenefits(nextStores);
           await applyReclaimProtectionOverlay(bridge.stores);
           await loadStoreRoles(bridge.stores);
           await applyReclaimProtectionOverlay(bridge.stores);
           void (0, bridge.pingAccessTelemetry)();
-          bridge.stores.sort(compareNearbyStores);
+          sortNearbyStores(bridge.stores);
 
           if(beforeIds === afterIds){
             renderBaseStoreList({ patch:true });
@@ -442,7 +460,9 @@
         return;
       }
 
-      const searchRows = dropUnknownDistances(Array.isArray(data) ? data : []);
+      await loadBenefitStores();
+      if(seq !== bridge.storeSearchSeq) return;
+      const searchRows = markBenefits(dropUnknownDistances(Array.isArray(data) ? data : []));
       searchRows.sort((a,b) => compareStoreSearchResults(a,b,keyword));
 
       // The search RPC is the authoritative search result. Paint it immediately;
@@ -509,15 +529,20 @@
       if(aManaged!==bManaged) return aManaged ? 1 : -1;
       // My stores and protected ones keep their place by distance: hiding them at the
       // end made taken places look empty. The next target skips them on its own.
-      const aPartner=String(a.partnership_status||"unclaimed")==="partnered", bPartner=String(b.partnership_status||"unclaimed")==="partnered";
-      if(aPartner!==bPartner) return aPartner?-1:1;
-      const aMyPower=Math.max(0,Number(ar.my_power ?? 0));
-      const bMyPower=Math.max(0,Number(br.my_power ?? 0));
-      const aDefense=Math.max(0,Number(a.boss_defense||ar.boss_defense||0)), bDefense=Math.max(0,Number(b.boss_defense||br.boss_defense||0));
-      const aAdv=aMyPower>aDefense, bAdv=bMyPower>bDefense; if(aAdv!==bAdv) return aAdv?-1:1;
       const ad=a.distance_m!=null&&Number.isFinite(Number(a.distance_m))?Number(a.distance_m):Number.MAX_SAFE_INTEGER;
       const bd=b.distance_m!=null&&Number.isFinite(Number(b.distance_m))?Number(b.distance_m):Number.MAX_SAFE_INTEGER;
       return ad-bd;
+    }
+
+    // The closest partners lead the list; every other store, partner or not, keeps its place by distance.
+    const LEADING_PARTNERS = 3;
+    function sortNearbyStores(rows){
+      rows.sort(compareNearbyStores);
+      const leads=rows.filter(store=>String(store.partnership_status||"unclaimed")==="partnered" && !store.is_far
+        && !(0, bridge.isManagedStoreRole)(bridge.storeRoleMap.get(String(store.id))||{})).slice(0,LEADING_PARTNERS);
+      const rest=rows.filter(store=>!leads.includes(store));
+      rows.splice(0,rows.length,...leads,...rest);
+      return rows;
     }
 
     function normalizeStoreCoordinates(value = {}){
@@ -654,7 +679,7 @@
       });
     }
 
-    return Object.freeze({ shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe });
+    return Object.freeze({ markBenefits, shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe });
   }
 
   window.BiteBossStoreDiscovery = Object.freeze({ createStoreDiscovery });

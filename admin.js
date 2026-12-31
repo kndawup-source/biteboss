@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.76" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.77" } }
       })
     : null;
 
@@ -3649,7 +3649,7 @@
     if(!box) return;
     box.innerHTML = rows.map(item => `
       <article class="admin-data-row">
-        <div><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.status || "draft")} · ${escapeHtml((item.minimum_role || (item.boss_only ? "boss" : "visitor")) === "boss" ? "Boss only" : (item.minimum_role === "crew" ? "Crew + Boss" : "Everyone"))}${item.description ? ` · ${escapeHtml(item.description)}` : ""}</p></div>
+        <div><strong>${escapeHtml(item.title)}</strong><p>${({ active:"진행 중", ended:"종료" })[item.status] || "준비 중"} · ${(item.minimum_role || (item.boss_only ? "boss" : "visitor")) === "boss" ? "보스만" : item.minimum_role === "crew" ? "크루 + 보스" : "모든 방문자"}${item.description ? ` · ${escapeHtml(item.description)}` : ""}</p></div>
         <div class="admin-data-actions"><button class="text-btn" data-edit-offer="${escapeAttr(item.id)}" type="button">수정</button><button class="text-btn danger-text" data-delete-offer="${escapeAttr(item.id)}" type="button">삭제</button></div>
       </article>
     `).join("") || `<div class="admin-empty">등록된 혜택이 없습니다.</div>`;
