@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.31";
+  const BITEBOSS_BUILD = "1.0.32";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1791,7 +1791,9 @@
 
   // How busy the store usually is, hour by hour. Hidden until enough members have visited.
   function storeBusyMarkup(busy, info, category){
-    const levels = Array.isArray(busy?.levels) && busy.levels.length === 24 ? busy.levels.map(value => Math.max(0, Math.min(100, Number(value) || 0))) : null;
+    const tool = window.BiteBossStoreProfile;
+    const parts = busy?.scope === "owner" && busy.parts?.length === tool?.BUSY_PARTS.length && busy.parts.every(level => [0,1,2].includes(level)) ? busy.parts : null;
+    const levels = parts ? tool.busyHours(parts) : Array.isArray(busy?.levels) && busy.levels.length === 24 ? busy.levels.map(value => Math.max(0, Math.min(100, Number(value) || 0))) : null;
     if(!levels) return "";
     const minutes = value => { const [h,m] = String(value || "").split(":").map(Number); return h * 60 + m; };
     const start = info.open ? minutes(info.open) : 0, end = info.close ? minutes(info.close) : 0;
@@ -1803,12 +1805,17 @@
     if(!shown[peak]) return "";
     const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
     const closed = info.closedToday || /^(영업 전|영업 종료)/.test(info.status || "");
-    const title = closed ? "지금은 영업 시간이 아니에요" : shown[now] >= 67 ? "지금 붐비는 시간이에요" : shown[now] >= 34 ? "지금 보통이에요" : "지금 한산한 시간이에요";
-    const basis = busy.scope === "area" ? `${busy.district} ${categoryLabel(category)} 회원 방문 기준` : "이 매장 회원 방문 기준";
+    const level = parts ? parts[tool.busyPartOf(now)] ?? 0 : shown[now] >= 67 ? 2 : shown[now] >= 34 ? 1 : 0;
+    const title = closed ? "지금은 영업 시간이 아니에요" : level === 2 ? "지금 붐비는 시간이에요" : level === 1 ? "지금 보통이에요" : "지금 한산한 시간이에요";
+    // The store named parts of the day, not hours, so the sentence does too.
+    const openParts = parts ? tool.BUSY_PARTS.map((part,at) => ({ label:part.label, level:parts[at], open:Array.from({length:part.to - part.from},(_,i) => (part.from + i) % 24).some(isOpen) })).filter(part => part.open) : [];
+    const high = Math.max(...openParts.map(part => part.level)), busiest = openParts.filter(part => part.level === high);
+    const summary = !parts ? `${clock(peak)}에 가장 붐벼요` : busiest.length === openParts.length ? ["하루 종일 한산해요","하루 종일 비슷해요","하루 종일 붐벼요"][high] : `${busiest.map(part => part.label).join("·")}에 ${high === 2 ? "가장 붐벼요" : "손님이 많은 편이에요"}`;
+    const basis = parts ? "매장에서 알려준 시간" : busy.scope === "area" ? `${busy.district} ${categoryLabel(category)} 회원 방문 기준` : "이 매장 회원 방문 기준";
     return `
           <section class="store-detail-section store-busy">
             <h4>${title}</h4>
-            <p>${clock(peak)}에 가장 붐벼요</p>
+            <p>${summary}</p>
             <div class="store-busy-bars" aria-hidden="true">${shown.map((value,hour) => `<i${hour === now && !closed ? ' class="is-now"' : ""} style="--level:${value}"></i>`).join("")}</div>
             <div class="store-busy-hours" aria-hidden="true"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
             <small>${escapeHtml(basis)}</small>
@@ -1992,7 +1999,7 @@
         sb.rpc("biteboss_store_history_v71",{p_store_id:storeId,p_limit:50}),
         sheriffs ? Promise.all([sheriffs.log(storeId), sheriffs.sync([{ id:storeId }])]).then(([log]) => log) : [],
         Promise.resolve(sb.rpc("biteboss_wait_game_top_v1027",{p_store_id:storeId})).catch(error=>({error})),
-        Promise.resolve(sb.rpc("biteboss_store_busy_hours_v1031",{p_store_id:storeId})).catch(error=>({error}))
+        Promise.resolve(sb.rpc("biteboss_store_busy_v1032",{p_store_id:storeId})).catch(error=>({error}))
       ]);
       const profilePromise=Promise.resolve(sb.rpc("biteboss_store_profile_v109",{p_store_id:storeId})).catch(error=>({error}));
       const [detailResult,statusResult,orgResult,offerResult,videoResult,seoResult,planResult,socialResult]=await Promise.all([

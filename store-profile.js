@@ -72,5 +72,72 @@
     }).catch(error => { if(current()){ delete root.dataset.storeId; say(fail(error)); } });
   }
 
-  window.BiteBossStoreProfile = Object.freeze({ FACILITIES, mount });
+  // Busy times: five parts of the day, each quiet, normal or busy.
+  const BUSY_PARTS = Object.freeze([["아침",6,11],["점심",11,14],["오후",14,17],["저녁",17,21],["밤",21,26]].map(([label, from, to]) => Object.freeze({ label, from, to })));
+  const BUSY_LEVELS = ["한산", "보통", "붐빔"];
+  const busyPartOf = hour => BUSY_PARTS.findIndex(part => (hour >= part.from && hour < part.to) || hour + 24 < part.to);
+
+  function busyHours(parts){
+    const flat = Array.from({ length:24 }, (_, hour) => { const at = busyPartOf(hour); return at < 0 ? 8 : [24, 58, 100][parts[at]]; });
+    return flat.map((value, hour) => Math.round(value * .6 + flat[(hour + 23) % 24] * .2 + flat[(hour + 1) % 24] * .2));
+  }
+
+  function mountBusy(root, { client, storeId }){
+    if(!root || !client || !storeId || root.dataset.storeId === String(storeId)) return;
+    root.dataset.storeId = String(storeId);
+    const clock = hour => `${hour % 24}시`;
+    root.innerHTML = `
+      <form class="store-promo-form store-busy-form" novalidate>
+        ${BUSY_PARTS.map((part, at) => `<div class="store-busy-row" role="radiogroup" aria-label="${part.label}"><span><b>${part.label}</b><small>${clock(part.from)}–${clock(part.to)}</small></span><div>${BUSY_LEVELS.map((label, level) => `<label><input type="radio" name="busy-${at}" value="${level}"/><span>${label}</span></label>`).join("")}</div></div>`).join("")}
+        <div class="store-busy-bars" aria-hidden="true" hidden></div>
+        <div class="store-busy-actions"><button class="primary-btn" type="submit">저장</button><button class="secondary-btn" data-busy="clear" type="button" hidden>지우기</button></div>
+        <p class="asset-status" data-promo="status" role="status" aria-live="polite"></p>
+      </form>`;
+    const form = root.querySelector("form"), bars = root.querySelector(".store-busy-bars"), clear = root.querySelector('[data-busy="clear"]');
+    const say = text => { root.querySelector('[data-promo="status"]').textContent = text; };
+    const current = () => root.contains(form);
+    const chosen = () => BUSY_PARTS.map((_, at) => form.querySelector(`[name="busy-${at}"]:checked`)).map(input => input ? Number(input.value) : null);
+    function paint(){
+      const parts = chosen();
+      bars.hidden = parts.includes(null);
+      if(!bars.hidden) bars.innerHTML = busyHours(parts).map(value => `<i style="--level:${value}"></i>`).join("");
+    }
+    async function save(parts, done){
+      const buttons = [...form.querySelectorAll("button")];
+      if(buttons.some(button => button.disabled)) return;
+      buttons.forEach(button => { button.disabled = true; });
+      say("저장하는 중입니다.");
+      let result;
+      try{ result = await client.rpc("biteboss_store_busy_save_v1032", { p_store_id:storeId, p_parts:parts }); }
+      catch(error){ result = { error }; }
+      buttons.forEach(button => { button.disabled = false; });
+      if(!current()) return;
+      if(result.error || !result.data?.ok) return say(ERRORS[result.data?.error] || "저장하지 못했습니다. 잠시 후 다시 시도하세요.");
+      clear.hidden = !parts.length;
+      if(!parts.length) form.reset();
+      paint();
+      say(done);
+    }
+    form.addEventListener("change", paint);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const parts = chosen();
+      if(parts.includes(null)) return say(`${BUSY_PARTS.filter((_, at) => parts[at] === null).map(part => part.label).join(", ")}도 골라 주세요.`);
+      void save(parts, "저장했습니다. 매장 상세에 표시됩니다.");
+    });
+    clear.addEventListener("click", () => void save([], "지웠습니다."));
+    form.inert = true;
+    Promise.resolve(client.rpc("biteboss_store_busy_v1032", { p_store_id:storeId })).then(({ data, error }) => {
+      if(!current()) return;
+      if(error) throw error;
+      if(data?.scope === "owner" && data.parts?.length === BUSY_PARTS.length){
+        data.parts.forEach((level, at) => { const input = form.querySelector(`[name="busy-${at}"][value="${level}"]`); if(input) input.checked = true; });
+        clear.hidden = false;
+      }
+      paint();
+      form.inert = false;
+    }).catch(() => { if(current()){ delete root.dataset.storeId; say("불러오지 못했습니다. 잠시 후 다시 열어 주세요."); } });
+  }
+
+  window.BiteBossStoreProfile = Object.freeze({ FACILITIES, mount, mountBusy, BUSY_PARTS, busyHours, busyPartOf });
 })();

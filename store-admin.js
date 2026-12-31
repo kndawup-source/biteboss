@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.31" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.32" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.31");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.32");
 
   let session = null;
   let storeAccount = null;
@@ -357,6 +357,7 @@
     void loadStorePerformance();
     renderStoreForm();
     BiteBossStoreProfile.mount($("#storeProfileEditor"), { client:storeSb, storeId:currentStore.id });
+    BiteBossStoreProfile.mountBusy($("#storeBusyEditor"), { client:storeSb, storeId:currentStore.id });
     if($("#store-admin-promo")?.classList.contains("active")) mountStorePromo();
     renderBoss();
     setText("#storeSyncStatus", "최신 상태");

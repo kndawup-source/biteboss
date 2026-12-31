@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.31" />
+  <link rel="stylesheet" href="./styles.css?v=1.0.32" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.31"></script>
-  <script src="/vendor/supabase.js?v=1.0.31" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.31"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.31" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.31" />
+  <script src="./app-config.js?v=1.0.32"></script>
+  <script src="/vendor/supabase.js?v=1.0.32" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.0.32"></script>
+  <script src="/vendor/qrcode.min.js?v=1.0.32" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.0.32" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -243,6 +243,11 @@
       </section>
 
       <section class="store-subsection">
+        <div class="store-section-head"><div><h3>붐비는 시간</h3><p>손님이 매장 상세에서 혼잡도를 볼 수 있습니다.</p></div></div>
+        <div id="storeBusyEditor"></div>
+      </section>
+
+      <section class="store-subsection">
         <div class="store-section-head"><div><h3>사진</h3><p>촬영하면 바로 등록됩니다.</p></div></div>
         <div class="photo-action-row">
           <button id="takePhotoBtn" class="primary-btn" type="button">사진 찍기</button>
@@ -367,11 +372,11 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.31"></script>
-<script src="./dialog.js?v=1.0.31"></script>
-<script src="./store-promo.js?v=1.0.31"></script>
-<script src="./store-profile.js?v=1.0.31"></script>
-<script src="./store-qr-print.js?v=1.0.31"></script>
-<script src="./store-admin.js?v=1.0.31"></script>
+<script src="./error-report.js?v=1.0.32"></script>
+<script src="./dialog.js?v=1.0.32"></script>
+<script src="./store-promo.js?v=1.0.32"></script>
+<script src="./store-profile.js?v=1.0.32"></script>
+<script src="./store-qr-print.js?v=1.0.32"></script>
+<script src="./store-admin.js?v=1.0.32"></script>
 </body>
 </html>

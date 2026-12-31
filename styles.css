@@ -2000,3 +2000,18 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot) small{font
 .store-busy-bars i.is-now{background:var(--accent)}
 .store-busy-hours{display:flex;justify-content:space-between;margin-top:8px;color:#6b6b73;font-size:12px;line-height:1.4}
 .store-busy small{display:block;margin-top:12px;color:#6b6b73;font-size:12px;line-height:1.5}
+.store-busy-form{gap:0}
+.store-busy-row{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:center;gap:12px;padding:10px 0;border-top:1px solid #ececea}
+.store-busy-row:first-child{border-top:0;padding-top:0}
+.store-busy-row>span{display:grid;gap:1px}
+.store-busy-row b{color:#111;font-size:15px;font-weight:600}
+.store-busy-row>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:#f1f1ef}
+.store-busy-row label{position:relative;display:block;cursor:pointer}
+.store-busy-row input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.store-busy-row label span{display:block;border-radius:11px;color:#6b6b73;font-size:14px;font-weight:500;line-height:40px;text-align:center}
+.store-busy-row input:checked+span{background:#111;color:#fff;font-weight:600}
+.store-busy-row input:focus-visible+span{outline:2px solid #111;outline-offset:2px}
+.store-busy-form .store-busy-bars{height:72px;margin:16px 0 0}
+.store-busy-actions{display:flex;gap:8px;margin-top:20px}
+.store-busy-actions .primary-btn{flex:1}
+.store-busy-form .asset-status{margin:12px 0 0!important}

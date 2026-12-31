@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.31" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.32" } }
       })
     : null;
 
@@ -2647,6 +2647,9 @@
     const promoAllowed = Boolean(store.id) && store.partnership_status === "partnered" && String(store.status || "active") === "active";
     $("#adminStorePromoSection")?.classList.toggle("hidden", !promoAllowed);
     $("#adminStoreProfileSection")?.classList.toggle("hidden", !promoAllowed);
+    const busyAllowed = Boolean(store.id) && String(store.status || "active") === "active";
+    $("#adminStoreBusySection")?.classList.toggle("hidden", !busyAllowed);
+    if(busyAllowed) BiteBossStoreProfile.mountBusy($("#adminStoreBusyEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStoreProfile.mount($("#adminStoreProfileEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStorePromo.mount($("#adminStorePromoEditor"), { client:adminSb, storeId:store.id });
     $("#adminStoreEditorLoading")?.classList.add("hidden");
