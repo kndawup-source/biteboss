@@ -181,14 +181,23 @@
     // The map runs behind the filters, the buttons and the menu: keep stores out from under them.
     function room(){
       const top = $("#storeMapView .store-filters"), buttons = $("#storeMapClose"), canvas = $("#storeMapCanvas");
-      return { top:Math.round(top.getBoundingClientRect().bottom) + 40, bottom:Math.max(40, Math.round(canvas.getBoundingClientRect().bottom - buttons.getBoundingClientRect().top) + 30) };
+      const area = canvas.getBoundingClientRect();
+      return { top:Math.round(top.getBoundingClientRect().bottom - area.top) + 40, bottom:Math.max(40, Math.round(area.bottom - buttons.getBoundingClientRect().top) + 30) };
     }
 
+    const ABOVE = 70;
+    let backTo = null;
     // iPhone Safari cuts fixed layers at its address bar; the installed app does not.
     function layInPage(view){
       const inSafari = Boolean(window.CSS?.supports?.("-webkit-touch-callout", "none")) && window.navigator.standalone !== true && !window.Capacitor?.isNativePlatform?.();
       view.classList.toggle("is-page", inSafari);
-      if(inSafari) view.style.setProperty("--map-top", `${Math.max(0, Math.round(window.scrollY || 0))}px`);
+      backTo = inSafari ? Math.max(0, Math.round(window.scrollY || 0)) : null;
+      if(inSafari) view.style.setProperty("--map-top", `${Math.max(backTo, ABOVE) - ABOVE}px`);
+    }
+
+    // Only what lies above the scroll position shows behind the clock, so the page moves down past the map's upper edge.
+    function showAbove(){
+      if(backTo !== null) window.scrollTo(0, Math.max(backTo, ABOVE));
     }
 
     function home(){
@@ -205,6 +214,7 @@
       isOpen = true;
       layInPage(view);
       view.classList.remove("hidden");
+      showAbove();
       document.body.classList.add("store-map-open");
       if(!map){
         const canvas = $("#storeMapCanvas");
@@ -242,6 +252,8 @@
       isOpen = false; seq += 1;
       $("#storeMapView")?.classList.add("hidden");
       document.body.classList.remove("store-map-open");
+      if(backTo !== null) window.scrollTo(0, backTo);
+      backTo = null;
       const button = $("#storeMapSearch");
       if(button){ button.disabled = false; button.textContent = "이 지역에서 찾기"; }
     }

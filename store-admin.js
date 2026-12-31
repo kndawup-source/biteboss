@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.61" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.63" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.61");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.63");
 
   let session = null;
   let storeAccount = null;
@@ -406,14 +406,19 @@
     currentStore = fresh.data;
     accessibleStores = accessibleStores.map(store => store.id === currentStore.id ? currentStore : store);
 
-    const [snapshotResult,planResult] = await Promise.all([
+    const [snapshotResult,planResult,seatResult] = await Promise.all([
       storeSb.rpc("biteboss_store_snapshot", { p_store_id:currentStore.id }),
       Promise.resolve().then(async()=>({data:{ok:true,plan:await loadCurrentStorePlan()},error:null})),
+      Promise.resolve(storeSb.rpc("biteboss_store_game_board_v631", { p_store_id:currentStore.id })).catch(error => ({ error })),
       loadPhotos(), loadStoreVideo(), loadStoreSeo(), loadMenu(), loadOffers(), loadQr(), loadActivity(), loadRecentRedemptions()
     ]);
 
     if(snapshotResult.error) throw snapshotResult.error;
     snapshot = snapshotResult.data || {};
+    // The summary only knows a boss while the seat is protected. The game board is what players see: a boss stays until someone wins.
+    if(seatResult?.data?.ok) snapshot.current_boss_nickname = seatResult.data.current_boss_nickname || null;
+    else if(seatResult?.error) console.warn("BiteBoss store seat:", seatResult.error);
+    if(!(new Date(snapshot.protected_until || 0).getTime() > Date.now())) snapshot.protected_until = null;
     currentStorePlan = planResult.error
       ? {plan:"partner",label:"PARTNER",features:{}}
       : (planResult.data?.plan || {plan:"partner",label:"PARTNER",features:{}});
@@ -430,7 +435,7 @@
   function renderOverview(){
     setText("#storeSideName", currentStore.name || "내 매장");
     setText("#storeMetricBoss", snapshot.current_boss_nickname || "보스 없음");
-    setText("#storeMetricExpire", snapshot.protected_until ? `${formatRemaining(snapshot.protected_until)} 후 도전 가능` : snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다려요");
+    setText("#storeMetricExpire", snapshot.protected_until ? `${formatRemaining(snapshot.protected_until)} 후 도전 가능` : snapshot.current_boss_nickname ? "지금 도전 가능" : "도전 가능");
     const plan=String(currentStorePlan?.plan || "partner");
     const isPro=plan==="pro";
     setText("#storePlanName",isPro ? "PRO" : "PARTNER");
@@ -459,7 +464,7 @@
     if(card){
       card.innerHTML = `
         <div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div>
-        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 도전 가능` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다리고 있습니다.")}</p></div>
+        <div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>${snapshot.protected_until ? `${escapeHtml(formatRemaining(snapshot.protected_until))} 후 도전 가능` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "도전 가능")}</p></div>
       `;
     }
     $("#clearBossBtn")?.classList.toggle("hidden", !snapshot.protected_until);
@@ -1248,7 +1253,7 @@
     const box = $("#bossDetail");
     if(!box) return;
     box.innerHTML = `
-      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "첫 보스를 기다리고 있습니다.")}</p></div></article>
+      <article class="store-owner-card"><div class="store-owner-avatar">${escapeHtml(initials(snapshot.current_boss_nickname || "보스 없음"))}</div><div><strong>${escapeHtml(snapshot.current_boss_nickname || "보스 없음")}</strong><p>점령 ${Number(snapshot.claims || 0)} · 방문 ${Number(snapshot.checkins || 0)}</p><p>${snapshot.protected_until ? `보호 만료: ${escapeHtml(formatDate(snapshot.protected_until))}` : (snapshot.current_boss_nickname ? "지금 도전 가능" : "도전 가능")}</p></div></article>
     `;
   }
 

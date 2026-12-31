@@ -2128,7 +2128,8 @@ body.user-app .store-detail-modal .boss-strip .boss-foot strong{color:#fff;font-
 .store-map-bottom{bottom:calc(102px + var(--safe-bottom))}
 .store-map-canvas>div:has(a[href*="map.kakao.com"]){bottom:calc(100% - 100dvh + 78px + var(--safe-bottom))!important;left:12px!important}
 /* Safari cuts fixed layers at its address bar, so there the map is part of the page and only the controls are fixed */
-.store-map-view.is-page{position:absolute;top:var(--map-top,0px);bottom:auto;height:calc(100dvh + 110px)}
+.store-map-view.is-page{position:absolute;top:var(--map-top,0px);bottom:auto;height:calc(100dvh + 180px)}
+.store-map-view.is-page .store-map-canvas>div:has(a[href*="map.kakao.com"]){bottom:188px!important}
 .store-map-view.is-page :is(.store-map-top,.store-map-bottom){position:fixed}
 /* the owner's way in: one quiet button under everything guests came for */
 .store-detail-modal .store-owner-entry:has(>#detailPartnerRequest){padding:0;background:none}

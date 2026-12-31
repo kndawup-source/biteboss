@@ -18,7 +18,7 @@
 .partner-demo-copy{min-width:0}
 .partner-demo-copy small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#66666e;font-size:13px;line-height:1.5}
 .partner-demo-go{color:var(--accent)}
-.partner-demo-go svg{display:block;width:28px;height:28px}
+.partner-demo-go svg{display:block;width:32px;height:32px}
 .partner-icon{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:#f4f4f2;color:#111}
 /* three steps, read left to right */
 .partner-steps ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
