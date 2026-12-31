@@ -2161,9 +2161,10 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .store-detail-modal .store-panel>.store-detail-section.store-more{padding:4px 18px!important}
 .location-consent .bb-dialog-card:focus{outline:0}
 .store-more button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0;background:none;color:#111;font-size:15px;font-weight:500;text-align:left}
-.store-more button+button{border-top:1px solid #ececea}
 .store-more i{color:#b4b4bb;font-style:normal;font-size:18px}
-.store-more button:disabled{color:#6b6b73;opacity:1}
+/* a correction, not an offer: kept quiet under the last card */
+.store-report-closed{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;border:0;background:none;color:#77777f;font-size:12px;font-weight:400}
+.store-report-closed:disabled{color:#77777f;opacity:1}
 /* agreement to use the location */
 .location-consent .bb-dialog-card{padding-top:30px;text-align:center}
 .location-consent i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 18px;border-radius:50%;background:#111;color:#fff}

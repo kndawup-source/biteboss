@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.89";
+  const BITEBOSS_BUILD = "1.0.90";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -2724,10 +2724,8 @@
           ${nearbyHtml}
         ${ownerClaimHtml && !ownerClaimHtml.includes("detailPartnerRequest") ? `<div class="store-owner-entry">${ownerClaimHtml}</div>` : ""}
         ${isPartner || managedByMe ? "" : `
-        <section class="store-detail-section store-more" aria-label="매장 관련 요청">
-          ${ownerClaimHtml.includes("detailPartnerRequest") ? ownerClaimHtml : ""}
-          <button data-report-closed="${escapeAttr(store.id)}" type="button"><span>폐업 신고</span><i aria-hidden="true">›</i></button>
-        </section>`}`},
+        ${ownerClaimHtml.includes("detailPartnerRequest") ? `<section class="store-detail-section store-more" aria-label="매장 제휴">${ownerClaimHtml}</section>` : ""}
+        <button class="store-report-closed" data-report-closed="${escapeAttr(store.id)}" type="button">폐업 신고</button>`}`},
       menu.length ? {id:"menu", label:"메뉴", html:menuHtml} : null,
       {id:"record", label:"기록", html:recordHtml + gameTopHtml},
       {id:"talk", label:"한마디", html:`
@@ -2991,8 +2989,7 @@
     try{ result = await sb.rpc("biteboss_store_report_closed_v109",{p_store_id:store.id}); }catch(error){ result = {error}; }
     const code = String(result.data?.error || "");
     if(result.data?.ok || code === "ALREADY_REPORTED"){
-      button.querySelector("span").textContent = code ? "이미 신고한 매장입니다" : "폐업 신고를 보냈습니다";
-      button.querySelector("i").remove();
+      button.textContent = code ? "이미 신고한 매장입니다" : "폐업 신고를 보냈습니다";
       return;
     }
     button.disabled = false;
