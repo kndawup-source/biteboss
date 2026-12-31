@@ -78,8 +78,8 @@
   const busyPartOf = hour => BUSY_PARTS.findIndex(part => (hour >= part.from && hour < part.to) || hour + 24 < part.to);
 
   function busyHours(parts){
-    const flat = Array.from({ length:24 }, (_, hour) => { const at = busyPartOf(hour); return at < 0 ? 8 : [24, 58, 100][parts[at]]; });
-    return flat.map((value, hour) => Math.round(value * .6 + flat[(hour + 23) % 24] * .2 + flat[(hour + 1) % 24] * .2));
+    // Every busy hour is equally long: a shorter bar must never stand for a busier time.
+    return Array.from({ length:24 }, (_, hour) => { const at = busyPartOf(hour); return at < 0 ? 0 : [24, 58, 100][parts[at]]; });
   }
 
   function mountBusy(root, { client, storeId }){

@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.45";
+  const BITEBOSS_BUILD = "1.0.47";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1811,28 +1811,31 @@
   }
 
   // How busy the store usually is, hour by hour. Hidden until enough members have visited.
-  function storeBusyMarkup(busy, info, category){
+  function storeBusyMarkup(busy, info){
     const tool = window.BiteBossStoreProfile;
     const parts = busy?.scope === "owner" && busy.parts?.length === tool?.BUSY_PARTS.length && busy.parts.every(level => [0,1,2].includes(level)) ? busy.parts : null;
-    const levels = parts ? tool.busyHours(parts) : Array.isArray(busy?.levels) && busy.levels.length === 24 ? busy.levels.map(value => Math.max(0, Math.min(100, Number(value) || 0))) : null;
+    // Only what the store said or its own visits: another store's visitors say nothing about this one.
+    const levels = parts ? tool.busyHours(parts) : busy?.scope === "store" && Array.isArray(busy?.levels) && busy.levels.length === 24 ? busy.levels.map(value => Math.max(0, Math.min(100, Number(value) || 0))) : null;
     if(!levels) return "";
     const minutes = value => { const [h,m] = String(value || "").split(":").map(Number); return h * 60 + m; };
     const start = info.open ? minutes(info.open) : 0, end = info.close ? minutes(info.close) : 0;
     const known = !info.open24 && info.open && info.close;
-    const isOpen = hour => !known || (end <= start ? hour * 60 + 59 >= start || hour * 60 < end : hour * 60 + 59 >= start && hour * 60 < end);
+    const pause = info.breakStart && info.breakEnd ? [minutes(info.breakStart), minutes(info.breakEnd)] : null;
+    const inBreak = hour => Boolean(pause) && hour * 60 >= pause[0] && hour * 60 + 60 <= pause[1];
+    const isOpen = hour => !inBreak(hour) && (!known || (end <= start ? hour * 60 + 59 >= start || hour * 60 < end : hour * 60 + 59 >= start && hour * 60 < end));
     const now = Number(new Intl.DateTimeFormat("en-GB",{hour:"2-digit",hourCycle:"h23",timeZone:"Asia/Seoul"}).format(new Date()));
     const shown = levels.map((value,hour) => isOpen(hour) ? value : 0);
     const peak = shown.indexOf(Math.max(...shown));
     if(!shown[peak]) return "";
     const clock = hour => `${hour < 12 ? "오전" : "오후"} ${hour % 12 || 12}시`;
-    const closed = info.closedToday || /^(영업 전|영업 종료)/.test(info.status || "");
-    const level = parts ? parts[tool.busyPartOf(now)] ?? 0 : shown[now] >= 67 ? 2 : shown[now] >= 34 ? 1 : 0;
-    const title = closed ? "지금은 영업 시간이 아니에요" : level === 2 ? "지금 붐비는 시간이에요" : level === 1 ? "지금 보통이에요" : "지금 한산한 시간이에요";
+    const closed = info.closedToday || /^(영업 전|영업 종료|브레이크)/.test(info.status || "");
+    const level = parts ? parts[tool.busyPartOf(now)] ?? 0 : shown[now] >= 80 ? 2 : shown[now] >= 40 ? 1 : 0;
+    const title = !info.closedToday && /^브레이크/.test(info.status || "") ? "브레이크 타임" : closed ? "영업 시간 아님" : ["평소 한산한 시간", "평소 보통인 시간", "평소 붐비는 시간"][level];
     // The store named parts of the day, not hours, so the sentence does too.
     const openParts = parts ? tool.BUSY_PARTS.map((part,at) => ({ label:part.label, level:parts[at], open:Array.from({length:part.to - part.from},(_,i) => (part.from + i) % 24).some(isOpen) })).filter(part => part.open) : [];
     const high = Math.max(...openParts.map(part => part.level)), busiest = openParts.filter(part => part.level === high);
-    const summary = !parts ? `${clock(peak)}에 가장 붐벼요` : busiest.length === openParts.length ? ["하루 종일 한산해요","하루 종일 비슷해요","하루 종일 붐벼요"][high] : `${busiest.map(part => part.label).join("·")}에 ${high === 2 ? "가장 붐벼요" : "손님이 많은 편이에요"}`;
-    const basis = parts ? "매장에서 알려준 시간" : busy.scope === "area" ? `${busy.district} ${categoryLabel(category)} 회원 방문 기준` : "이 매장 회원 방문 기준";
+    const summary = !parts ? `${clock(peak)} 가장 붐빔` : busiest.length === openParts.length ? ["하루 종일 한산","하루 종일 보통","하루 종일 붐빔"][high] : `${busiest.map(part => part.label).join("·")} ${high === 2 ? "가장 붐빔" : "손님 많음"}`;
+    const basis = parts ? "매장 제공" : "최근 90일 회원 방문 기준";
     return `
           <section class="store-detail-section store-busy">
             <h4>${title}</h4>
@@ -2664,7 +2667,7 @@
           <p class="store-record-empty">기록 없음</p>`;
     const tabs = [
       {id:"info", label:"정보", html:`
-          ${storeBusyMarkup(data.busy, businessInfo, store.category)}
+          ${storeBusyMarkup(data.busy, businessInfo)}
           ${noticeHtml}
           ${introHtml}
           ${storeInfoHtml}
