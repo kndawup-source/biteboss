@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.97";
+  const BITEBOSS_BUILD = "1.0.99";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1120,15 +1120,19 @@
     $("#profileLoginBtn")?.addEventListener("click", () => openMemberLogin());
     $("#profileRegisterBtn")?.addEventListener("click", () => openMemberRegister());
 
-    $$("[data-rank]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        currentRank = btn.dataset.rank || "players";
-        $$("[data-rank]").forEach(item => item.classList.toggle("active", item === btn));
-        syncTerritoryMapVisibility();
-        syncRankPeriodVisibility();
-        await loadRank();
-      });
-    });
+    // Each side of the ranking keeps its own last choice.
+    let playerPeriod = "week", crewView = "week";
+    const showRank = async kind => {
+      const byPlace = kind === "organizations" && ["local_crew", "territory"].includes(crewView);
+      currentRank = byPlace ? crewView : kind;
+      if(!byPlace) currentRankPeriod = normalizeRankPeriod(kind === "organizations" ? crewView : playerPeriod);
+      $$("[data-rank]").forEach(item => item.classList.toggle("active", item.dataset.rank === kind));
+      syncTerritoryMapVisibility();
+      syncRankPeriodVisibility();
+      await loadRank();
+    };
+    $$("[data-rank]").forEach(btn => btn.addEventListener("click", () => showRank(btn.dataset.rank || "players")));
+    $$("[data-crew-view]").forEach(btn => btn.addEventListener("click", () => { crewView = btn.dataset.crewView; void showRank("organizations"); }));
     const openBattleStore = event => {
       const row = event.target.closest("[data-battle-store]");
       if(!row || (event.type === "keydown" && event.key !== "Enter" && event.key !== " ")) return;
@@ -1138,11 +1142,7 @@
     $("#rankList")?.addEventListener("click", openBattleStore);
     $("#rankList")?.addEventListener("keydown", openBattleStore);
     $$("[data-rank-period]").forEach(btn => {
-      btn.addEventListener("click", async () => {
-        currentRankPeriod = normalizeRankPeriod(btn.dataset.rankPeriod);
-        $$("[data-rank-period]").forEach(item => item.classList.toggle("active", item === btn));
-        await loadRank();
-      });
+      btn.addEventListener("click", () => { playerPeriod = btn.dataset.rankPeriod; void showRank("players"); });
     });
   }
 

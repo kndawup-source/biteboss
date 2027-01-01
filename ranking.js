@@ -127,15 +127,17 @@
     }
 
     function syncRankPeriodVisibility(){
-      const periods = (0, bridge.$)("#rankPeriodTabs");
-      if(!periods) return;
-      const supported = bridge.currentRank === "players" || bridge.currentRank === "organizations";
-      periods.classList.toggle("hidden", !supported);
-      const activePeriod = normalizeRankPeriod(bridge.currentRankPeriod);
-      (0, bridge.$$)('[data-rank-period]').forEach(button => {
-        button.classList.toggle("active", button.dataset.rankPeriod === activePeriod);
-        button.setAttribute("aria-pressed", button.dataset.rankPeriod === activePeriod ? "true" : "false");
+      // Players are ranked by period. Crews are seen by week, in total, near me or by area.
+      const isPlayers = bridge.currentRank === "players", isCrew = ["organizations", "local_crew", "territory"].includes(bridge.currentRank);
+      const period = normalizeRankPeriod(bridge.currentRankPeriod), crewView = bridge.currentRank === "organizations" ? period : bridge.currentRank;
+      (0, bridge.$)("#rankPeriodTabs")?.classList.toggle("hidden", !isPlayers);
+      (0, bridge.$)("#rankCrewTabs")?.classList.toggle("hidden", !isCrew);
+      const mark = (selector, key, value) => (0, bridge.$$)(selector).forEach(button => {
+        button.classList.toggle("active", button.dataset[key] === value);
+        button.setAttribute("aria-pressed", String(button.dataset[key] === value));
       });
+      if(isPlayers) mark("[data-rank-period]", "rankPeriod", period);
+      if(isCrew) mark("[data-crew-view]", "crewView", crewView);
     }
 
     // Every crew tab opens with my own crew, or with the way to start one.
@@ -205,13 +207,13 @@
       }), "이번 주 점령 없음", ["크루", "점령한 매장"]);
     }
 
-    // The side that took the seat last stands in front of the side that lost it.
-    function battleFace(side, className){
+    // Whoever took the seat last.
+    function battleFace(side){
       const who = side || {}, name = String(who.name || "").trim();
       const face = who.hunter ? `<i>${window.BiteBossSheriff.HUNTER_SVG}</i>`
         : who.avatar_url ? (0, bridge.bossAvatarMarkup)(who.avatar_url, name, "past-boss-face")
         : (0, bridge.escapeHtml)(Array.from(name || "보스")[0]);
-      return `<span class="boss-mark ${who.hunter ? "is-sheriff is-hunter" : "is-past"} ${className}" aria-hidden="true">${face}</span>`;
+      return `<span class="boss-mark ${who.hunter ? "is-sheriff is-hunter" : "is-past"}" aria-hidden="true">${face}</span>`;
     }
 
     function battleRow(row, index){
@@ -219,7 +221,7 @@
       return `
         <article class="rank-card battle-rank-card" data-battle-store="${(0, bridge.escapeAttr)(row.store_id || "")}" role="button" tabindex="0">
           <span class="rank-number">${index + 1}</span>
-          <span class="battle-faces">${battleFace(row.loser, "is-loser")}${battleFace(row.winner, "is-winner")}</span>
+          ${battleFace(row.winner)}
           <div class="rank-copy">
             <strong class="rank-title">${(0, bridge.escapeHtml)(row.store_name || "매장")}</strong>
             <div class="rank-meta meta">${(0, bridge.escapeHtml)(place)}</div>

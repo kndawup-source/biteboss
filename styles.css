@@ -2188,11 +2188,8 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .store-detail-modal .store-panel :is(.store-nearby-rows,.store-detail-menu,.store-reigns,.store-comment-list)>:last-child{padding-bottom:0}
 .store-detail-modal .store-panel .store-comment-list>.store-comment-empty{padding:12px 0}
 .past-boss-face{width:100%;height:100%;border-radius:50%;object-fit:cover}
-.rank-list .rank-card.battle-rank-card{grid-template-columns:20px 62px minmax(0,1fr) auto;cursor:pointer}
-.battle-faces{position:relative;height:42px}
-.battle-faces .boss-mark{position:absolute;top:0;width:42px;height:42px;font-size:15px;font-weight:700}
-.battle-faces .is-past{background:#f0f0ee;color:#6b6b73}
-.battle-faces .is-loser{top:5px;left:0;width:32px;height:32px;filter:grayscale(1);opacity:.6}
-.battle-faces .is-winner{right:0;box-shadow:0 0 0 2px #fff}
-.page-sheet .rank-list .rank-card.battle-rank-card+.battle-rank-card::before{left:98px}
+.battle-rank-card{cursor:pointer}
+.battle-rank-card .boss-mark{width:100%;height:auto;aspect-ratio:1}
+.battle-rank-card .is-past{background:#f0f0ee;color:#6b6b73;font-size:16px;font-weight:700}
 .is-hit .wait-game-pop{transition:transform .05s,visibility 0s .06s}
+.page-sheet .rank-tabs.rank-period-tabs.is-crew{grid-template-columns:repeat(4,minmax(0,1fr))}
