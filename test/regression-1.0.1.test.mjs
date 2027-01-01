@@ -51,7 +51,7 @@ function loadRedeem(rpcImpl){
   let perf = 0;
   const env = { currentStore:{ id:'55555555-5555-5555-5555-555555555555' } };
   const factory = new Function('env', '$', 'storeSb', 'escapeHtml', 'loadStorePerformance', 'sessionStorage', 'crypto',
-    `let currentStore = env.currentStore;\n${missing}\n${block}\nreturn { redeem: redeemBenefitPassOnce, setStore: s => { currentStore = s; } };`);
+    `let currentStore = env.currentStore;\nconst isStaff = () => false;\n${missing}\n${block}\nreturn { redeem: redeemBenefitPassOnce, setStore: s => { currentStore = s; } };`);
   let n = 0;
   const crypto = { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` };
   const api = factory(env, sel => els[sel], { rpc: async (name, args) => { calls.push({ name, args }); return rpcImpl(name, args, calls.length); } },
@@ -121,7 +121,7 @@ test('redeem: recent use here, past use here and use elsewhere are shown differe
   const recent = loadRedeem(async () => ({ data:cases[0][0], error:null }));
   recent.els['#benefitPassToken'].value = 'AAAA0004';
   await recent.api.redeem();
-  assert.match(recent.els['#benefitPassResult'].textContent, /2026\. 11\. 29\./, 'shows the stored redemption time');
+  assert.match(recent.els['#benefitPassResult'].textContent, /11월 29일/, 'shows the stored redemption time');
 });
 
 test('redeem: REDEEM_FAILED is final and never reported as success; RATE_LIMITED keeps the id', async () => {
@@ -298,10 +298,10 @@ test('admin: adjust RPC is called directly and the old "not supported" note is g
 test('store admin: detail metrics are labelled member-only with guests separate', () => {
   const html = read('store-admin.html'), js = read('store-admin.js');
   assert.doesNotMatch(html, /게스트 포함/);
-  assert.match(html, /회원 계정 기준\(게스트 계정은 제외·별도 표기\)/);
+  assert.match(html, /본 회원/);
   assert.match(js, /d\?\.metric_scope==="members"/);
   assert.match(js, /방문객·고유 인원이 아닙니다/);
-  assert.match(js, /방문객·고유 인원으로 집계하지 않습니다/);
+  assert.match(read('store-report.js'), /방문객·고유 인원으로 집계하지 않습니다/);
   for(const fn of ['biteboss_store_performance_v840', 'biteboss_store_performance_v841', 'biteboss_store_month_report_v900']){
     const body = blockBetween(SQL, `create or replace function public.${fn}(`, '$$;');
     assert.match(body, /'metric_scope','members'/, fn);
@@ -318,7 +318,7 @@ test('privacy policy matches the SQL retention rules', () => {
   assert.match(policy, /이 기록은 7일 후 자동 삭제됩니다/);
   assert.match(policy, /게스트\(익명\) 계정 조회는 회원과 구분해 별도 건수로만 집계하며 방문객 수나 고유 인원으로 표시하지 않습니다/);
   assert.match(policy, /계정 식별자가 없는 매장별 집계 수치는 통계 목적으로 유지됩니다/);
-  assert.match(read('store-admin.js'), new RegExp(`원본 조회 기록은 ${days}일 보관 후 집계만 남습니다`));
+  assert.match(read('store-report.js'), new RegExp(`원본 조회 기록은 ${days}일 보관 후 집계만 남습니다`));
 });
 
 // =========================================================================

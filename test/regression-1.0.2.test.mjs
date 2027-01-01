@@ -56,13 +56,13 @@ test('store admin: PRO metrics only from the PRO RPC; the unimplemented "new vis
   assert.doesNotMatch(perf, /g\?\.unique_visitors|g\?\.repeat_visitors/, 'PRO numbers never come from the public RPC');
   assert.match(perf, /p\?\.game_visit_accounts/);
   assert.doesNotMatch(html + js, /impactNew|신규 방문자|고유 게임 방문자|게임 재방문자</);
-  for(const label of ['게임 방문 계정', '게임 재방문 계정', '직원 확인 기준 혜택 사용', '매장 상세 조회 계정']) assert.ok(html.includes(label), label);
+  for(const label of ['방문한 회원', '다시 온 회원', '혜택 사용', '본 회원', '게스트']) assert.ok(html.includes(label), label);
 });
 
 // =========================================================================
 // 2. Benefit re-check from another tab/device; storage keys; logout
 // =========================================================================
-function loadRedeem(rpcImpl){
+function loadRedeem(rpcImpl, staff = false){
   const js = read('store-admin.js');
   const block = blockBetween(js, '  const REDEEM_REQUEST_PREFIX', '  async function loadStoreCommentAdmin(');
   const missing = blockBetween(js, '  function isMissingRpcError(error){', '  function rpcErrorMessage(');
@@ -72,7 +72,7 @@ function loadRedeem(rpcImpl){
   const calls = [];
   let n = 0;
   const api = new Function('$', 'storeSb', 'escapeHtml', 'loadStorePerformance', 'sessionStorage', 'crypto',
-    `let currentStore = { id:'55555555-5555-5555-5555-555555555555' }; let storeAccount = { ok:true };\n${missing}\n${block}\nreturn { redeem: redeemBenefitPassOnce, clearAll: clearAllRedeemRequestIds, recent: loadRecentRedemptions, keyOf: redeemStorageKey };`)(
+    `let currentStore = { id:'55555555-5555-5555-5555-555555555555' }; let storeAccount = { ok:true };\nconst isStaff = () => ${staff};\nlet ended = 0; const endStaffSession = () => { ended += 1; };\n${missing}\n${block}\nreturn { redeem: redeemBenefitPassOnce, clearAll: clearAllRedeemRequestIds, recent: loadRecentRedemptions, keyOf: redeemStorageKey, ended: () => ended };`)(
     sel => els[sel], { rpc: async (name, args) => { calls.push({ name, args }); return rpcImpl(name, args); } },
     v => String(v).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])), () => {}, sessionStorage,
     { randomUUID: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}` });
@@ -95,7 +95,7 @@ test('redeem: storage keys never contain the code; logout clears every pending r
   t.api.clearAll();
   assert.deepEqual([...t.sessionStorage.m.keys()], ['unrelated']);
   const js = read('store-admin.js');
-  assert.match(blockBetween(js, '    $("#storeLogoutBtn")?.addEventListener("click", async () => {', '    $("#clearBossBtn")'), /clearAllRedeemRequestIds\(\);/);
+  assert.match(blockBetween(js, '    $$("[data-store-logout]").forEach(button => button.addEventListener("click", async () => {', '    $("#clearBossBtn")'), /clearAllRedeemRequestIds\(\);/);
 });
 
 test('redeem: a re-check from another tab shows time and state, refreshes the recent list, never invites a second benefit', async () => {
@@ -113,7 +113,23 @@ test('redeem: a re-check from another tab shows time and state, refreshes the re
   assert.match(text, /다시 제공하지 마세요/);
   assert.doesNotMatch(text, /제공하세요(?!.*하지)/, 'no instruction to hand out the benefit');
   assert.ok(t.calls.some(c => c.name === 'biteboss_store_recent_redemptions_v102'));
-  assert.match(t.box.innerHTML, /&lt;b&gt;Free&lt;\/b&gt; coffee · CREW/, 'recent list is escaped');
+  assert.match(t.box.innerHTML, /<strong>&lt;b&gt;Free&lt;\/b&gt; coffee<\/strong><span>크루<\/span>/, 'recent list is escaped');
+});
+
+test('staff: only the staff RPCs are used, the handler is shown, and a removed account ends the session', async () => {
+  const ok = loadRedeem(async name => name === 'biteboss_store_staff_recent_v114'
+    ? { data:{ ok:true, items:[{ used_at:new Date().toISOString(), offer_title:'커피', player_role:'boss', handled_by:'<i>민지' }] }, error:null }
+    : { data:{ ok:true, recorded:true, offer_title:'커피', player_role:'boss' }, error:null }, true);
+  ok.els['#benefitPassToken'].value = 'AAAA0001';
+  await ok.api.redeem();
+  await tick();
+  assert.deepEqual(ok.calls.map(c => c.name), ['biteboss_store_staff_redeem_v114', 'biteboss_store_staff_recent_v114']);
+  assert.ok(!('p_store_id' in ok.calls[0].args), 'the server decides the store');
+  assert.match(ok.box.innerHTML, /보스 · &lt;i&gt;민지 확인/);
+  const gone = loadRedeem(async () => ({ data:{ ok:false, error:'NOT_AUTHORIZED' }, error:null }), true);
+  gone.els['#benefitPassToken'].value = 'AAAA0001';
+  await gone.api.redeem();
+  assert.equal(gone.api.ended(), 1);
 });
 
 test('recent redemptions: missing RPC and errors are explained, not hidden', async () => {
@@ -216,15 +232,15 @@ test('admin: plans/contracts/billing/dashboard use reasons, revisions and histor
   assert.doesNotMatch(js, /key:"store_plans"|migrated_from_banner|normalizedPartnerBannerIds\(\)\.forEach/, 'no JSON plan writes, no banner-based PRO');
   assert.match(js, /adminRpc\("biteboss_admin_store_plan_save_v102",\{\s*p_store_id:storeId,p_plan:plan,p_expires_on:plan==="pro" \? expiresRaw : null,p_reason:reason,p_revision:storePlanRevision/);
   assert.match(js, /if\(plan==="pro" && !\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(expiresRaw\)\) return setStatusText\(status,"PRO는 만료일을 지정해야 합니다\."\)/);
-  assert.match(js, /"biteboss_admin_contract_save_v102",\{[^}]*p_reason:reason\}/);
+  assert.match(js, /"biteboss_admin_contract_save_v104",\{[^}]*p_reason:reason\}/);
   assert.match(js, /"biteboss_admin_billing_receipt_v102":"biteboss_admin_billing_save_v102"/);
   assert.match(js, /REFERENCE_USED_IN_OTHER_MONTH/);
   assert.match(js, /"biteboss_admin_business_dashboard_v102"/);
   for(const id of ['adminStorePlanReason', 'adminStorePlanHistory', 'adminContractHistory', 'adminBillingHistory', 'businessIssues', 'biz-received_by_deposit_date', 'adminStorageCleanup', 'adminInitRetry']){
     assert.match(html, new RegExp(`id="${id}"`), id);
   }
-  assert.match(html, /청구월 기준 수납액/);
-  assert.match(html, /입금일 기준 수납액/);
+  assert.match(html, /해당 청구월 수납액/);
+  assert.match(html, /선택월 실제 입금액/);
   assert.doesNotMatch(html, /PARTNER · 무료|지역 우선 노출|캠페인 기능|PLUS/, 'only implemented features are listed; price lives in the contract');
   // the contract section is reachable after a partnership ends
   assert.match(js, /const allowed=Boolean\(id && normalizedAdminRole\(\) === "super_admin"\);/);

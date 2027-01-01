@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.0.80" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.1.4" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.0.80");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.1.4");
 
   let session = null;
   let storeAccount = null;
@@ -143,6 +143,21 @@
     });
   }
 
+  // 사장님과 스태프가 같은 창으로 로그인한다. 누구인지는 서버가 ID로 가른다.
+  async function enterStore(username, pin, again = false){
+    const args = { p_username:username, p_pin:pin };
+    const result = await storeSb.rpc("biteboss_store_enter_v114", args);
+    if(isMissingRpcError(result.error)) return storeSb.rpc("biteboss_store_login", args);
+    if(result.data?.error === "FRESH_SESSION" && !again){
+      await storeSb.auth.signOut();
+      session = null;
+      await ensureStoreAuthSession();
+      return enterStore(username, pin, true);
+    }
+    return result;
+  }
+  const isStaff = () => storeAccount?.role === "staff";
+
   function bindLogin(){
     $("#storeLoginForm")?.addEventListener("submit", async event => {
       event.preventDefault();
@@ -164,10 +179,7 @@
 
       try{
         await ensureStoreAuthSession();
-        const { data, error } = await storeSb.rpc("biteboss_store_login", {
-          p_username:username,
-          p_pin:pin
-        });
+        const { data, error } = await enterStore(username, pin);
         if(error) throw error;
         if(!data?.ok){
           if(status){
@@ -193,13 +205,14 @@
   }
 
   // 처음 로그인하면 새 비밀번호부터 정한다. 나중에 직접 바꿀 때는 지금 비밀번호도 묻는다.
-  function showPinForm(first){
+  function showPinForm(first, staff = isStaff()){
     const form = $("#storePinForm");
     form.reset();
     form.dataset.first = first ? "1" : "";
+    form.dataset.staff = staff ? "1" : "";
     form.elements.current_pin.hidden = first;
     form.elements.current_pin.required = !first;
-    setText("#storePinNote", first ? "사장님만 아는 숫자 6자리로 바꿔 주세요. 다음부터 이 비밀번호로 로그인합니다." : "바꾸면 다른 기기에서는 로그아웃됩니다.");
+    setText("#storePinNote", first ? "나만 아는 숫자 6자리로 바꿔 주세요. 다음부터 이 비밀번호로 로그인합니다." : "바꾸면 다른 기기에서는 로그아웃됩니다.");
     setText("#storePinStatus", "");
     setText("#storePinCancel", first ? "로그아웃" : "취소");
     showAuthGate();
@@ -221,7 +234,7 @@
       const first = Boolean(form.dataset.first);
       close();
       if(!first) return hideAuthGate();
-      try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
+      try{ await storeSb.rpc(form.dataset.staff ? "biteboss_store_staff_logout_v114" : "biteboss_store_logout"); }catch(error){ console.warn(error); }
       showAuthGate();
     });
     form.addEventListener("submit", async event => {
@@ -234,7 +247,7 @@
       submit.disabled = true;
       setText("#storePinStatus", "바꾸는 중…");
       try{
-        const { data, error } = await storeSb.rpc("biteboss_store_change_pin_v1057", { p_current_pin:first ? null : value("current_pin"), p_new_pin:value("new_pin") });
+        const { data, error } = await storeSb.rpc(form.dataset.staff ? "biteboss_store_staff_pin_v114" : "biteboss_store_change_pin_v1057", { p_current_pin:first ? null : value("current_pin"), p_new_pin:value("new_pin") });
         if(error) throw error;
         if(!data?.ok){ setText("#storePinStatus", texts[data?.error] || "비밀번호를 바꾸지 못했습니다."); return; }
         close();
@@ -252,7 +265,7 @@
     const { data, error } = await storeSb.rpc("biteboss_store_session");
     if(error || !data?.authenticated){
       storeAccount = null;
-      showAuthGate();
+      if(!await restoreStaffSession()) showAuthGate();
       return;
     }
 
@@ -290,6 +303,29 @@
     await refreshStore();
   }
 
+  // 스태프 화면은 혜택 확인 하나뿐이다. 나머지 기능은 서버도 받아 주지 않는다.
+  async function restoreStaffSession(){
+    const { data } = await storeSb.rpc("biteboss_store_staff_session_v114");
+    if(!data?.authenticated) return false;
+    if(data.pin_required){ showPinForm(true, true); return true; }
+    storeAccount = data;
+    currentRole = "staff";
+    currentStore = { id:data.store_id, name:data.store_name };
+    accessibleStores = [currentStore];
+    applyRoleUi();
+    setText("#storeSideName", data.store_name);
+    openStoreAdminPage("offers");
+    hideAuthGate();
+    await loadRecentRedemptions();
+    return true;
+  }
+  function endStaffSession(){
+    storeAccount = null;
+    currentStore = null;
+    showAuthGate();
+    setText("#storeLoginStatus", "로그인이 끝났습니다. 다시 로그인해 주세요.");
+  }
+
   function showAuthGate(){
     closeStoreReport();
     $("#storeAuthGate")?.classList.remove("hidden");
@@ -303,6 +339,8 @@
 
   function applyRoleUi(){
     $("#operatorAdminLink")?.classList.add("hidden");
+    $("#storeAdminApp")?.classList.toggle("is-staff", isStaff());
+    setText("#storeStaffName", isStaff() ? storeAccount.name : "");
   }
 
   function openStoreAdminPage(name, item = ""){
@@ -342,10 +380,12 @@
   }
 
   function bindActions(){
+    // 사장님이 계정을 지웠으면 스태프 화면도 다시 켰을 때 닫힌다.
+    document.addEventListener("visibilitychange", () => { if(!document.hidden && isStaff()) void loadRecentRedemptions(); });
     $$("[data-store-logout]").forEach(button => button.addEventListener("click", async () => {
       closeStoreReport();
       clearAllRedeemRequestIds();
-      try{ await storeSb.rpc("biteboss_store_logout"); }catch(error){ console.warn(error); }
+      try{ await storeSb.rpc(isStaff() ? "biteboss_store_staff_logout_v114" : "biteboss_store_logout"); }catch(error){ console.warn(error); }
       await storeSb.auth.signOut();
       session = null;
       storeAccount = null;
@@ -442,6 +482,7 @@
     renderStoreForm();
     BiteBossStoreProfile.mount($("#storeProfileEditor"), { client:storeSb, storeId:currentStore.id, onState:on => infoState("profile", on ? "등록" : "") });
     BiteBossStoreProfile.mountBusy($("#storeBusyEditor"), { client:storeSb, storeId:currentStore.id, onState:on => infoState("busy", on ? "등록" : "") });
+    BiteBossStoreStaff.mount($("#storeStaffEditor"), { client:storeSb, storeId:currentStore.id, onState:text => infoState("staff", text) });
     if($("#store-admin-promo")?.classList.contains("active")) mountStorePromo();
     renderBoss();
     setText("#storeSyncStatus", "최신 상태");
@@ -901,6 +942,7 @@
   }
 
   async function syncSharedStoreSettings({force=false}={}){
+    if(isStaff()) return;
     if(!currentStore || !storeSb || sharedSettingsSyncBusy || document.hidden) return;
     sharedSettingsSyncBusy=true;
     try{
@@ -1599,27 +1641,29 @@
     const minutes=Math.max(0,Math.floor((Date.now()-at)/60000));
     return minutes<1 ? "(1분 이내)" : minutes<60*24 ? `(${minutes}분 전)` : "";
   }
+  const roleNames={ boss:"보스", crew:"크루", visitor:"방문자" };
   let recentRedemptionsRequest=0;
   async function loadRecentRedemptions(){
     const box=$("#benefitRecentList");
     if(!box || !currentStore || !storeAccount) return;
     const id=String(currentStore.id), request=++recentRedemptionsRequest;
     let response;
-    try{ response=await storeSb.rpc("biteboss_store_recent_redemptions_v102",{p_store_id:id,p_limit:20}); }catch(error){ response={error}; }
+    try{ response=await (isStaff() ? storeSb.rpc("biteboss_store_staff_recent_v114") : storeSb.rpc("biteboss_store_recent_redemptions_v102",{p_store_id:id,p_limit:20})); }catch(error){ response={error}; }
     if(request!==recentRedemptionsRequest || String(currentStore?.id || "")!==id || !storeAccount) return;
     const data=response?.data;
+    if(isStaff() && data?.error==="NOT_AUTHORIZED") return endStaffSession();
     if(response?.error || data?.ok!==true){
       box.innerHTML=`<p class="impact-status">${isMissingRpcError(response?.error) ? "최근 사용 처리 목록은 서버 업데이트 후 표시됩니다." : "최근 사용 처리 목록을 불러오지 못했습니다."}</p>`;
       return;
     }
     const items=Array.isArray(data.items) ? data.items : [];
     box.innerHTML=items.length
-      ? `<ul class="benefit-recent-list">${items.map(item=>`<li><strong>${escapeHtml(redeemTimeText(item.used_at))}${escapeHtml(redeemMinutesAgo(item.used_at))}</strong><span>${escapeHtml(item.offer_title || "혜택")}${item.player_role ? ` · ${escapeHtml(String(item.player_role).toUpperCase())}` : ""}</span></li>`).join("")}</ul>`
+      ? `<ul class="benefit-recent-list">${items.map(item=>`<li><div><strong>${escapeHtml(item.offer_title || "혜택")}</strong><span>${escapeHtml([roleNames[String(item.player_role || "").toLowerCase()], item.handled_by && `${item.handled_by} 확인`].filter(Boolean).join(" · "))}</span></div><time>${escapeHtml(redeemTimeText(item.used_at))}</time></li>`).join("")}</ul>`
       : '<p class="impact-status">최근 7일간 사용 처리된 혜택이 없습니다.</p>';
   }
   function redeemTimeText(value){
     const at=new Date(value || "");
-    return Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}) : "";
+    return Number.isFinite(at.getTime()) ? at.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}) : "";
   }
 
   async function redeemBenefitPassOnce(){
@@ -1640,10 +1684,10 @@
     showResult("확인 중","서버에서 혜택 사용 가능 여부를 확인합니다.");
     const requestId=redeemRequestId(storeId,token);
     try{
-      let response=await storeSb.rpc("biteboss_store_redeem_offer_pass_v101",{
-        p_store_id:storeId,p_token:token,p_request_id:requestId
-      });
-      if(response?.error && isMissingRpcError(response.error)){
+      let response=await (isStaff()
+        ? storeSb.rpc("biteboss_store_staff_redeem_v114",{p_token:token,p_request_id:requestId})
+        : storeSb.rpc("biteboss_store_redeem_offer_pass_v101",{p_store_id:storeId,p_token:token,p_request_id:requestId}));
+      if(!isStaff() && response?.error && isMissingRpcError(response.error)){
         // Database without 1.0.1 SQL yet: same guarantees as 1.0.0.
         response=await storeSb.rpc("biteboss_store_redeem_offer_pass_v850",{p_store_id:storeId,p_token:token});
       }
@@ -1656,17 +1700,18 @@
       if(data.ok===true && data.recorded===true){
         clearRedeemRequestId(storeId,token);
         const when=redeemTimeText(data.recorded_at) || "서버 사용 확인";
-        const who=[data.player_name || "", ({ boss:"보스", crew:"크루", visitor:"방문자" })[String(data.player_role || "").toLowerCase()] || ""].filter(Boolean).join(" · ");
+        const who=[data.player_name || "", roleNames[String(data.player_role || "").toLowerCase()] || ""].filter(Boolean).join(" · ");
         if(data.replayed===true){
           showResult("사용 완료 (이전 요청 확인)",data.offer_title || "혜택",`${when}에 이 요청으로 이미 사용 처리되었습니다. 응답이 끊겼던 요청이며 새로 집계하지 않았습니다.`,"이미 혜택을 제공했다면 다시 제공하지 마세요.");
         }else{
           showResult("사용 완료",data.offer_title || "혜택",who,`${when} · 사용 기록 반영`);
         }
         if(tokenInput) tokenInput.value="";
-        void loadStorePerformance();
+        if(!isStaff()) void loadStorePerformance();
         void loadRecentRedemptions();
         return;
       }
+      if(isStaff() && data.error==="NOT_AUTHORIZED"){ clearRedeemRequestId(storeId,token); return endStaffSession(); }
       if(data.error==="ALREADY_REDEEMED"){
         clearRedeemRequestId(storeId,token);
         const when=redeemTimeText(data.redeemed_at);

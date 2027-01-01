@@ -5,13 +5,13 @@
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.0.88" />
+  <link rel="stylesheet" href="./styles.css?v=1.1.4" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.0.88"></script>
-  <script src="/vendor/supabase.js?v=1.0.88" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.0.88"></script>
-  <script src="/vendor/qrcode.min.js?v=1.0.88" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.0.88" />
+  <script src="./app-config.js?v=1.1.4"></script>
+  <script src="/vendor/supabase.js?v=1.1.4" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.1.4"></script>
+  <script src="/vendor/qrcode.min.js?v=1.1.4" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.1.4" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
@@ -29,7 +29,7 @@
 
   <form id="storeActivationForm" class="auth-panel hidden">
     <span>BiteBoss</span><h1>매장 활성화</h1>
-    <p>제휴 승인 후 받은 활성화 코드로 매장 직원 계정을 만듭니다.</p>
+    <p>제휴 승인 후 받은 활성화 코드로 매장 관리자 계정을 만듭니다.</p>
     <input class="input" name="activation_code" type="text" placeholder="활성화 코드" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="16" required />
     <input class="input" name="store_id" type="text" placeholder="사용할 ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
     <input class="input" name="pin" type="password" required inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
@@ -354,6 +354,10 @@
       </section>
 
       <section class="store-subsection info-list">
+        <details class="info-item" data-info="staff">
+          <summary><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9.5" cy="8.5" r="3.2"/><path d="M3.8 19c.4-3.4 2.6-5.3 5.7-5.3s5.3 1.9 5.7 5.3M15.5 5.7a3 3 0 0 1 0 5.7M17.3 14.2c1.7.7 2.7 2.300 2.900 4.800"/></svg></i><span>스태프</span><em data-info-state="staff"></em></summary>
+          <div class="info-body"><h3 class="info-title">스태프</h3><div id="storeStaffEditor"></div></div>
+        </details>
         <button class="info-link" data-store-pin type="button"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i><span>비밀번호 변경</span></button>
       </section>
       </div>
@@ -398,7 +402,7 @@
     </section>
 
     <section class="store-admin-page" id="store-admin-offers">
-      <div class="store-admin-head"><div><h2>혜택</h2></div></div>
+      <div class="store-admin-head"><div><h2>혜택</h2></div><span id="storeStaffName"></span></div>
       <section class="benefit-verify">
         <div class="store-section-head"><h3>혜택 사용 처리</h3></div>
         <button class="primary-btn benefit-scan-btn" data-benefit-scan type="button">QR 스캔</button>
@@ -411,6 +415,7 @@
         <div class="store-section-head"><h3>최근 사용 처리</h3><span>최근 7일</span></div>
         <div id="benefitRecentList" class="benefit-recent" aria-live="polite"></div>
       </section>
+      <section class="store-subsection info-list staff-only"><button class="info-link" data-store-pin type="button"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></i><span>비밀번호 변경</span></button></section>
 
       <section class="store-subsection">
         <div class="store-section-head"><h3>등록한 혜택</h3></div>
@@ -446,14 +451,15 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.0.88"></script>
-<script src="./dialog.js?v=1.0.88"></script>
-<script src="./store-promo.js?v=1.0.88"></script>
-<script src="./store-profile.js?v=1.0.88"></script>
-<script src="./qr-small.js?v=1.0.88"></script>
-<script src="./store-qr-print.js?v=1.0.88"></script>
-<script src="./store-pass-scan.js?v=1.0.88"></script>
-<script src="./store-report.js?v=1.0.88"></script>
-<script src="./store-admin.js?v=1.0.88"></script>
+<script src="./error-report.js?v=1.1.4"></script>
+<script src="./dialog.js?v=1.1.4"></script>
+<script src="./store-promo.js?v=1.1.4"></script>
+<script src="./store-profile.js?v=1.1.4"></script>
+<script src="./qr-small.js?v=1.1.4"></script>
+<script src="./store-qr-print.js?v=1.1.4"></script>
+<script src="./store-pass-scan.js?v=1.1.4"></script>
+<script src="./store-staff.js?v=1.1.4"></script>
+<script src="./store-report.js?v=1.1.4"></script>
+<script src="./store-admin.js?v=1.1.4"></script>
 </body>
 </html>
