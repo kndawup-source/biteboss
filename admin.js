@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.85" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.0.97" } }
       })
     : null;
 
@@ -3912,7 +3912,7 @@
   function campaignSetting(id){
     const value = adPlacementConfig()[String(id)] || {};
     return {
-      placement:["home","takeover","store_list","both","all"].includes(String(value.placement)) ? String(value.placement) : "both",
+      placement:["home","takeover","store_list","takeover_bottom","store_list_bottom","both","all"].includes(String(value.placement)) ? String(value.placement) : "both",
       target_type:String(value.target_type) === "region" ? "region" : "all",
       target_region:String(value.target_region || "").trim(),
       target_store_id:String(value.target_store_id || "").trim(),
@@ -4194,7 +4194,7 @@
       const live = item.is_active && start <= now && end > now;
       const creativeCount=campaignCreatives(item).filter(c=>c.is_active!==false && (c.image_url || c.store_list_image_url)).length;
       const setting = campaignSetting(item.id);
-      const placementLabel = ({home:"홈", takeover:"점령 대기", store_list:"매장 목록", both:"홈 + 점령 대기", all:"전체 위치"})[setting.placement] || "홈 + 점령 대기";
+      const placementLabel = ({home:"홈", takeover:"점령 대기 상단", store_list:"매장 목록", takeover_bottom:"점령 대기 하단", store_list_bottom:"매장 목록 + 점령 대기 하단", both:"홈 + 점령 대기 상단", all:"전체 위치"})[setting.placement] || "홈 + 점령 대기 상단";
       const targetLabel = setting.target_type === "region" && setting.target_region ? ` · ${setting.target_region}` : " · 전체";
       return `
         <article class="admin-ad-row ${String(selectedAdCampaignId)===String(item.id)?"is-selected":""}">
@@ -4257,7 +4257,7 @@
         ${image?`<img class="admin-ad-thumb" src="${escapeAttr(image)}" alt="" />`:`<div class="admin-ad-thumb admin-ad-placeholder">AD</div>`}
         <div class="admin-ad-copy">
           <div class="admin-ad-title"><strong>${escapeHtml(creative.name || "광고 소재")}</strong><span class="admin-ad-creative-badge ${creative.is_primary?"is-primary":""}">${creative.is_primary?"기본 소재":(creative.is_active===false?"OFF":"ACTIVE")}</span></div>
-          <p>${creative.store_list_image_url?"홈 · 점령 대기 · 매장 목록":"홈 · 점령 대기"}${creative.click_url?" · 클릭 연결":""}</p>
+          <p>${creative.store_list_image_url?"큰 이미지 · 얇은 배너":"큰 이미지"}${creative.click_url?" · 클릭 연결":""}</p>
         </div>
         <div class="admin-data-actions">
           ${creative.is_primary?`<button class="text-btn" data-edit-primary-creative="${escapeAttr(campaign.id)}" type="button">기본 소재 수정</button>`:`<button class="text-btn" data-edit-creative="${escapeAttr(creative.id)}" type="button">수정</button><button class="text-btn danger-text" data-delete-creative="${escapeAttr(creative.id)}" type="button">삭제</button>`}
@@ -4367,7 +4367,7 @@
         ${image?`<img class="admin-ad-thumb" src="${escapeAttr(image)}" alt="" />`:`<span class="admin-ad-thumb admin-ad-placeholder">AD</span>`}
         <span class="admin-ad-copy">
           <span class="admin-ad-title"><strong>${escapeHtml(creative.name||"광고 소재")}</strong><span class="admin-ad-creative-badge ${creative.is_primary?"is-primary":""}">${creative.is_primary?"기본 소재":(creative.is_active===false?"OFF":"ACTIVE")}</span></span>
-          <span class="admin-ad-performance-meta">${creative.store_list_image_url?"홈 · 점령 대기 · 매장 목록":"홈 · 점령 대기"}${creative.click_url?" · 클릭 연결":""}</span>
+          <span class="admin-ad-performance-meta">${creative.store_list_image_url?"큰 이미지 · 얇은 배너":"큰 이미지"}${creative.click_url?" · 클릭 연결":""}</span>
           <span class="admin-ad-stats"><span>${impressions.toLocaleString("ko-KR")} 노출</span><span>${clicks.toLocaleString("ko-KR")} 클릭</span><span>CTR ${ctr}%</span><span>${Number(metric.visits||0).toLocaleString("ko-KR")} 게임 내 방문</span><span>${Number(metric.captures||0).toLocaleString("ko-KR")} 게임 내 점령</span></span>
         </span>
       </button>`;
@@ -4433,9 +4433,9 @@
         uploaded.push(path); storeListImageUrl=adminSb.storage.from("biteboss-assets").getPublicUrl(path).data.publicUrl; storeListStoragePath=path;
       }
       const placement=campaignSetting(campaign.id).placement;
-      if(placement === "store_list" && !storeListImageUrl) throw new Error("매장 목록 이미지를 선택하세요.");
-      if(["home","takeover","both"].includes(placement) && !imageUrl) throw new Error("홈 · 점령 대기 이미지를 선택하세요.");
-      if(placement === "all" && (!imageUrl || !storeListImageUrl)) throw new Error("전체 위치 노출에는 홈 · 점령 대기 이미지와 매장 목록 이미지가 모두 필요합니다.");
+      if(["store_list","takeover_bottom","store_list_bottom"].includes(placement) && !storeListImageUrl) throw new Error("매장 목록 · 점령 대기 하단 이미지를 선택하세요.");
+      if(["home","takeover","both"].includes(placement) && !imageUrl) throw new Error("홈 · 점령 대기 상단 이미지를 선택하세요.");
+      if(placement === "all" && (!imageUrl || !storeListImageUrl)) throw new Error("전체 위치 노출에는 홈 · 점령 대기 상단 이미지와 매장 목록 · 점령 대기 하단 이미지가 모두 필요합니다.");
       const all={...adCreativeConfig()}; const rows=storedCampaignCreatives(campaign.id); const old=rows.find(x=>String(x.id)===id);
       const next={id,campaign_id:String(campaign.id),name:String($("#adCreativeName")?.value||"").trim(),image_url:imageUrl,storage_path:storagePath,store_list_image_url:storeListImageUrl,store_list_storage_path:storeListStoragePath,click_url:String($("#adCreativeClickUrl")?.value||"").trim(),is_active:String($("#adCreativeIsActive")?.value||"true")==="true",sort_order:Number($("#adCreativeSortOrder")?.value||0)};
       all[String(campaign.id)]=[...rows.filter(x=>String(x.id)!==id),next];
@@ -4577,9 +4577,9 @@
         storeListStoragePath=newStoreListStoragePath;
       }
 
-      if(placement === "store_list" && !storeListImageUrl) throw new Error("매장 목록 이미지를 선택하세요.");
-      if(["home","takeover","both"].includes(placement) && !imageUrl) throw new Error("홈 · 점령 대기 이미지를 선택하세요.");
-      if(placement === "all" && (!imageUrl || !storeListImageUrl)) throw new Error("전체 위치 노출에는 홈 · 점령 대기 이미지와 매장 목록 이미지가 모두 필요합니다.");
+      if(["store_list","takeover_bottom","store_list_bottom"].includes(placement) && !storeListImageUrl) throw new Error("매장 목록 · 점령 대기 하단 이미지를 선택하세요.");
+      if(["home","takeover","both"].includes(placement) && !imageUrl) throw new Error("홈 · 점령 대기 상단 이미지를 선택하세요.");
+      if(placement === "all" && (!imageUrl || !storeListImageUrl)) throw new Error("전체 위치 노출에는 홈 · 점령 대기 상단 이미지와 매장 목록 · 점령 대기 하단 이미지가 모두 필요합니다.");
 
       const usesStoreListFallback=!imageUrl && Boolean(storeListImageUrl);
       const canonicalImageUrl=imageUrl || storeListImageUrl;

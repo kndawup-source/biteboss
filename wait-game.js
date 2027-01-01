@@ -5,7 +5,7 @@
   const ROUND = 30, MAX_SCORE = 100;
   const PAUSED = new Set(["hold", "outside", "low_accuracy", "cancelled"]);
   const LABELS = Object.freeze({ mole:"두더지 잡기", stack:"버거 쌓기", catch:"음식 받기", timing:"타이밍 맞추기", runner:"포크 넘기" });
-  const HINTS = { mole:"튀어나오면 탭하세요", stack:"탭해서 쌓으세요", catch:"접시를 움직여 받으세요", timing:"빨간 칸에서 탭하세요", runner:"탭하면 점프" };
+  const HINTS = { mole:"열리면 탭하세요", stack:"탭해서 쌓으세요", catch:"접시를 움직여 받으세요", timing:"빨간 칸에서 탭하세요", runner:"탭하면 점프" };
   const RED = "#d72f38", LINE = "#3d3d46", PLATE = "#1d1d22";
   const CROWN_PATH = "M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z";
   const svg = body => `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="2 2 20 20" fill="#fff">${body}</svg>`;
@@ -37,6 +37,7 @@
     picture.src = isPicture ? value : `data:image/svg+xml,${encodeURIComponent(builtIn)}`;
     const ready = () => picture.complete && picture.naturalWidth > 0;
     return {
+      builtIn:!value,
       html(){
         if(emoji){ const span = document.createElement("span"); span.className = "wait-game-emoji"; span.textContent = emoji; return span.outerHTML; }
         return isPicture && ready() ? `<img src="${value.replace(/"/g, "%22")}" alt="" draggable="false">` : builtIn;
@@ -59,10 +60,13 @@
   /* ---- the five games: each gets the stage and answers step(seconds), press(x, y, target), reset() ---- */
 
   function mole({ stage, art, api }){
-    stage.innerHTML = `<div class="wait-game-board">${'<div class="wait-game-cell"><i class="wait-game-plate"></i><div class="wait-game-mask"><span class="wait-game-pop"></span></div></div>'.repeat(9)}</div>`;
+    // Nine covered plates. A lid lifts, and the hand slams it shut on whatever was underneath.
+    const plate = '<svg class="wait-game-plate" viewBox="0 0 120 30"><ellipse cx="60" cy="15" rx="59" ry="13.500"/><ellipse cx="60" cy="13.500" rx="43" ry="8"/></svg>';
+    const lid = '<svg class="wait-game-lid" viewBox="0 0 120 80"><defs><linearGradient id="waitGameLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5b66"/><stop offset=".55" stop-color="#34343c"/><stop offset="1" stop-color="#25252b"/></linearGradient></defs><circle cx="60" cy="8" r="6"/><path d="M10 68a50 54 0 0 1 100 0z"/><rect x="4" y="67" width="112" height="8" rx="4"/><path class="shine" d="M23 54a38 39 0 0 1 20-26"/></svg>';
+    stage.innerHTML = `<div class="wait-game-board">${`<div class="wait-game-cell"><div class="wait-game-set">${plate}${lid}<span class="wait-game-pop"></span><i class="wait-game-ring"></i></div></div>`.repeat(9)}</div>`;
     const cells = [...stage.querySelectorAll(".wait-game-cell")].map(node => ({ node, pop:node.querySelector(".wait-game-pop"), kind:"", until:0, free:0 }));
     let clock = 0, next = .25;
-    const hide = cell => { cell.kind = ""; cell.free = clock + .3; cell.node.classList.remove("is-up"); };
+    const hide = cell => { cell.kind = ""; cell.free = clock + .3; if(cell.node.classList.contains("is-up")) cell.node.classList.replace("is-up", "is-shut"); };
     function show(){
       const pace = api.pace();
       next = api.running() ? .64 - pace * .26 : 1;
@@ -72,8 +76,8 @@
       cell.kind = !api.running() || pace < .05 ? "face" : luck < .12 ? "bonus" : luck < .3 ? "bomb" : "face";
       cell.until = clock + (api.running() ? (1.15 - pace * .4) * (cell.kind === "bonus" ? .75 : 1) : 1.6);
       cell.pop.innerHTML = art[cell.kind].html();
-      cell.node.classList.remove("is-hit");
-      cell.node.classList.toggle("is-badge", cell.kind === "bonus" && art.bonusOnBadge);
+      cell.node.classList.remove("is-hit", "is-shut");
+      cell.node.classList.toggle("is-coin", art[cell.kind].builtIn || (cell.kind === "bonus" && art.bonusOnBadge));
       cell.node.dataset.kind = cell.kind;
       cell.node.classList.add("is-up");
     }
@@ -92,7 +96,7 @@
         const box = node.getBoundingClientRect(), frame = stage.getBoundingClientRect();
         cell.node.classList.add("is-hit");
         hide(cell);
-        return () => api.add(gain, box.left - frame.left + box.width / 2, box.top - frame.top + box.height * .3);
+        return () => api.add(gain, box.left - frame.left + box.width / 2, box.top - frame.top + box.height * .16);
       }
     };
   }

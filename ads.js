@@ -26,6 +26,7 @@
     function campaignMatchesPlacement(campaign, placement){
       const value=String(campaign?.placement || "both");
       if(value === "all") return true;
+      if(value === "store_list_bottom") return placement === "store_list" || placement === "takeover_bottom";
       if(value === "both") return placement === "home" || placement === "takeover";
       return value === placement;
     }
@@ -61,7 +62,7 @@
     }
 
     function campaignImageForPlacement(campaign, placement){
-      if(placement === "store_list") return String(campaign?.store_list_image_url || "").trim();
+      if(placement === "store_list" || placement === "takeover_bottom") return String(campaign?.store_list_image_url || "").trim();
       return String(campaign?.image_url || "").trim();
     }
 
@@ -268,10 +269,35 @@
         }
       }
       (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
-      renderTakeoverCampaign(campaign);
+      // One paid banner at a time: the higher priority wins, and a tie goes to the quieter place at the bottom.
+      const foot=activeCampaignFor("takeover_bottom");
+      const atFoot=Boolean(foot) && (!campaign?.id || Number(foot.sort_order || 0)>=Number(campaign.sort_order || 0));
+      renderTakeoverCampaign(atFoot ? null : campaign);
+      renderTakeoverFoot(atFoot ? foot : null);
+    }
+
+    // The same banner as in the store list, under the waiting game.
+    let footShown="";
+    function renderTakeoverFoot(campaign){
+      const slot=(0, bridge.$)("#takeoverFootAd");
+      if(!slot) return;
+      const markup=campaign ? storeListAdMarkup(campaign) : "", shown=markup ? String(campaign.creative_id || campaign.id) : "";
+      if(shown && shown===footShown) return;
+      footShown=shown;
+      slot.innerHTML=markup ? `${markup}<span class="takeover-ad-badge">광고</span>` : "";
+      if(!markup){ slot.classList.add("hidden"); return; }
+      slot.classList.remove("hidden");
+      const storeId=String(bridge.takeoverUi?.storeId || ""), link=slot.querySelector("a");
+      const track=type=>trackAdEvent(campaign.id,type,`${bridge.adSessionKey}:takeover-bottom:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover_bottom", creative_id:campaign.creative_id || `primary:${campaign.id}` });
+      link?.addEventListener("click",()=>track("click"));
+      const image=slot.querySelector("img");
+      image.loading="eager";
+      image.addEventListener("error",()=>renderTakeoverFoot(null));
+      track("impression");
     }
 
     function hideTakeoverAd(){
+      renderTakeoverFoot(null);
       (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
       const slot=(0, bridge.$)("#takeoverAdSlot");
       const link=(0, bridge.$)("#takeoverAdLink");

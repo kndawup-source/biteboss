@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.91";
+  const BITEBOSS_BUILD = "1.0.97";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -1129,6 +1129,14 @@
         await loadRank();
       });
     });
+    const openBattleStore = event => {
+      const row = event.target.closest("[data-battle-store]");
+      if(!row || (event.type === "keydown" && event.key !== "Enter" && event.key !== " ")) return;
+      event.preventDefault();
+      openStoreDetail(row.dataset.battleStore);
+    };
+    $("#rankList")?.addEventListener("click", openBattleStore);
+    $("#rankList")?.addEventListener("keydown", openBattleStore);
     $$("[data-rank-period]").forEach(btn => {
       btn.addEventListener("click", async () => {
         currentRankPeriod = normalizeRankPeriod(btn.dataset.rankPeriod);
@@ -2693,7 +2701,9 @@
                 const now = row.hunter ? row.now : !row.ended_at, from = dayText(row.started_at), to = row.ended_at ? dayText(row.ended_at) : "";
                 const days = now ? `${from}부터` : !to || from === to ? from : `${from} – ${from.slice(0,5) === to.slice(0,5) && from[4] === "년" ? to.slice(6) : to}`;
                 if(row.hunter) return `<li${now ? ` class="is-now"` : ""}><span class="boss-mark is-sheriff is-hunter" aria-hidden="true"><i>${window.BiteBossSheriff.HUNTER_SVG}</i></span><span><strong>${window.BiteBossSheriff.nameHtml(escapeHtml(row.name))}</strong><small>${escapeHtml(days)}</small></span><b>${now || to ? spanText(hoursBetween(row.started_at,row.ended_at)) : ""}</b></li>`;
-                const mark = now && bossExists ? bossMarkMarkup(seat) : `<span class="boss-mark is-past" aria-hidden="true">${escapeHtml(Array.from(String(row.boss_nickname || "보스").trim())[0])}</span>`;
+                const face = String(row.boss_avatar_url || "").trim();
+                // The crown and the ring belong to whoever holds the seat now; earlier bosses keep their face.
+                const mark = now && bossExists ? bossMarkMarkup(seat) : `<span class="boss-mark is-past" aria-hidden="true">${face ? bossAvatarMarkup(face, row.boss_nickname, "past-boss-face") : escapeHtml(Array.from(String(row.boss_nickname || "보스").trim())[0])}</span>`;
                 return `<li${now ? ` class="is-now"` : ""}>${mark}<span><strong>${escapeHtml(row.boss_nickname || "보스")}</strong><small>${escapeHtml(days)}${row.captures > 1 ? ` · 점령 ${row.captures}회` : ""}</small></span><b>${spanText(hoursBetween(row.started_at,row.ended_at))}</b></li>`;
               }).join("")}
             </ol>
@@ -4864,6 +4874,8 @@
     paintImmediatePartnerBanner();
 
     const comingPromise = playerSession?.authenticated ? sheriffs?.comingToMe() : null;
+    const nearbyIds=stores.map(store=>String(store?.id||"")).filter(id=>/^[0-9a-f-]{36}$/i.test(id)).slice(0,200);
+    const battlesPromise=nearbyIds.length ? Promise.resolve(sb.rpc("biteboss_battlegrounds_v1093",{p_store_ids:nearbyIds,p_limit:10})).then(result=>Array.isArray(result.data)?result.data:[],()=>[]) : Promise.resolve([]);
     let data=null;
     try{
       const result=await sb.rpc("biteboss_game_pulse_v71");
@@ -4874,21 +4886,13 @@
       .filter(s=>Boolean((storeRoleMap.get(String(s.id))||{}).can_retake))
       .slice(0,3)
       .map(s=>({store_id:s.id,store_name:s.name}));
-    const fallbackHot=stores
-      .filter(s=>s.is_hot||Number(s.challenges_24h||0)>=Number(config.hot_store_challenges_24h||5))
-      .sort((left,right)=>localStoreDistance(left)-localStoreDistance(right))
-      .slice(0,3)
-      .map(s=>({store_id:s.id,store_name:s.name,challenges_24h:s.challenges_24h||0}));
-
     const retakes=(Array.isArray(data?.retakes)?data.retakes:fallbackRetakes)
       .map(normalizePulseStore).filter(Boolean)
       .filter(row=>{
         const store=stores.find(item=>String(item.id)===String(row.store_id))||{};
         return !isMyBossStore(store) && !isMyManagedStore(store);
       });
-    const serverHot=(Array.isArray(data?.hot)?data.hot:[]).map(normalizePulseStore).filter(Boolean);
-    const localHot=fallbackHot.map(normalizePulseStore).filter(Boolean);
-    const hot=nearbyHotRows([...serverHot,...localHot])
+    const hot=nearbyHotRows((await battlesPromise).map(normalizePulseStore).filter(row=>row && Number(row.battles)>1))
       .filter(row=>{
         const store=stores.find(item=>String(item.id)===String(row.store_id))||{};
         return !isMyBossStore(store) && !isMyManagedStore(store);
@@ -4908,7 +4912,7 @@
       items.push(`<button class="game-pulse-item is-retake" type="button" data-pulse-store="${escapeAttr(retakes[0].store_id)}" data-pulse-name="${escapeAttr(retakes[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(retakes[0].store_name||"빼앗긴 매장")}</strong><small>뺏긴 매장</small></button>`);
     }
     if(hot[0]){
-      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${CROWN_SVG}</span><strong>${escapeHtml(hot[0].store_name||"인기 매장")}</strong><small>최다 도전 매장</small></button>`);
+      items.push(`<button class="game-pulse-item is-hot" type="button" data-pulse-store="${escapeAttr(hot[0].store_id)}" data-pulse-name="${escapeAttr(hot[0].store_name||"")}"><span class="guide-mark" aria-hidden="true">${SEAT_STATE_SVG.swords}</span><strong>${escapeHtml(hot[0].store_name||"격전지")}</strong><small>격전지 · 30일간 주인 ${Number(hot[0].battles)}번 교체</small></button>`);
     }
 
     if(!items.length){

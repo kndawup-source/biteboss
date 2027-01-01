@@ -205,6 +205,29 @@
       }), "이번 주 점령 없음", ["크루", "점령한 매장"]);
     }
 
+    // The side that took the seat last stands in front of the side that lost it.
+    function battleFace(side, className){
+      const who = side || {}, name = String(who.name || "").trim();
+      const face = who.hunter ? `<i>${window.BiteBossSheriff.HUNTER_SVG}</i>`
+        : who.avatar_url ? (0, bridge.bossAvatarMarkup)(who.avatar_url, name, "past-boss-face")
+        : (0, bridge.escapeHtml)(Array.from(name || "보스")[0]);
+      return `<span class="boss-mark ${who.hunter ? "is-sheriff is-hunter" : "is-past"} ${className}" aria-hidden="true">${face}</span>`;
+    }
+
+    function battleRow(row, index){
+      const place = [row.district || row.city, `${Number(row.rivals || 0)}명 경쟁`].filter(Boolean).join(" · ");
+      return `
+        <article class="rank-card battle-rank-card" data-battle-store="${(0, bridge.escapeAttr)(row.store_id || "")}" role="button" tabindex="0">
+          <span class="rank-number">${index + 1}</span>
+          <span class="battle-faces">${battleFace(row.loser, "is-loser")}${battleFace(row.winner, "is-winner")}</span>
+          <div class="rank-copy">
+            <strong class="rank-title">${(0, bridge.escapeHtml)(row.store_name || "매장")}</strong>
+            <div class="rank-meta meta">${(0, bridge.escapeHtml)(place)}</div>
+          </div>
+          <div class="rank-result"><b>${Number(row.battles || 0).toLocaleString("ko-KR")}회</b></div>
+        </article>`;
+    }
+
     async function loadRank(){
       const box = (0, bridge.$)("#rankList");
       const myBox = (0, bridge.$)("#myRankSummary");
@@ -235,6 +258,18 @@
         box.innerHTML = `<div class="store-skeleton" role="status" aria-label="순위를 불러오는 중">${"<i></i>".repeat(4)}</div>`;
         (0, bridge.$)("#rankPagination")?.classList.add("hidden");
       }, 250);
+
+      if(requestedRank === "battles"){
+        const { data, error } = await sb.rpc("biteboss_battlegrounds_v1093");
+        if(!isCurrentRequest() || !commitRankView()) return;
+        if(error){
+          console.warn("BiteBoss battlegrounds:", error);
+          setRankItems([], "격전지를 불러오지 못했습니다.");
+          return;
+        }
+        setRankItems((Array.isArray(data) ? data : []).map(battleRow), "아직 격전지 없음", ["매장", "30일간 주인 교체"]);
+        return;
+      }
 
       if(requestedRank === "local_crew"){
         const position = bridge.lastPosition || await (0, bridge.getPositionSafe)(false, { timeout:2500, maximumAge:60000 });
