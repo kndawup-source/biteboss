@@ -1917,12 +1917,17 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack)
 .takeover-screen.is-board .takeover-screen-inner{max-width:480px;grid-template-rows:auto auto auto minmax(0,1fr) auto}
 .takeover-foot-ad{position:relative;grid-row:5;min-width:0;margin-top:18px}
 .takeover-foot-ad .store-list-ad{margin:0}
-.takeover-screen.is-board .takeover-count-wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;padding:16px 0 10px}
-.takeover-screen.is-board .takeover-count{flex:none;align-items:center;margin:0;font-size:22px!important;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.takeover-screen.is-board .takeover-count:not(.is-word)::after{content:"초"}
+.takeover-screen.is-board .takeover-count-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:22px 0 8px}
+/* the line says how long; the number stays for screen readers */
+.takeover-screen.is-board .takeover-count:not(.is-word){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.takeover-screen.is-board .takeover-count.is-word{flex:none;margin:0;font-size:16px!important;line-height:1;letter-spacing:-.01em}
+/* the capture itself: a line that fills while I stay */
+.takeover-screen.is-board .takeover-progress{display:block;flex:1;width:auto;height:6px;background:#2c2c33}
+.takeover-screen.is-board .takeover-progress span{border-radius:999px;background:#fff;transition:width .3s linear}
+.takeover-screen.is-board:has(.takeover-count.is-final) .takeover-progress span{background:#ff4d57}
 .takeover-screen.is-board:not([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"],[data-status="cancelled"],[data-status="ready"]) .takeover-status{display:none}
-.takeover-screen.is-board .takeover-status{flex:1;min-width:0;color:#a9a9b1;font-size:13px;font-weight:500;line-height:1.4;text-align:left}
-.wait-game-points{flex:none;color:#fff;font-size:22px;line-height:1;font-weight:800;letter-spacing:-.03em}
+.takeover-screen.is-board .takeover-status{flex:0 0 100%;min-width:0;color:#a9a9b1;font-size:13px;font-weight:500;line-height:1.4;text-align:left}
+.wait-game-points{flex:none;color:#fff;font-size:15px;line-height:1;font-weight:700;letter-spacing:-.01em}
 .wait-game{display:flex;flex-direction:column;justify-content:center;height:100%;min-height:0}
 .wait-game[hidden]{display:none}
 .wait-game-stage{position:relative;flex:1 1 0;min-height:0;max-height:396px;touch-action:none}
@@ -1960,7 +1965,7 @@ body.user-app .challenge-page .game-pulse-item:is(.is-retake,.is-hot,.is-attack)
 @keyframes waitGameGain{from{transform:translate(-50%,14px) scale(.8)}25%{transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-16px)}}
 .wait-game-note{flex:none;min-height:20px;margin:14px 0 0;overflow:hidden;color:#fff;font-size:14px;font-weight:500;line-height:20px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
 .takeover-screen:is([data-status="hold"],[data-status="outside"],[data-status="low_accuracy"]) .wait-game{opacity:.3}
-@media(max-height:640px){.takeover-screen.is-board .takeover-count-wrap{padding:8px 0 4px}.wait-game-note{margin-top:8px}}
+@media(max-height:640px){.takeover-screen.is-board .takeover-count-wrap{padding:16px 0 4px}.wait-game-note{margin-top:8px}}
 /* BOT mark beside a sheriff's name */
 .bot-name,.store-reigns li .bot-name{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;vertical-align:bottom}
 .bot-name>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2189,3 +2194,6 @@ html.home-in-page .boss-home-front{position:fixed;right:0;bottom:0;left:0;width:
 .battle-rank-card .is-past{background:#f0f0ee;color:#6b6b73;font-size:16px;font-weight:700}
 .is-hit .wait-game-pop{transition:transform .05s,visibility 0s .06s}
 .page-sheet .rank-tabs.rank-period-tabs.is-crew{grid-template-columns:repeat(4,minmax(0,1fr))}
+.wait-game-note{min-height:26px;color:#a9a9b1;font-size:13px}
+.wait-game-note b{color:#fff;font-size:20px;font-weight:800;letter-spacing:-.03em}
+.wait-game-note b:empty{display:none}

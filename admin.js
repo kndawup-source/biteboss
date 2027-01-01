@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.1" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.3" } }
       })
     : null;
 

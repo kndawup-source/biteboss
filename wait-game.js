@@ -275,8 +275,8 @@
     const points = screen.querySelector(".wait-game-points");
     host.hidden = false;
     host.dataset.game = kind;
-    host.innerHTML = '<div class="wait-game-stage" aria-hidden="true"></div><p class="wait-game-note" aria-hidden="true"><img alt="" hidden><span></span></p>';
-    const stage = host.querySelector(".wait-game-stage"), note = host.querySelector(".wait-game-note span"), face = host.querySelector(".wait-game-note img");
+    host.innerHTML = '<div class="wait-game-stage" aria-hidden="true"></div><p class="wait-game-note" aria-hidden="true"><b></b><img alt="" hidden><span></span></p>';
+    const stage = host.querySelector(".wait-game-stage"), note = host.querySelector(".wait-game-note span"), now = host.querySelector(".wait-game-note b"), face = host.querySelector(".wait-game-note img");
     face.addEventListener("error", () => { face.hidden = true; });
     const state = { frame:0, last:0, played:0, score:0, best:readBest(kind), running:false, over:false, overAt:0, top:null, sent:0 };
     const surfaces = [];
@@ -301,7 +301,8 @@
     }
 
     function paint(){
-      if(points) points.textContent = state.running ? `${state.score}점` : "";
+      // The score belongs to the game: under it, beside the mark to beat.
+      (points || now).textContent = state.running ? `${state.score}점` : "";
       const top = state.top;
       // The store's best stands here; until someone has one, my own.
       const goal = top && state.score <= top.score ? `${top.mine ? "내가 1등" : `1등 ${top.name}`} · ${top.score}점` : top ? "신기록!" : state.best > state.score ? `내 최고 ${state.best}점` : "";
