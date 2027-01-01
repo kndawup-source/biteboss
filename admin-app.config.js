@@ -5,7 +5,7 @@
  * 각 id는 admin.html의 <section id="admin-아이디">와 연결됩니다. */
 window.ADMIN_APP = Object.freeze({
   id:"biteboss",
-  name:"BiteBoss",
+  name:"Bite Boss",
   common:{ dashboard:true, issues:true, users:true, news:true, comments:true, brand:true, assets:true, maintenance:true },
   modules:[
     { id:"stores", label:"매장", pages:[

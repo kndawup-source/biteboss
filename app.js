@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.1.3";
+  const BITEBOSS_BUILD = "1.1.5";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -27,7 +27,7 @@
       crew_invite:"크루", crew_joined:"크루", crew_member_joined:"크루",
       crew_member_left:"크루", crew_kicked:"크루", crew_leader_changed:"크루",
       store_offer:"매장", system:"시스템"
-    })[String(kind || "")] || "BiteBoss";
+    })[String(kind || "")] || "Bite Boss";
   }
 
   function notificationIsUnread(item = {}){
@@ -55,8 +55,8 @@
       boss_lost:"점령지를 빼앗겼습니다", boss_won:"새 매장을 점령했습니다", boss_protection:"보호 상태가 변경됐습니다",
       crew_invite:"크루 초대가 도착했습니다", crew_joined:"크루에 가입했습니다", crew_member_joined:"새 크루원이 합류했습니다",
       crew_member_left:"크루원이 떠났습니다", crew_kicked:"크루에서 제외되었습니다", crew_leader_changed:"크루 리더가 변경됐습니다",
-      store_offer:"새 매장 혜택이 있습니다", system:"BiteBoss 안내"
-    })[String(item.kind || "")] || "BiteBoss 알림";
+      store_offer:"새 매장 혜택이 있습니다", system:"Bite Boss 안내"
+    })[String(item.kind || "")] || "Bite Boss 알림";
   }
   let homeSplashRequestId = 0;
   const HOME_SPLASH_CACHE_KEY = "biteboss:home-splash-url";
@@ -1224,9 +1224,9 @@
   }
 
   function resetPublicSeoMeta(){
-    document.title="BiteBoss";
+    document.title="Bite Boss";
     const description=document.querySelector('meta[name="description"]');
-    if(description) description.content="BiteBoss는 주변 매장을 발견하고 방문·도전·점령 기록과 크루 순위를 즐기는 위치 기반 게임입니다.";
+    if(description) description.content="Bite Boss는 주변 매장을 발견하고 방문·도전·점령 기록과 크루 순위를 즐기는 위치 기반 게임입니다.";
     document.querySelector('link[rel="canonical"]')?.setAttribute("href",`${OFFICIAL_SITE_ORIGIN}${location.pathname}`);
     document.querySelector('meta[property="og:url"]')?.setAttribute("content",`${OFFICIAL_SITE_ORIGIN}${location.pathname}`);
   }
@@ -1235,11 +1235,11 @@
     const store=data?.store || {};
     if(String(store.partnership_status || "")!=="partnered") return;
     const place=[store.city,store.district].filter(Boolean).join(" ");
-    const description=[place,store.category,store.notice].filter(Boolean).join(" · ").slice(0,155) || `${store.name || "매장"}의 BiteBoss 매장 정보입니다.`;
-    document.title=`${store.name || "매장"} | BiteBoss`;
+    const description=[place,store.category,store.notice].filter(Boolean).join(" · ").slice(0,155) || `${store.name || "매장"}의 Bite Boss 매장 정보입니다.`;
+    document.title=`${store.name || "매장"} | Bite Boss`;
     const meta=document.querySelector('meta[name="description"]');
     if(meta) meta.content=description;
-    document.querySelector('meta[property="og:title"]')?.setAttribute("content",`${store.name || "매장"} | BiteBoss`);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content",`${store.name || "매장"} | Bite Boss`);
     document.querySelector('meta[property="og:description"]')?.setAttribute("content",description);
     const cover=(Array.isArray(data?.photos) ? data.photos : []).find(photo=>Boolean(photo?.is_cover))
       || (Array.isArray(data?.photos) ? data.photos[0] : null);
@@ -1271,8 +1271,8 @@
   }
 
   function paintNewsSeoMeta(post=null){
-    const title=post?.title ? `${post.title} | BiteBoss` : "소식 | BiteBoss";
-    const description=post?.summary || "BiteBoss의 공지와 이벤트, 업데이트를 전합니다.";
+    const title=post?.title ? `${post.title} | Bite Boss` : "소식 | Bite Boss";
+    const description=post?.summary || "Bite Boss의 공지와 이벤트, 업데이트를 전합니다.";
     const canonical=post ? `${location.origin}${newsPostPath(post)}` : `${location.origin}/news`;
     document.title=title;
     document.querySelector('meta[name="description"]')?.setAttribute("content",description.slice(0,155));
@@ -3364,7 +3364,7 @@
     const headline=isBoss ? "점령 완료" : owner ? "지금 보스는" : "보스를 기다리는 중";
     const dateText=new Intl.DateTimeFormat("ko-KR",{year:"numeric",month:"long",day:"numeric",timeZone:"Asia/Seoul"}).format(new Date());
     const family='"BiteBoss Sans",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-    try{ await document.fonts?.load?.(`800 120px ${family}`, headline+owner+storeName+place+dateText+"BiteBoss"); }catch{}
+    try{ await document.fonts?.load?.(`800 120px ${family}`, headline+owner+storeName+place+dateText+"Bite Boss"); }catch{}
 
     // Shrinks the type until the text fits; very long names end with an ellipsis.
     const line=(text,y,size,weight=800,min=44)=>{
@@ -3388,7 +3388,7 @@
     ctx.fillRect(72,966,936,2);
     line(storeName,1068,68,700);
     if(place) line(place,1128,38,400,32);
-    line(`BiteBoss · ${dateText}`,1262,32,500,28);
+    line(`Bite Boss · ${dateText}`,1262,32,500,28);
 
     const blob=await new Promise((resolve,reject)=>
       canvas.toBlob(b=>b?resolve(b):reject(new Error("CARD_EXPORT_FAILED")),"image/png")
@@ -3404,8 +3404,8 @@
       if(navigator.share&&navigator.canShare?.({files:[file]})){
         await navigator.share({
           files:[file],
-          title:`${storeName} · BiteBoss`,
-          text:`${storeName} · BiteBoss`
+          title:`${storeName} · Bite Boss`,
+          text:`${storeName} · Bite Boss`
         });
         shared=true;
       }
@@ -4254,7 +4254,7 @@
     const storeId=String(registeredStore?.id || explicitStoreId || bannerId).trim();
     const storeName=String(registeredStore?.name || bannerName || "매장").trim();
     const defaultCopy = String(banner.partnership_status || registeredStore?.partnership_status || "") === "partnered"
-      ? "이 매장에서 BiteBoss 혜택을 확인해 보세요."
+      ? "이 매장에서 Bite Boss 혜택을 확인해 보세요."
       : "지금 이 매장을 확인해 보세요.";
     const copy = String(banner.copy || defaultCopy).trim();
     const image = String(
@@ -4959,7 +4959,7 @@
       return `
         <article class="timeline-item offer-feed-item ${eligible ? "" : "is-locked"}">
           <strong>${escapeHtml(item.title)}</strong>
-          <div class="meta">${escapeHtml(item.store_name || "BiteBoss")}${place ? ` · ${escapeHtml(place)}` : ""} · ${escapeHtml(audience)}</div>
+          <div class="meta">${escapeHtml(item.store_name || "Bite Boss")}${place ? ` · ${escapeHtml(place)}` : ""} · ${escapeHtml(audience)}</div>
           ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}
           ${eligible ? "" : `<small>${role === "boss" ? "보스가 되면 사용할 수 있습니다" : "크루가 되면 사용할 수 있습니다"}</small>`}
         </article>
@@ -5375,7 +5375,7 @@
 
     openModal("매장 등록 요청", `
       <div class="form-grid member-store-form">
-        <div class="wide member-store-request-note">주변 검색에 없는 실제 매장만 요청해 주세요. 요청한 매장은 확인 후 BiteBoss에 등록됩니다.</div>
+        <div class="wide member-store-request-note">주변 검색에 없는 실제 매장만 요청해 주세요. 요청한 매장은 확인 후 Bite Boss에 등록됩니다.</div>
         <label class="wide">매장명<input id="memberStoreName" class="input" maxlength="120" placeholder="매장명" /></label>
         <label>카테고리<select id="memberStoreCategory" class="input"><option value="restaurant">음식점</option><option value="cafe">카페</option><option value="dessert">디저트</option><option value="bakery">베이커리</option><option value="fastfood">패스트푸드</option><option value="pub">펍</option></select></label>
         <label>도시<input id="memberStoreCity" class="input" maxlength="120" placeholder="서울" /></label>
@@ -7178,8 +7178,8 @@
     }
 
     const payload = {
-      title:`${organization?.name || "크루"} · BiteBoss`,
-      text:`BiteBoss에서 ${organization?.name || "우리"} 크루에 초대합니다.`,
+      title:`${organization?.name || "크루"} · Bite Boss`,
+      text:`Bite Boss에서 ${organization?.name || "우리"} 크루에 초대합니다.`,
       url:shareValue
     };
 
@@ -7721,7 +7721,7 @@
       }
 
       if(permission !== "granted"){
-        toast("알림 권한이 허용되지 않았습니다. iPhone 설정에서 BiteBoss 알림을 허용해 주세요.");
+        toast("알림 권한이 허용되지 않았습니다. iPhone 설정에서 Bite Boss 알림을 허용해 주세요.");
             return;
       }
 
@@ -7736,7 +7736,7 @@
       await refreshNotificationState();
       await loadNotificationInbox();
       renderNotificationSettingsModal();
-      toast("BiteBoss 알림을 켰습니다.");
+      toast("Bite Boss 알림을 켰습니다.");
     }catch(error){
       console.warn("BiteBoss enable push:", error);
       toast("알림을 켜지 못했습니다.");
@@ -7759,7 +7759,7 @@
       await refreshNotificationState();
       await loadNotificationInbox();
       renderNotificationSettingsModal();
-      toast("BiteBoss 푸시 알림을 껐습니다.");
+      toast("Bite Boss 푸시 알림을 껐습니다.");
     }catch(error){
       console.warn("BiteBoss disable push:", error);
       toast("알림 설정을 변경하지 못했습니다.");
@@ -8167,7 +8167,7 @@
       updateProfileUi();
       renderOrganizationUi();
 
-      toast("BiteBoss 계정이 삭제되었습니다.");
+      toast("Bite Boss 계정이 삭제되었습니다.");
       openTab("home");
     }catch(error){
       console.warn("BiteBoss account deletion:", error);
@@ -8403,7 +8403,7 @@
 
   function fatalError(error){
     console.error(error);
-    openModal("BiteBoss", `
+    openModal("Bite Boss", `
       <div class="app-state is-error">
         <strong>앱을 시작하지 못했습니다.</strong>
         <span>네트워크 연결을 확인한 뒤 다시 실행해 주세요.</span>

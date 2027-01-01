@@ -6,18 +6,18 @@
 <meta content="noindex,nofollow,noarchive" name="robots"/>
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
-<title>BiteBoss Admin</title>
-<link href="./styles.css?v=1.1.4" rel="stylesheet"/>
-<link href="./admin.css?v=1.1.4" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.1.4" rel="stylesheet"/>
+<title>Bite Boss Admin</title>
+<link href="./styles.css?v=1.1.5" rel="stylesheet"/>
+<link href="./admin.css?v=1.1.5" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.1.5" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.1.4"></script>
-<script src="/vendor/supabase.js?v=1.1.4" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.1.5"></script>
+<script src="/vendor/supabase.js?v=1.1.5" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
 <form class="auth-panel" id="adminLoginForm">
-<span>BiteBoss</span><h1>관리자</h1>
+<span>Bite Boss</span><h1>관리자</h1>
 <p>운영자 ID와 6자리 PIN으로 로그인하세요.</p>
 <input autocapitalize="none" autocomplete="username" class="input" maxlength="40" name="admin_id" placeholder="관리자 ID" required="" spellcheck="false" type="text"/>
 <input class="input" name="pin" required="" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
@@ -31,7 +31,7 @@
 <div class="admin-mobile-head">
 <div class="admin-brand">
 <span>운영 콘솔</span>
-<strong data-admin-app-name>BiteBoss</strong>
+<strong data-admin-app-name>Bite Boss</strong>
 </div>
 <span class="admin-role" id="adminRole">관리자</span>
 </div>
@@ -541,7 +541,7 @@
 <div class="admin-maintenance-row"><div><strong>점령 기록 초기화</strong><p>보스 점령과 보호 상태만 삭제합니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="claims" type="button">점령 초기화</button></div>
 <div class="admin-maintenance-row"><div><strong>방문 기록 초기화</strong><p>방문/체크인 기록만 삭제합니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="checkins" type="button">방문 초기화</button></div>
 <div class="admin-maintenance-row"><div><strong>게임 기록 전체 초기화</strong><p>점령, 방문, GPS 체류 세션과 게임 로그를 초기화합니다. 매장과 회원은 유지됩니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="game" type="button">게임 초기화</button></div>
-<div class="admin-maintenance-row admin-maintenance-critical"><div><strong>BiteBoss 운영 데이터 초기화</strong><p>매장, 회원, 점령, 방문, 메뉴, 사진 메타데이터, 혜택을 삭제합니다. 최고관리자 계정과 설정은 유지됩니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="factory" type="button">전체 초기화</button></div>
+<div class="admin-maintenance-row admin-maintenance-critical"><div><strong>Bite Boss 운영 데이터 초기화</strong><p>매장, 회원, 점령, 방문, 메뉴, 사진 메타데이터, 혜택을 삭제합니다. 최고관리자 계정과 설정은 유지됩니다.</p></div><button class="secondary-btn danger-outline" data-reset-mode="factory" type="button">전체 초기화</button></div>
 <p aria-live="polite" class="asset-status" id="maintenanceStatus"></p>
 </section>
 </div></section>
@@ -835,20 +835,20 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.1.4"></script>
-<script src="./store-promo.js?v=1.1.4"></script>
-<script src="./store-profile.js?v=1.1.4"></script>
-<script src="./wait-game.js?v=1.1.4"></script>
-<script src="./admin-issues.js?v=1.1.4"></script>
-<script src="./admin-sheriff.js?v=1.1.4"></script>
-<script src="./admin-hunter.js?v=1.1.4"></script>
-<script src="./admin-inquiries.js?v=1.1.4"></script>
-<script src="./partner-page.js?v=1.1.4"></script>
-<script src="./admin-partner-page.js?v=1.1.4"></script>
-<script src="./admin-store-account.js?v=1.1.4"></script>
-<script src="./admin-app.config.js?v=1.1.4"></script>
-<script src="./admin-layout.js?v=1.1.4"></script>
-<script src="./admin-brand.js?v=1.1.4"></script>
-<script src="./admin.js?v=1.1.4"></script>
+<script src="./dialog.js?v=1.1.5"></script>
+<script src="./store-promo.js?v=1.1.5"></script>
+<script src="./store-profile.js?v=1.1.5"></script>
+<script src="./wait-game.js?v=1.1.5"></script>
+<script src="./admin-issues.js?v=1.1.5"></script>
+<script src="./admin-sheriff.js?v=1.1.5"></script>
+<script src="./admin-hunter.js?v=1.1.5"></script>
+<script src="./admin-inquiries.js?v=1.1.5"></script>
+<script src="./partner-page.js?v=1.1.5"></script>
+<script src="./admin-partner-page.js?v=1.1.5"></script>
+<script src="./admin-store-account.js?v=1.1.5"></script>
+<script src="./admin-app.config.js?v=1.1.5"></script>
+<script src="./admin-layout.js?v=1.1.5"></script>
+<script src="./admin-brand.js?v=1.1.5"></script>
+<script src="./admin.js?v=1.1.5"></script>
 </body>
 </html>

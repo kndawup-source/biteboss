@@ -1,6 +1,6 @@
 {
-  "name": "BiteBoss",
-  "short_name": "BiteBoss",
+  "name": "Bite Boss",
+  "short_name": "Bite Boss",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

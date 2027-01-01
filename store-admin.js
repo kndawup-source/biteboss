@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.1.4" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.1.5" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.1.4");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.1.5");
 
   let session = null;
   let storeAccount = null;
@@ -1393,7 +1393,7 @@
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, 672, 672);
       ctx.drawImage(source, 96, 96);
-      image.alt = "BiteBoss claim QR";
+      image.alt = "Bite Boss claim QR";
       image.classList.remove("qr-error");
       image.src = output.toDataURL("image/png");
     } catch {
@@ -1919,7 +1919,7 @@
     showAuthGate();
     const message=String(error?.message || "");
     const text=message === "NO_STORE_ACCESS"
-      ? "관리 가능한 BiteBoss 매장이 없습니다."
+      ? "관리 가능한 Bite Boss 매장이 없습니다."
       : /supabase|fetch|network|load/i.test(message)
         ? "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
         : "매장 관리자 화면을 준비하지 못했습니다. 잠시 후 다시 시도하세요.";

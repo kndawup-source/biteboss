@@ -53,7 +53,7 @@ async function withFetch(impl, fn){
 // ---------------------------------------------------------------------------
 const nearbyPath = '../api/nearby-stores.js';
 const ENV = {
-  KAKAO_REST_API_KEY:'kakao', SUPABASE_URL:'https://db.test', SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'service'
+  DATA_GO_KR_KEY:'abc+/==', SUPABASE_URL:'https://db.test', SUPABASE_ANON_KEY:'anon', SUPABASE_SERVICE_ROLE_KEY:'service'
 };
 function loadNearby(){
   Object.assign(process.env, ENV);
@@ -69,7 +69,7 @@ function nearbyBackend({ existing = [], identities = existing, places = [], lock
     const body = options.body ? JSON.parse(options.body) : null;
     calls.push({ url:u, method, headers:options.headers || {}, body });
     if(u.includes('/auth/v1/user')) return jsonResponse(200, { id:'user-1' });
-    if(u.includes('dapi.kakao.com')) return jsonResponse(200, { documents:places, meta:{ is_end:true } });
+    if(u.includes('apis.data.go.kr')) return jsonResponse(200, { header:{ resultCode:places.length ? '00' : '03' }, body:{ items:places, totalCount:places.length } });
     if(dbErrorOn && u.includes(dbErrorOn)) return new Response('relation "secret_internal_table" does not exist', { status:500 });
     if(u.includes('/rpc/biteboss_api_rate_check_v8289')) return missingGuard ? new Response('{"code":"PGRST202"}', { status:404 }) : jsonResponse(200, rate);
     if(u.includes('/rpc/biteboss_import_cell_acquire_v8289')) return jsonResponse(200, lock);
@@ -84,7 +84,7 @@ function nearbyBackend({ existing = [], identities = existing, places = [], lock
   return { calls, impl };
 }
 
-const kakaoPlace = (id, name, lat = 37.5, lng = 127.0, extra = {}) => ({ id, place_name:name, y:String(lat), x:String(lng), address_name:'서울 강남구 역삼동', category_group_code:'FD6', ...extra });
+const place = (id, name, lat = 37.5, lng = 127.0, extra = {}) => ({ bizesId:id, bizesNm:name, brchNm:'', lat, lon:lng, ctprvnNm:'서울특별시', signguNm:'강남구', rdnmAdr:'서울특별시 강남구 역삼로 1', indsMclsNm:'한식', indsSclsNm:'백반/한정식', ...extra });
 const request = (query = {}, headers = {}) => ({ method:'GET', query:{ lat:'37.5', lng:'127.0', radius:'1000', ...query }, headers:{ authorization:'Bearer tok', ...headers } });
 
 test('radius is normalized to fixed buckets (no cache bypass by radius 999/1001)', () => {
@@ -109,29 +109,75 @@ test('client radius buckets match the server buckets', () => {
   }
 });
 
-test('known Kakao ids are never candidates for writing', () => {
+test('known public ids are never candidates for writing', () => {
   const { __test:h } = loadNearby();
-  const rows = h.normalizePlaces([kakaoPlace('K-1','Known'), kakaoPlace('K-9','Brand new')]);
+  const rows = h.normalizePlaces([place('K-1','Known'), place('K-9','Brand new')]);
   const { remaining, linked } = h.planStoreReconciliation(rows, [
-    { id:'s1', provider:'kakao', provider_place_id:'K-1', name:'Partner name kept', status:'active', latitude:37.5, longitude:127.0 }
+    { id:'s1', provider:'sbiz', provider_place_id:'K-1', name:'Partner name kept', status:'active', latitude:37.5, longitude:127.0 }
   ]);
   assert.deepEqual(remaining.map(r => r.provider_place_id), ['K-9']);
   assert.equal(linked.length, 0);
 });
 
-test('manual store linking writes provider identity only', () => {
+test('linking: manual stores get the identity only, old Kakao rows are replaced, partners and closed stores stay', () => {
   const { __test:h } = loadNearby();
-  const [row] = h.normalizePlaces([kakaoPlace('K-5','Cafe Moon',37.5,127.0,{ phone:'02-1', road_address_name:'other road' })]);
-  assert.deepEqual(Object.keys(h.buildManualLinkPatch(row)).sort(), ['provider','provider_place_id']);
+  const [row] = h.normalizePlaces([place('P-5','문카페',37.5,127.0)]);
+  assert.deepEqual(Object.keys(h.buildLinkPatch(row, { status:'active' })).sort(), ['provider','provider_place_id']);
+  const kakao = { id:'k', provider:'kakao', provider_place_id:'K-5', status:'active', partnership_status:'unclaimed', name:'문카페', latitude:37.5, longitude:127.0 };
+  const patch = h.buildLinkPatch(row, kakao);
+  assert.equal(patch.phone, ''); assert.equal(patch.source_url, ''); assert.equal(patch.address, row.address);
+  assert.ok(!('status' in patch) && !('partnership_status' in patch) && !('hours' in patch) && !('photo_url' in patch));
+  for(const store of [{ ...kakao, partnership_status:'partnered' }, { ...kakao, status:'inactive' }]){
+    const plan = h.planStoreReconciliation([row], [store]);
+    assert.equal(plan.linked.length, 0); assert.equal(plan.remaining.length, 0, 'never registered twice');
+  }
+});
+
+test('matching: another restaurant in the same building is not the same shop', () => {
+  const { __test:h } = loadNearby();
+  const [row] = h.normalizePlaces([place('P-6','은하수식당')]);
+  const other = { id:'o', provider:'kakao', provider_place_id:'K-6', status:'active', name:'바다횟집', address:row.address, latitude:37.5, longitude:127.0 };
+  assert.equal(h.storeMatchScore(row, other), null);
+  assert.equal(h.planStoreReconciliation([row], [other]).remaining.length, 1);
+});
+
+test('places: canteens and nightlife are skipped, branches named, nearest first, duplicates dropped', () => {
+  const { __test:h } = loadNearby();
+  const rows = h.normalizePlaces([
+    place('1','먼집',37.505), place('2','별다방',37.5001,127.0,{ brchNm:'역삼점', indsMclsNm:'비알코올' }), place('3','별다방',37.5001,127.0,{ brchNm:'역삼점' }),
+    place('4','회사식당',37.5,127.0,{ indsSclsNm:'구내식당' }), place('5','클럽',37.5,127.0,{ indsSclsNm:'일반 유흥 주점' })
+  ], { latitude:37.5, longitude:127.0 });
+  assert.deepEqual(rows.map(r => r.name), ['별다방 역삼점','먼집']);
+});
+
+test('provider: key is encoded once, a gateway error never leaks it', async () => {
+  const mod = loadNearby();
+  const backend = nearbyBackend({ places:[place('P-1','한집')] });
+  await withFetch(backend.impl, () => mod(request(), mockRes()));
+  const call = backend.calls.find(c => c.url.includes('apis.data.go.kr'));
+  assert.match(call.url, /serviceKey=abc%2B%2F%3D%3D&radius=300&cx=127&cy=37\.5&indsLclsCd=I2/);
+  const logs = []; const originalError = console.error; console.error = (...a) => logs.push(a.join(' '));
+  const res = mockRes();
+  try{ await withFetch((u, o) => String(u).includes('apis.data.go.kr') ? Promise.resolve(new Response('<OpenAPI_ServiceResponse><returnReasonCode>22</returnReasonCode></OpenAPI_ServiceResponse>', { status:200 })) : backend.impl(u, o), () => mod(request(), res)); }
+  finally{ console.error = originalError; }
+  assert.equal(res.statusCode, 503); assert.equal(res.body.error, 'UPSTREAM_RATE_LIMITED');
+  assert.doesNotMatch(logs.join(), /abc/);
+});
+
+test('handler: without a public data key the app keeps its stores and nothing is called', async () => {
+  const mod = loadNearby(); delete process.env.DATA_GO_KR_KEY;
+  const backend = nearbyBackend(); const res = mockRes(); const warn = console.warn; console.warn = () => {};
+  try{ await withFetch(backend.impl, () => mod(request(), res)); }finally{ console.warn = warn; process.env.DATA_GO_KR_KEY = ENV.DATA_GO_KR_KEY; }
+  assert.equal(res.statusCode, 200); assert.equal(res.body.reason, 'IMPORT_NOT_CONFIGURED'); assert.equal(backend.calls.length, 0);
 });
 
 test('handler: existing stores are never upserted/overwritten, new ones are insert-only', async () => {
   const mod = loadNearby();
   const existing = [
-    { id:'p1', provider:'kakao', provider_place_id:'K-1', name:'제휴 매장', status:'active', partnership_status:'partnered', latitude:37.5, longitude:127.0, category:'restaurant' },
+    { id:'p1', provider:'sbiz', provider_place_id:'K-1', name:'제휴 매장', status:'active', partnership_status:'partnered', latitude:37.5, longitude:127.0, category:'restaurant' },
     { id:'m1', provider:null, provider_place_id:null, name:'Cafe Moon', status:'active', latitude:37.50001, longitude:127.00001, category:'restaurant', address:'manual addr' }
   ];
-  const backend = nearbyBackend({ existing, places:[kakaoPlace('K-1','다른 이름'), kakaoPlace('K-5','Cafe Moon'), kakaoPlace('K-9','신규 매장',37.501,127.001)] });
+  const backend = nearbyBackend({ existing, places:[place('K-1','다른 이름'), place('K-5','Cafe Moon'), place('K-9','신규 매장',37.501,127.001)] });
   const res = mockRes();
   await withFetch(backend.impl, () => mod(request(), res));
   assert.equal(res.statusCode, 200, JSON.stringify(res.body));
@@ -153,31 +199,31 @@ test('handler: existing stores are never upserted/overwritten, new ones are inse
   assert.equal(release.body.p_synced, true);
 });
 
-test('handler: lock held by another request -> no Kakao call, no writes', async () => {
+test('handler: lock held by another request -> no provider call, no writes', async () => {
   const mod = loadNearby();
-  const backend = nearbyBackend({ lock:{ acquired:false, reason:'LOCKED' }, places:[kakaoPlace('K-9','x')] });
+  const backend = nearbyBackend({ lock:{ acquired:false, reason:'LOCKED' }, places:[place('K-9','x')] });
   const res = mockRes();
   await withFetch(backend.impl, () => mod(request(), res));
   assert.equal(res.body.skipped, true);
   assert.equal(res.body.reason, 'SYNC_IN_PROGRESS');
-  assert.ok(!backend.calls.some(c => c.url.includes('dapi.kakao.com')));
+  assert.ok(!backend.calls.some(c => c.url.includes('apis.data.go.kr')));
   assert.ok(!backend.calls.some(c => c.url.includes('/rest/v1/biteboss_stores') && c.method !== 'GET'));
 });
 
-test('handler: rate limit and missing guard fail closed before Kakao', async () => {
+test('handler: rate limit and missing guard fail closed before the provider', async () => {
   const mod = loadNearby();
   let backend = nearbyBackend({ rate:{ allowed:false, blocked_key:'x' } });
   let res = mockRes();
   await withFetch(backend.impl, () => mod(request(), res));
   assert.equal(res.statusCode, 429);
-  assert.ok(!backend.calls.some(c => c.url.includes('dapi.kakao.com')));
+  assert.ok(!backend.calls.some(c => c.url.includes('apis.data.go.kr')));
 
   backend = nearbyBackend({ missingGuard:true });
   res = mockRes();
   await withFetch(backend.impl, () => mod(request(), res));
   assert.equal(res.statusCode, 503);
   assert.equal(res.body.error, 'IMPORT_GUARD_UNAVAILABLE');
-  assert.ok(!backend.calls.some(c => c.url.includes('dapi.kakao.com')));
+  assert.ok(!backend.calls.some(c => c.url.includes('apis.data.go.kr')));
 });
 
 test('handler: DB error details are not exposed and the lock is released', async () => {
@@ -194,11 +240,11 @@ test('handler: DB error details are not exposed and the lock is released', async
   assert.ok(release && release.body.p_synced === false);
 });
 
-test('handler: Kakao timeout -> 504 and lock released without marking synced', async () => {
+test('handler: provider timeout -> 504 and lock released without marking synced', async () => {
   const mod = loadNearby();
   const backend = nearbyBackend();
   const impl = async (url, options) => {
-    if(String(url).includes('dapi.kakao.com')){
+    if(String(url).includes('apis.data.go.kr')){
       return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name:'AbortError' }))));
     }
     return backend.impl(url, options);
@@ -236,12 +282,12 @@ test('handler: CORS preflight for Capacitor and Origin allow-list', async () => 
 
 test('handler: missing env names are logged, not returned', async () => {
   const mod = loadNearby();
-  const saved = process.env.KAKAO_REST_API_KEY;
-  delete process.env.KAKAO_REST_API_KEY;
+  const saved = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   const res = mockRes();
   const originalError = console.error;
   console.error = () => {};
-  try{ await mod(request(), res); }finally{ console.error = originalError; process.env.KAKAO_REST_API_KEY = saved; }
+  try{ await mod(request(), res); }finally{ console.error = originalError; process.env.SUPABASE_SERVICE_ROLE_KEY = saved; }
   assert.deepEqual(res.body, { error:'SERVER_CONFIG_MISSING' });
 });
 
@@ -489,7 +535,7 @@ test('store SEO metadata injection: canonical, OG, JSON-LD, robots', async () =>
   assert.match(html, /<meta property="og:url" content="https:\/\/biteboss\.dasaft\.com\/store\/my-store" \/>/);
   assert.match(html, /<meta property="og:image" content="https:\/\/cdn\.test\/cover\.jpg" \/>/);
   assert.match(html, /<meta name="robots" content="index,follow" \/>/);
-  assert.match(html, /<title>가게 \$&amp; &lt;\/script&gt;&lt;b&gt; \| BiteBoss<\/title>/, '$& must not be expanded by String.replace');
+  assert.match(html, /<title>가게 \$&amp; &lt;\/script&gt;&lt;b&gt; \| Bite Boss<\/title>/, '$& must not be expanded by String.replace');
   const ld = html.match(/<script type="application\/ld\+json" id="biteboss-store-ld">([\s\S]*?)<\/script>/);
   assert.ok(ld, 'JSON-LD injected');
   assert.doesNotMatch(ld[1], /<\/script/i);
@@ -527,7 +573,7 @@ test('store SEO handler: legacy redirects, slug canonicalization, not-found, DB 
   res = await run({ slug:'My-Store', app:'1' });
   assert.equal(res.statusCode, 308); assert.equal(res.redirectTo, '/store/my-store?app=1');
   res = await run({ slug:'my-store' });
-  assert.equal(res.statusCode, 200); assert.match(res.body, /<title>가게 \| BiteBoss<\/title>/);
+  assert.equal(res.statusCode, 200); assert.match(res.body, /<title>가게 \| Bite Boss<\/title>/);
   rpcs.resolve = null;
   res = await run({ slug:'nope' });
   assert.equal(res.statusCode, 404); assert.match(res.body, /noindex,follow/); assert.match(res.body, /bootstrap\.js/);
@@ -618,9 +664,9 @@ test('CSP restricts scripts without unsafe-inline and no inline scripts remain',
   const vercel = JSON.parse(read('vercel.json'));
   const csp = vercel.headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
   const scriptSrc = csp.split(';').map(s => s.trim()).find(s => s.startsWith('script-src'));
-  assert.equal(scriptSrc, "script-src 'self' https://cdn.jsdelivr.net https://unpkg.com");
+  assert.equal(scriptSrc, "script-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://dapi.kakao.com https://t1.kakaocdn.net");
   for(const directive of ["frame-ancestors 'none'","object-src 'none'","base-uri 'self'","default-src 'self'"]) assert.ok(csp.includes(directive), directive);
-  assert.match(csp, /connect-src[^;]*https:\/\/imumpyumchvctrpmfngr\.supabase\.co[^;]*wss:\/\/imumpyumchvctrpmfngr\.supabase\.co/);
+  assert.match(csp, /connect-src[^;]*https:\/\/gxwdnnrrtjvrphxpeiuq\.supabase\.co[^;]*wss:\/\/gxwdnnrrtjvrphxpeiuq\.supabase\.co/);
   assert.match(csp, /frame-src https:\/\/www\.youtube-nocookie\.com https:\/\/www\.youtube\.com/);
   for(const file of ['index.html','admin.html','store-admin.html','privacy-policy.html','support.html']){
     const html = read(file);

@@ -136,12 +136,12 @@ export function storeMetaFromDetail(detail, slug){
   const name = clean(store.name, 120) || "매장";
   const place = [store.city, store.district].map(v => clean(v, 40)).filter(Boolean).join(" ");
   const description = clean([place, store.category, store.notice].filter(Boolean).join(" · "), 155)
-    || `${name}의 BiteBoss 매장 정보입니다.`;
+    || `${name}의 Bite Boss 매장 정보입니다.`;
   const canonical = canonicalStoreUrl(slug);
   const cover = safeHttpsUrl((photos.find(p => p?.is_cover) || photos[0] || {}).image_url || store.photo_url || "");
   const indexable = String(store.status || "active") === "active" && String(store.partnership_status || "") === "partnered";
   return {
-    title:`${name} | BiteBoss`,
+    title:`${name} | Bite Boss`,
     description,
     canonical,
     cover,
@@ -200,7 +200,7 @@ export function storeBodyHtml(detail, meta){
     + (place || category ? `<p>${esc([place, category].filter(Boolean).join(" · "))}</p>` : "")
     + (rows.length ? `<dl>${rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>` : "")
     + (menu.length ? `<h2>대표 메뉴</h2><ul>${menu.map(item => `<li>${esc(clean(item.name, 80))}${esc(price(item))}${item.is_signature ? " (대표)" : ""}</li>`).join("")}</ul>` : "")
-    + `<p><a href="${esc(meta.canonical)}">BiteBoss에서 ${esc(name)} 보기</a></p>`
+    + `<p><a href="${esc(meta.canonical)}">Bite Boss에서 ${esc(name)} 보기</a></p>`
     + `</section>`;
 }
 

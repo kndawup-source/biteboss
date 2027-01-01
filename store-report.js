@@ -69,7 +69,7 @@
     const now = report.current || {}, before = report.previous || {}, pro = report.pro === true, daily = Array.isArray(report.daily) ? report.daily : [], visits = count(now.visits) || 0;
     const out = [];
     const head = make("header", "rp-head");
-    head.append(make("p", "", "BiteBoss 월별 보고서"), make("h2", "", store.name || "내 매장"), make("span", "", `${month.slice(0, 4)}년 ${Number(month.slice(5))}월${report.complete === true ? "" : " · 진행 중"}`));
+    head.append(make("p", "", "Bite Boss 월별 보고서"), make("h2", "", store.name || "내 매장"), make("span", "", `${month.slice(0, 4)}년 ${Number(month.slice(5))}월${report.complete === true ? "" : " · 진행 중"}`));
     out.push(head);
 
     const base = report.complete === true ? count(before.visits) : count(report.previous_same), change = base === null ? null : visits - base;

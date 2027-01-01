@@ -4,19 +4,19 @@
   <meta charset="utf-8" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <title>매장 관리자 | BiteBoss</title>
-  <link rel="stylesheet" href="./styles.css?v=1.1.4" />
+  <title>매장 관리자 | Bite Boss</title>
+  <link rel="stylesheet" href="./styles.css?v=1.1.5" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
-  <script src="./app-config.js?v=1.1.4"></script>
-  <script src="/vendor/supabase.js?v=1.1.4" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
-  <script src="./supabase.js?v=1.1.4"></script>
-  <script src="/vendor/qrcode.min.js?v=1.1.4" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
-  <link rel="stylesheet" href="./store-admin.css?v=1.1.4" />
+  <script src="./app-config.js?v=1.1.5"></script>
+  <script src="/vendor/supabase.js?v=1.1.5" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+  <script src="./supabase.js?v=1.1.5"></script>
+  <script src="/vendor/qrcode.min.js?v=1.1.5" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="./store-admin.css?v=1.1.5" />
 </head>
 <body class="store-admin-app">
 <div id="storeAuthGate" class="auth-gate">
   <form id="storeLoginForm" class="auth-panel">
-    <span>BiteBoss</span><h1>매장 관리자</h1>
+    <span>Bite Boss</span><h1>매장 관리자</h1>
     <p>발급받은 매장 ID와 6자리 PIN으로 로그인하세요.</p>
     <input class="input" name="store_id" type="text" placeholder="매장 ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
     <input class="input" name="pin" type="password" required inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="숫자 6자리" autocomplete="current-password">
@@ -28,7 +28,7 @@
   </form>
 
   <form id="storeActivationForm" class="auth-panel hidden">
-    <span>BiteBoss</span><h1>매장 활성화</h1>
+    <span>Bite Boss</span><h1>매장 활성화</h1>
     <p>제휴 승인 후 받은 활성화 코드로 매장 관리자 계정을 만듭니다.</p>
     <input class="input" name="activation_code" type="text" placeholder="활성화 코드" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="16" required />
     <input class="input" name="store_id" type="text" placeholder="사용할 ID" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required />
@@ -39,7 +39,7 @@
   </form>
 
   <form id="storePinForm" class="auth-panel hidden">
-    <span>BiteBoss</span><h1>새 비밀번호</h1>
+    <span>Bite Boss</span><h1>새 비밀번호</h1>
     <p id="storePinNote"></p>
     <input class="input" name="current_pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="지금 비밀번호" aria-label="지금 비밀번호" autocomplete="current-password">
     <input class="input" name="new_pin" type="password" required inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="새 비밀번호 숫자 6자리" aria-label="새 비밀번호 숫자 6자리" autocomplete="new-password">
@@ -451,15 +451,15 @@
   <p id="qrPrintNote" role="status"></p>
   <div class="store-action-row qr-print-actions"><button id="qrPrintStart" class="primary-btn" type="button" disabled>인쇄하기</button><button id="qrPrintSave" class="secondary-btn" type="button" disabled>이미지로 저장</button></div>
 </dialog>
-<script src="./error-report.js?v=1.1.4"></script>
-<script src="./dialog.js?v=1.1.4"></script>
-<script src="./store-promo.js?v=1.1.4"></script>
-<script src="./store-profile.js?v=1.1.4"></script>
-<script src="./qr-small.js?v=1.1.4"></script>
-<script src="./store-qr-print.js?v=1.1.4"></script>
-<script src="./store-pass-scan.js?v=1.1.4"></script>
-<script src="./store-staff.js?v=1.1.4"></script>
-<script src="./store-report.js?v=1.1.4"></script>
-<script src="./store-admin.js?v=1.1.4"></script>
+<script src="./error-report.js?v=1.1.5"></script>
+<script src="./dialog.js?v=1.1.5"></script>
+<script src="./store-promo.js?v=1.1.5"></script>
+<script src="./store-profile.js?v=1.1.5"></script>
+<script src="./qr-small.js?v=1.1.5"></script>
+<script src="./store-qr-print.js?v=1.1.5"></script>
+<script src="./store-pass-scan.js?v=1.1.5"></script>
+<script src="./store-staff.js?v=1.1.5"></script>
+<script src="./store-report.js?v=1.1.5"></script>
+<script src="./store-admin.js?v=1.1.5"></script>
 </body>
 </html>

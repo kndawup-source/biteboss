@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.3" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.5" } }
       })
     : null;
 
@@ -1203,7 +1203,7 @@
     box.innerHTML = (logs || []).map(row => {
       const type = String(row.event_type || "");
       const label = logLabel(type);
-      const store = row.biteboss_stores?.name || "BiteBoss";
+      const store = row.biteboss_stores?.name || "Bite Boss";
       const tone = activityTone(type);
       return `
         <article class="admin-activity-row">
@@ -3250,7 +3250,7 @@
     $("#adminPartnerBannerDistance").value = String(banner?.distance_km ?? 5);
     $("#adminPartnerBannerPriority").value = String(banner?.priority ?? 3);
     const defaultCopy = String(store.partnership_status || "") === "partnered"
-      ? "이 매장에서 BiteBoss 혜택을 확인해 보세요."
+      ? "이 매장에서 Bite Boss 혜택을 확인해 보세요."
       : "지금 이 매장을 확인해 보세요.";
     $("#adminPartnerBannerCopy").placeholder = defaultCopy;
     $("#adminPartnerBannerCopy").value = String(banner?.copy || "");
@@ -3784,7 +3784,7 @@
 
   async function runAdminReset(mode, button){
     const phrases = { claims:"RESET CLAIMS", checkins:"RESET VISITS", game:"RESET GAME", factory:"RESET BITEBOSS" };
-    const labels = { claims:"점령 기록", checkins:"방문 기록", game:"게임 기록 전체", factory:"BiteBoss 운영 데이터 전체" };
+    const labels = { claims:"점령 기록", checkins:"방문 기록", game:"게임 기록 전체", factory:"Bite Boss 운영 데이터 전체" };
     const phrase = phrases[mode];
     if(!phrase) return;
     const typed = await prompt(`${labels[mode]}를 초기화합니다. 되돌릴 수 없습니다.\n계속하려면 ${phrase} 를 입력하세요.`);
@@ -4879,7 +4879,7 @@
     showAuthGate();
     const message=String(error?.message || "");
     setText("#adminLoginStatus", message === "NOT_ADMIN"
-      ? "BiteBoss 운영자 권한이 없습니다."
+      ? "Bite Boss 운영자 권한이 없습니다."
       : /supabase|fetch|network|load/i.test(message)
         ? "서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요."
         : "관리자 화면을 준비하지 못했습니다. 잠시 후 다시 시도하세요.");

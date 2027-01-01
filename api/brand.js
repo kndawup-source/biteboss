@@ -37,7 +37,7 @@ function companyFrom(brand){
 
 function manifestFrom(){
   return {
-    name:"BiteBoss", short_name:"BiteBoss", lang:"ko", id:"/", start_url:"/", scope:"/", display:"standalone",
+    name:"Bite Boss", short_name:"Bite Boss", lang:"ko", id:"/", start_url:"/", scope:"/", display:"standalone",
     background_color:"#f1f1f3", theme_color:"#000000", description:"찍고, 점령하고, 보스가 돼.",
     icons:[
       { src:"/brand/icon-192.png", sizes:"192x192", type:"image/png", purpose:"any" },

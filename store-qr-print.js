@@ -54,7 +54,7 @@
     drawQr(ctx, qr, left + pad, top + pad, card - pad * 2);
     text(name, 123, 6, 800, INK);
     text("QR을 찍고 보스에 도전하세요", 130.5, 3.8, 500, "#55555d");
-    text("BiteBoss", 137.5, 3, 700, RED);
+    text("Bite Boss", 137.5, 3, 700, RED);
     ctx.restore();
   }
 
