@@ -26,7 +26,8 @@
     function campaignMatchesPlacement(campaign, placement){
       const value=String(campaign?.placement || "both");
       if(value === "all") return true;
-      if(value === "store_list_bottom") return placement === "store_list" || placement === "takeover_bottom";
+      if(value === "store_list_bottom") return placement === "store_list" || placement === "takeover";
+      if(value === "takeover_bottom") return placement === "takeover";
       if(value === "both") return placement === "home" || placement === "takeover";
       return value === placement;
     }
@@ -62,7 +63,7 @@
     }
 
     function campaignImageForPlacement(campaign, placement){
-      if(placement === "store_list" || placement === "takeover_bottom") return String(campaign?.store_list_image_url || "").trim();
+      if(placement === "store_list" || placement === "takeover") return String(campaign?.store_list_image_url || "").trim();
       return String(campaign?.image_url || "").trim();
     }
 
@@ -164,14 +165,14 @@
       if(!banner || !image || !window.sb) return;
 
       let homeCampaign=activeCampaignFor("home");
-      let takeoverCampaign=activeCampaignFor("takeover");
+      const takeoverCampaign=activeCampaignFor("takeover");
 
       // Legacy fallback until an administrator opens the Ads page once and the
       // public campaign config is synchronized.
       if(!Array.isArray(bridge.config.ad_public_campaigns) || !bridge.config.ad_public_campaigns.length){
         const { data, error } = await sb.rpc("biteboss_active_banner");
         if(error) console.warn("BiteBoss banner:", error);
-        else if(data?.id && data?.image_url){ homeCampaign=data; takeoverCampaign=data; }
+        else if(data?.id && data?.image_url){ homeCampaign=data; }
       }
 
       bridge.activeBanner = homeCampaign;
@@ -269,11 +270,7 @@
         }
       }
       (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
-      // One paid banner at a time: the higher priority wins, and a tie goes to the quieter place at the bottom.
-      const foot=activeCampaignFor("takeover_bottom");
-      const atFoot=Boolean(foot) && (!campaign?.id || Number(foot.sort_order || 0)>=Number(campaign.sort_order || 0));
-      renderTakeoverCampaign(atFoot ? null : campaign);
-      renderTakeoverFoot(atFoot ? foot : null);
+      renderTakeoverFoot(campaign);
     }
 
     // The same banner as in the store list, under the waiting game.
@@ -288,7 +285,7 @@
       if(!markup){ slot.classList.add("hidden"); return; }
       slot.classList.remove("hidden");
       const storeId=String(bridge.takeoverUi?.storeId || ""), link=slot.querySelector("a");
-      const track=type=>trackAdEvent(campaign.id,type,`${bridge.adSessionKey}:takeover-bottom:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover_bottom", creative_id:campaign.creative_id || `primary:${campaign.id}` });
+      const track=type=>trackAdEvent(campaign.id,type,`${bridge.adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
       link?.addEventListener("click",()=>track("click"));
       const image=slot.querySelector("img");
       image.loading="eager";
@@ -299,55 +296,6 @@
     function hideTakeoverAd(){
       renderTakeoverFoot(null);
       (0, bridge.$)("#takeoverPromoSlot")?.classList.add("hidden");
-      const slot=(0, bridge.$)("#takeoverAdSlot");
-      const link=(0, bridge.$)("#takeoverAdLink");
-      const image=(0, bridge.$)("#takeoverAdImage");
-      if(slot) slot.classList.add("hidden");
-      if(link){ link.removeAttribute("href"); link.onclick=null; }
-      if(image){ image.removeAttribute("src"); image.onerror=null; }
-    }
-
-    function renderTakeoverCampaign(campaign){
-      const slot=(0, bridge.$)("#takeoverAdSlot");
-      const link=(0, bridge.$)("#takeoverAdLink");
-      const image=(0, bridge.$)("#takeoverAdImage");
-      const advertiser=(0, bridge.$)("#takeoverAdAdvertiser");
-      const profileImage=(0, bridge.$)("#takeoverAdProfileImage");
-      const profileFallback=(0, bridge.$)("#takeoverAdProfileFallback");
-      if(!slot || !link || !image || !campaign?.id || !campaign?.image_url){
-        hideTakeoverAd();
-        return;
-      }
-
-      const storeId=String(bridge.takeoverUi?.storeId || "");
-      const profile=campaignStoreProfile(campaign);
-      if(profileImage){
-        if(profile.photoUrl){
-          profileImage.src=profile.photoUrl;
-          profileImage.alt=`${profile.storeName} 매장 사진`;
-          profileImage.classList.remove("hidden");
-          if(profileFallback) profileFallback.classList.add("hidden");
-        }else{
-          profileImage.removeAttribute("src");
-          profileImage.classList.add("hidden");
-          if(profileFallback){
-            profileFallback.textContent=Array.from(profile.storeName)[0] || "B";
-            profileFallback.classList.remove("hidden");
-          }
-        }
-      }
-      image.src=String(campaign.image_url);
-      image.alt=campaign.advertiser_name ? `${campaign.advertiser_name} 광고` : "Sponsored";
-      if(advertiser) advertiser.textContent=String(campaign.advertiser_name || "광고");
-      const clickUrl=/^https?:\/\//i.test(String(campaign.click_url || "")) ? String(campaign.click_url) : "";
-      if(clickUrl) link.href=clickUrl; else link.removeAttribute("href");
-      link.onclick=event=>{
-        if(!clickUrl){ event.preventDefault(); return; }
-        trackAdEvent(campaign.id,"click",`${bridge.adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
-      };
-      image.onerror=hideTakeoverAd;
-      slot.classList.remove("hidden");
-      trackAdEvent(campaign.id,"impression",`${bridge.adSessionKey}:takeover:${storeId}`,{ store_id:campaign.target_store_id || storeId, placement:"takeover", creative_id:campaign.creative_id || `primary:${campaign.id}` });
     }
 
     function rememberAdAttribution(campaign, eventType, storeId=""){

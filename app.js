@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.0.99";
+  const BITEBOSS_BUILD = "1.1.1";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -785,7 +785,7 @@
     }
     startNearbyLocationWatch();
     locationConsent.sync();
-    if(["stores","rank"].some(tab => $(`#page-${tab}`)?.classList.contains("active"))) void locationConsent.ask();
+    if($("#page-stores")?.classList.contains("active")) void locationConsent.ask();
 
     // Cleanup is non-critical. Never delay app readiness for maintenance work.
 
@@ -1084,10 +1084,7 @@
       openOrganizationDetail(organizationId);
     };
 
-    $("#rankList")?.addEventListener("click", openCrewProfileFromRank);
-    $("#rankList")?.addEventListener("keydown", openCrewProfileFromRank);
-    $("#myRankSummary")?.addEventListener("click", openCrewProfileFromRank);
-    $("#myRankSummary")?.addEventListener("keydown", openCrewProfileFromRank);
+    ["#rankList", "#myRankSummary", "#crewWar"].forEach(box => ["click", "keydown"].forEach(type => $(box)?.addEventListener(type, openCrewProfileFromRank)));
 
     const openTerritoryStoresFromRank = event => {
       const trigger = event.target.closest("[data-territory-rank]");
@@ -1132,7 +1129,12 @@
       await loadRank();
     };
     $$("[data-rank]").forEach(btn => btn.addEventListener("click", () => showRank(btn.dataset.rank || "players")));
-    $$("[data-crew-view]").forEach(btn => btn.addEventListener("click", () => { crewView = btn.dataset.crewView; void showRank("organizations"); }));
+    $$("[data-crew-view]").forEach(btn => btn.addEventListener("click", async () => {
+      crewView = btn.dataset.crewView;
+      // Only this view needs to know where I am.
+      if(crewView === "local_crew") await locationConsent.ask({ again:true });
+      void showRank("organizations");
+    }));
     const openBattleStore = event => {
       const row = event.target.closest("[data-battle-store]");
       if(!row || (event.type === "keydown" && event.key !== "Enter" && event.key !== " ")) return;
@@ -1331,7 +1333,7 @@
       loadHome();
       loadBanner();
     }
-    if(tab === "stores" || tab === "rank") void locationConsent.ask();
+    if(tab === "stores") void locationConsent.ask();
     if(tab === "stores"){
       const storeList = $("#storeList");
       if(storeList && !storeList.children.length) renderStores();

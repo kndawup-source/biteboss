@@ -185,7 +185,7 @@
         box.innerHTML = `
           <div><h3>주간 크루전</h3><p>이번 주 점령 매장 수 대결</p></div>
           <strong>${days > 1 ? `${days}일 남음` : "오늘 마감"}</strong>
-          ${war.last?.name ? `<p class="crew-war-last"><span>지난주 우승</span><b>${(0, bridge.escapeHtml)(war.last.name)}</b><em>${Number(war.last.score || 0)}곳</em></p>` : ""}`;
+          ${war.last?.name ? `<div class="crew-war-last crew-rank-profile-trigger" data-organization-profile="${(0, bridge.escapeAttr)(war.last.id || "")}" role="button" tabindex="0" aria-label="지난주 우승 ${(0, bridge.escapeAttr)(war.last.name)} 크루 프로필 열기">${(0, bridge.bossAvatarMarkup)(war.last.avatar_url || "", war.last.name, "crew-war-face")}<span><small>지난주 우승</small><b>${(0, bridge.escapeHtml)(war.last.name)}</b></span><strong>${Number(war.last.score || 0)}곳</strong></div>` : ""}`;
         box.classList.remove("hidden");
       }
       const mine = String(bridge.organization?.id || "").trim();
