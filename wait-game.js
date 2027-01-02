@@ -29,6 +29,14 @@
     return LABELS[kind] ? kind : "mole";
   }
 
+  // The pictures a store plays with: its own first, then everyone's. Empty ones fall back to the built-in drawings.
+  function art(config, storeId){
+    let own = config?.wait_game_stores;
+    if(typeof own === "string"){ try{ own = JSON.parse(own); }catch{ own = null; } }
+    const store = own?.[String(storeId || "")] || {}, one = name => String(store[name] || config?.[`wait_game_${name}`] || "").trim();
+    return { character:one("character"), bonus:one("bonus"), bomb:one("bomb") };
+  }
+
   // A picture, an emoji or the built-in drawing: as markup for plates and as a drawing for the canvas games.
   function asset(source, builtIn, look){
     const value = String(source || "").trim(), isPicture = /^(https:|blob:)/.test(value), emoji = value && !isPicture ? value : "";
@@ -536,5 +544,5 @@
     running?.end();
   }
 
-  window.BiteBossWaitGame = Object.freeze({ start, stop, pick, LABELS, CROWN, BOMB });
+  window.BiteBossWaitGame = Object.freeze({ start, stop, pick, art, LABELS, CROWN, BOMB });
 })();

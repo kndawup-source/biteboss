@@ -17,3 +17,14 @@ test('hero banners: every server function the apps call is created by the SQL', 
 test('store collection: a background refresh does not replace the opened set of stores', () => {
   assert.match(read('store-discovery.js'), /if\(keyword \|\| \(0, bridge\.storeCollectionOpen\)\(\)\) return false;/);
 });
+test('wait game: a store\'s own pictures come first, then everyone\'s', () => {
+  const window = {};
+  new Function('window', 'Path2D', read('wait-game.js'))(window, class {});
+  const { art, pick } = window.BiteBossWaitGame;
+  const config = { wait_game_kind:'catch', wait_game_character:'shared', wait_game_bomb:'bomb', wait_game_stores:JSON.stringify({ a:{ character:'own', bonus:'x' } }) };
+  assert.deepEqual(art(config, 'a'), { character:'own', bonus:'x', bomb:'bomb' });
+  assert.deepEqual(art(config, 'b'), { character:'shared', bonus:'', bomb:'bomb' });
+  assert.deepEqual(art(null, 'b'), { character:'', bonus:'', bomb:'' });
+  assert.equal(pick(config, 'a'), 'catch', 'pictures alone keep the default game');
+  assert.match(read('game-capture.js'), /BiteBossWaitGame\.art\(bridge\.config,storeId\)/);
+});

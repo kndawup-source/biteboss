@@ -173,9 +173,8 @@
       const storeId=String(store.id);
       const kind=window.BiteBossWaitGame?.pick(bridge.config,storeId)||"";
       if(kind){
-        const art=key=>String(bridge.config[key]||"").trim();
         const game=window.BiteBossWaitGame?.start((0, bridge.$)("#waitGame"),{
-          kind, character:art("wait_game_character"), bonus:art("wait_game_bonus"), bomb:art("wait_game_bomb"),
+          kind, ...window.BiteBossWaitGame.art(bridge.config,storeId),
           onScore:score=>void saveWaitGameScore(storeId,kind,score,game)
         });
         if(game) void Promise.resolve(sb.rpc("biteboss_wait_game_top_v1033",{p_store_id:storeId,p_game:kind})).then(({data,error})=>{ if(!error) game.setTop(withFace(data)); }).catch(()=>{});
