@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>Bite Boss Admin</title>
-<link href="./styles.css?v=1.1.9" rel="stylesheet"/>
-<link href="./admin.css?v=1.1.9" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.1.9" rel="stylesheet"/>
+<link href="./styles.css?v=1.1.10" rel="stylesheet"/>
+<link href="./admin.css?v=1.1.10" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.1.10" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.1.9"></script>
-<script src="/vendor/supabase.js?v=1.1.9" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.1.10"></script>
+<script src="/vendor/supabase.js?v=1.1.10" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -782,7 +782,7 @@
 <section class="admin-edit-section hidden" data-edit="game" id="adminStoreGameSection">
 <div class="section-head"><h3>점령 대기 게임</h3><span>이 매장만 다르게</span></div>
 <form class="store-game-form" id="adminStoreGameForm"><label>게임<select class="input" id="adminStoreGame"><option value="">기본 게임</option><option value="mole">두더지 잡기</option><option value="stack">버거 쌓기</option><option value="catch">음식 받기</option><option value="timing">타이밍 맞추기</option><option value="runner">포크 넘기</option><option value="off">게임 없음</option></select></label>
-<div class="game-art-row"><fieldset class="game-art is-art" id="adminStoreGameCharacter"><legend>캐릭터</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>모든 게임</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset><fieldset class="game-art is-art" id="adminStoreGameBonus"><legend>보너스</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>3점</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset><fieldset class="game-art is-art" id="adminStoreGameBomb"><legend>폭탄</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>피할 것</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset></div>
+<div class="game-art-row"><div role="group" aria-label="캐릭터 이미지" class="game-art is-art" id="adminStoreGameCharacter"><strong>캐릭터</strong><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>모든 게임</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></div><div role="group" aria-label="보너스 이미지" class="game-art is-art" id="adminStoreGameBonus"><strong>보너스</strong><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>3점</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></div><div role="group" aria-label="폭탄 이미지" class="game-art is-art" id="adminStoreGameBomb"><strong>폭탄</strong><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>피할 것</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></div></div>
 <div class="admin-form-actions"><button class="primary-btn" type="submit">저장</button><button class="secondary-btn" id="adminStoreGameTry" type="button">해보기</button></div></form>
 <div class="wait-game-demo" hidden="" id="adminStoreGameDemo"><div class="wait-game-demo-head"><strong id="adminStoreGameDemoName"></strong><b class="wait-game-points"></b></div><div class="wait-game" hidden="" id="adminStoreGameDemoStage"></div></div>
 <p aria-live="polite" class="asset-status" id="adminStoreGameStatus"></p>
@@ -851,23 +851,23 @@
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.1.9"></script>
-<script src="./store-promo.js?v=1.1.9"></script>
-<script src="./store-profile.js?v=1.1.9"></script>
-<script src="./wait-game.js?v=1.1.9"></script>
-<script src="./admin-issues.js?v=1.1.9"></script>
-<script src="./admin-sheriff.js?v=1.1.9"></script>
-<script src="./admin-hunter.js?v=1.1.9"></script>
-<script src="./admin-banners.js?v=1.1.9"></script>
-<script src="./admin-inquiries.js?v=1.1.9"></script>
-<script src="./partner-page.js?v=1.1.9"></script>
-<script src="./admin-partner-page.js?v=1.1.9"></script>
-<script src="./admin-store-account.js?v=1.1.9"></script>
-<script src="./store-game.js?v=1.1.9"></script>
-<script src="./admin-store-editor.js?v=1.1.9"></script>
-<script src="./admin-app.config.js?v=1.1.9"></script>
-<script src="./admin-layout.js?v=1.1.9"></script>
-<script src="./admin-brand.js?v=1.1.9"></script>
-<script src="./admin.js?v=1.1.9"></script>
+<script src="./dialog.js?v=1.1.10"></script>
+<script src="./store-promo.js?v=1.1.10"></script>
+<script src="./store-profile.js?v=1.1.10"></script>
+<script src="./wait-game.js?v=1.1.10"></script>
+<script src="./admin-issues.js?v=1.1.10"></script>
+<script src="./admin-sheriff.js?v=1.1.10"></script>
+<script src="./admin-hunter.js?v=1.1.10"></script>
+<script src="./admin-banners.js?v=1.1.10"></script>
+<script src="./admin-inquiries.js?v=1.1.10"></script>
+<script src="./partner-page.js?v=1.1.10"></script>
+<script src="./admin-partner-page.js?v=1.1.10"></script>
+<script src="./admin-store-account.js?v=1.1.10"></script>
+<script src="./store-game.js?v=1.1.10"></script>
+<script src="./admin-store-editor.js?v=1.1.10"></script>
+<script src="./admin-app.config.js?v=1.1.10"></script>
+<script src="./admin-layout.js?v=1.1.10"></script>
+<script src="./admin-brand.js?v=1.1.10"></script>
+<script src="./admin.js?v=1.1.10"></script>
 </body>
 </html>
