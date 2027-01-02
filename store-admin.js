@@ -21,11 +21,11 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-store-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.1.5" } }
+        global:{ headers:{ "x-client-info":"biteboss-store-admin-web/1.1.9" } }
       })
     : null;
 
-  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.1.5");
+  if(storeSb) window.BiteBossErrors?.attach(storeSb, "매장 1.1.9");
 
   let session = null;
   let storeAccount = null;
@@ -351,12 +351,15 @@
     page.classList.add("active");
     if(name === "comments") void loadStoreCommentAdmin(commentAdminPage);
     if(name === "promo") mountStorePromo();
+    else BiteBossStoreGame.close();
     const target = item ? page.querySelector(`[data-info="${item}"]`) : null;
     if(target){ target.open = true; target.scrollIntoView({ block:"center" }); return; }
     window.scrollTo({ top:0, behavior:"smooth" });
   }
   function mountStorePromo(){
-    if(currentStore) BiteBossStorePromo.mount($("#storePromoEditor"), { client:storeSb, storeId:currentStore.id });
+    if(!currentStore) return;
+    BiteBossStorePromo.mount($("#storePromoEditor"), { client:storeSb, storeId:currentStore.id });
+    void BiteBossStoreGame.mount($("#storeGameEditor"), { client:storeSb, storeId:currentStore.id, pro:String(currentStorePlan?.plan || "") === "pro" });
   }
   function bindNav(){
     $$(".store-admin-nav").forEach(btn => {

@@ -1,5 +1,5 @@
 /* 모든 앱이 함께 쓰는 어드민 틀 */
-.admin-app .admin-nav-label,.admin-app .admin-nav-divider{display:none}
+.admin-app .admin-nav-label{display:none}
 .admin-app .admin-primary-nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 12px}
 .admin-app .admin-primary-nav::-webkit-scrollbar{display:none}
 .admin-app .admin-primary-nav-btn{flex:1 0 auto;min-width:56px;padding:0 10px;font-size:14px;font-weight:700}
@@ -12,11 +12,14 @@
   .admin-app .admin-side{display:flex;flex-direction:column;overflow:hidden}
   .admin-app .admin-primary-nav{display:none}
   .admin-app .admin-side .admin-secondary-nav{flex:1 1 0;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:10px 12px 12px;overflow-y:auto;border:0}
-  .admin-app .admin-nav-label{display:block;margin:9px 10px 2px;color:#73737c;font-size:12px;font-weight:600}
-  .admin-app .admin-nav-label:first-child{margin-top:0}
-  .admin-app .admin-nav-divider{display:block;margin:10px 10px 0;padding-top:10px;border-top:1px solid #e7e7ea;color:#111;font-size:12px;font-weight:700}
-  .admin-app .admin-nav-divider + .admin-nav-label{margin-top:4px}
-  .admin-app .admin-section-nav,.admin-app .admin-section-nav.hidden{display:block!important;width:100%;min-height:30px;padding:0 10px;border-radius:9px;text-align:left}
+  .admin-app .admin-nav-label{display:flex;align-items:center;justify-content:space-between;flex:none;width:100%;min-height:40px;padding:0 12px;border-radius:12px;color:#55555b;font-size:15px;font-weight:600;text-align:left}
+  .admin-app .admin-nav-label:hover{background:#f4f4f6}
+  .admin-app .admin-nav-label.active{color:#111;font-weight:700}
+  .admin-app .admin-nav-label.is-single.active{background:#f1f1ef}
+  .admin-app .admin-nav-label:not(.is-single)::after{content:"";width:7px;height:7px;margin-right:3px;border:solid #a0a0a8;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .15s}
+  .admin-app .admin-nav-label.active:not(.is-single)::after{transform:rotate(45deg)}
+  .admin-app .admin-section-nav{display:block;width:100%;text-align:left}
+  .admin-app .admin-section-nav.hidden,.admin-app .admin-section-nav.is-single{display:none!important}
   .admin-app .admin-section-nav.role-hidden,.admin-app .admin-nav-label.role-hidden{display:none!important}
   .admin-app .admin-section-nav:hover{background:#f4f4f6}
   .admin-app .admin-section-nav.active{background:#111;color:#fff}
@@ -79,7 +82,6 @@ body.admin-app .admin-role{font-size:13px;font-weight:400;color:var(--console-di
   body.admin-app .admin-side .admin-mobile-head{height:72px;padding:0 22px}
   body.admin-app .admin-section-nav{min-height:36px;border-radius:12px;font-size:14px;font-weight:500}
   body.admin-app .admin-section-nav.active{background:var(--console-soft);color:#111;font-weight:700}
-  body.admin-app .admin-nav-label{color:#8a8a92;font-weight:500}
 }
 /* 제목 */
 body.admin-app #adminApp .admin-main{padding-top:24px}
@@ -149,7 +151,7 @@ body.admin-app #adminApp .admin-maintenance-row strong{font-size:15px;font-weigh
 body.admin-app #adminApp .admin-maintenance-row p{font-size:13px}
 body.admin-app #adminApp .admin-store-row,body.admin-app #adminApp .admin-qr-row,body.admin-app #adminApp #qrList>*,body.admin-app #adminApp #adminStoreList>*{padding-left:0!important;padding-right:0!important}
 @media(max-width:560px){body.admin-app #adminApp .admin-section-title-row:has(.admin-ad-toolbar){flex-direction:column;align-items:stretch;gap:12px}body.admin-app #adminApp .admin-section-title-row .admin-ad-toolbar{width:100%}}
-@media(min-width:900px){body.admin-app .admin-side .admin-secondary-nav .admin-section-nav,body.admin-app .admin-side .admin-secondary-nav .admin-section-nav.hidden{min-height:30px;height:30px;flex:none}}
+@media(min-width:900px){body.admin-app .admin-side .admin-secondary-nav .admin-section-nav{min-height:36px;height:36px;padding:0 12px 0 26px;flex:none}}
 body.admin-app #adminApp .admin-ad-chart-panel~* article,body.admin-app #adminApp .admin-ad-funnel>*{border:0;border-radius:16px;background:var(--console-soft)}
 body.admin-app #adminApp :is(.admin-store-actions,.store-more) :is(button,a,summary){min-height:40px;height:40px;background:var(--console-soft)}
 .admin-app .auth-panel{padding:28px 20px;border-radius:24px;background:#fff;box-shadow:none}
@@ -251,3 +253,31 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .store-account-issued dd{margin:0;overflow-wrap:anywhere;font-size:17px;font-weight:700;user-select:all;-webkit-user-select:all}
 .store-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .store-account-actions>*{display:flex;align-items:center;justify-content:center;min-height:48px}
+
+/* 나눠 보기: 닫힌 부분은 화면에서 뺀다 */
+body.admin-app [data-shut]{display:none!important}
+.admin-dashboard-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:#e9e9e7;margin:0 0 12px}
+.admin-dashboard-tabs button{flex:1;min-height:44px;border-radius:12px;color:#60606a;font-size:14px;font-weight:600}
+.admin-dashboard-tabs button.active{background:#fff;color:#111;font-weight:700}
+.admin-dashboard-tabs button[hidden]{display:none}
+/* 매장 수정: 목록에서 하나씩 연다 */
+.admin-editor-menu{display:grid;gap:20px}
+.admin-editor-menu[hidden]{display:none}
+.admin-editor-menu h3{margin:0 0 8px 4px;color:#68686e;font-size:13px;font-weight:600}
+.admin-editor-menu section>div{border-radius:20px;background:#fff;overflow:hidden}
+.admin-editor-menu button{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:54px;padding:0 42px 0 18px;text-align:left;font-size:16px;font-weight:600}
+.admin-editor-menu button+button{border-top:1px solid #f0f0ee}
+.admin-editor-menu button:hover{background:#fafaf9}
+.admin-editor-menu button::after{content:"";position:absolute;right:20px;top:50%;width:8px;height:8px;margin-top:-5px;border:solid #b0b0b6;border-width:1.8px 1.8px 0 0;transform:rotate(45deg)}
+.admin-editor-menu em{overflow:hidden;color:#68686e;font-size:14px;font-style:normal;font-weight:400;text-overflow:ellipsis;white-space:nowrap}
+.admin-editor-menu span{flex:none}
+.admin-editor-menu .is-danger{color:#d72f38}
+.admin-editor-back{flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0 -6px 0 -12px}
+.admin-editor-back[hidden]{display:none}
+.admin-editor-back svg{width:24px;height:24px;fill:none;stroke:#111;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.admin-app .admin-editor .admin-editor-head{display:flex;justify-content:flex-start;align-items:center}
+body.admin-app .admin-editor .admin-editor-head>div{flex:1;min-width:0}
+.edit-part{display:contents}
+/* 제목은 위에 이미 있으므로 본문에서 되풀이하지 않는다 */
+body.admin-app .admin-editor .admin-edit-section>.section-head:not(:has(.store-plan-badge)),body.admin-app .admin-editor .admin-edit-section>.section-head :is(h3,p),body.admin-app .admin-editor .admin-edit-section>.biz-heading>div{display:none}
+body.admin-app .admin-editor .admin-edit-section>.biz-heading{justify-content:flex-end}

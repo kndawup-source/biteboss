@@ -7,12 +7,12 @@
 <meta content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="yes" name="mobile-web-app-capable"/>
 <title>Bite Boss Admin</title>
-<link href="./styles.css?v=1.1.8" rel="stylesheet"/>
-<link href="./admin.css?v=1.1.8" rel="stylesheet"/>
-<link href="./admin-layout.css?v=1.1.8" rel="stylesheet"/>
+<link href="./styles.css?v=1.1.9" rel="stylesheet"/>
+<link href="./admin.css?v=1.1.9" rel="stylesheet"/>
+<link href="./admin-layout.css?v=1.1.9" rel="stylesheet"/>
 <link rel="icon" type="image/png" href="/brand/icon-192.png"/>
-<script src="./app-config.js?v=1.1.8"></script>
-<script src="/vendor/supabase.js?v=1.1.8" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+<script src="./app-config.js?v=1.1.9"></script>
+<script src="/vendor/supabase.js?v=1.1.9" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 </head>
 <body class="admin-app">
 <div class="auth-gate" id="adminAuthGate">
@@ -49,7 +49,8 @@
 <div><span>활성 매장</span><strong id="statStores">0</strong></div>
 <div><span>차단/이상</span><strong id="statSuspicious">0</strong></div>
 </section></section>
-<section id="businessDashboard" class="admin-section-card admin-dashboard-section hidden" aria-labelledby="businessDashboardTitle">
+<div class="admin-dashboard-tabs" id="adminDashboardTabs" role="group" aria-label="현황 나눠 보기"><button type="button" data-dash="business">사업</button><button type="button" data-dash="use">이용</button><button type="button" data-dash="access">접속</button><button type="button" data-dash="recent">최근 활동</button></div>
+<section id="businessDashboard" class="admin-section-card admin-dashboard-section hidden" data-dash-part="business" aria-labelledby="businessDashboardTitle">
 <header class="bb-biz-header"><h3 id="businessDashboardTitle">사업 현황</h3><div class="bb-month"><label for="businessMonth">청구월</label><input id="businessMonth" class="input" type="month" min="2000-01" max="2100-12"><button id="businessRefresh" class="secondary-btn" type="button">새로고침</button></div></header>
 <p id="businessStatus" aria-live="polite" class="field-help">조회 전</p>
 <div class="bb-biz-top">
@@ -60,7 +61,7 @@
 <div class="bb-biz-top bb-lower"><section class="bb-store-summary"><h4>매장 현황 <small>오늘 기준</small></h4><div class="business-metrics bb-store-main"><div><span>제휴 매장</span><strong id="biz-partnered">—</strong></div><div><span>전체 매장</span><strong id="biz-stores">—</strong></div><div><span>활성 매장</span><strong id="biz-active">—</strong></div></div><div class="bb-progress bb-store-progress" role="img" aria-label="제휴 비율 미확인"><div id="bizPartnerBar"></div></div><p id="bizPartnerCaption" class="bb-progress-caption"></p></section><section class="bb-expiry-summary"><h4>계약 만료 예정 <small>오늘 기준</small></h4><div class="business-metrics bb-contract-pair"><div><span>7일 이내</span><strong id="biz-due7">—</strong></div><div><span>30일 이내</span><strong id="biz-due30">—</strong></div></div><div id="businessExpiry" class="business-rows"></div></section></div>
 <section class="bb-detail-section bb-report-section"><h4>최근 6개월 청구·수납 <small>선택월 포함</small></h4><div id="businessTrend" class="bb-report-content"></div></section><section class="bb-detail-section bb-report-section"><h4>선택월 미수금 매장</h4><div id="businessUnpaid" class="bb-report-content"></div></section>
 <section class="bb-detail-section bb-report-section"><h4>제휴 매장 성과 <small>최근 30일 · 회원 조회 계정·일 상위 30곳</small></h4><div id="businessActivity" class="bb-report-content"></div><p class="field-help">조회 및 혜택 확인 지표이며 실제 방문이나 매출이 아닙니다.</p></section><details class="biz-details"><summary>집계 기준 및 시스템 상태</summary><p class="field-help" id="businessNote"></p><p class="field-help" id="businessRetention"></p></details></section>
-<section class="admin-section-card admin-dashboard-section admin-performance-inline">
+<section class="admin-section-card admin-dashboard-section admin-performance-inline" data-dash-part="use">
 <div class="section-head"><h3>성과</h3><span>기간별 사용자 행동 · 제휴 효과</span></div>
 <section aria-label="성과 기간 설정" class="analytics-toolbar admin-section-card">
 <div class="analytics-presets" id="analyticsPresets">
@@ -111,7 +112,7 @@
 </article>
 </section>
 </section>
-<section class="admin-section-card admin-dashboard-section admin-access-section" aria-labelledby="accessOverviewTitle">
+<section class="admin-section-card admin-dashboard-section admin-access-section" data-dash-part="access" aria-labelledby="accessOverviewTitle">
 <div class="admin-section-title admin-section-title-row">
 <div><h3 id="accessOverviewTitle">접속 현황</h3><p>게스트를 포함한 전체 방문과 회원 접속을 국가·지역·기기·등급별로 확인합니다.</p></div>
 <span class="admin-data-note">익명 세션 기준 · 현재 접속 5분</span>
@@ -167,7 +168,7 @@
 </div>
 <div class="admin-access-recent" id="accessRecentList"><div class="analytics-loading">불러오는 중…</div></div>
 </section>
-<section class="ops-recent admin-dashboard-section admin-section-card">
+<section class="ops-recent admin-dashboard-section admin-section-card" data-dash-part="recent">
 <div class="section-head"><h3>최근 활동</h3><span>서비스 이벤트</span></div>
 <div class="admin-activity-list" id="adminLogs"></div>
 </section>
@@ -328,6 +329,47 @@
 <section class="admin-page" id="admin-hunter">
 <div class="admin-page-head"><div><h2>헌터</h2></div></div><div class="admin-page-body" id="adminHunterRoot"></div>
 </section>
+<section class="admin-page" id="admin-waitgame">
+<div class="admin-page-head"><div><h2>대기 게임</h2><p>점령을 기다리는 30초 동안 하는 게임입니다.</p></div></div><div class="admin-page-body"><section class="admin-section-card">
+<div class="admin-setting-block">
+<form class="form-grid" id="waitGameForm">
+<label>게임<select class="input" id="waitGameEnabled"><option value="true">ON</option><option value="false">OFF</option></select></label>
+<label>기본 게임<select class="input" id="waitGameKind"><option value="mole">두더지 잡기</option><option value="stack">버거 쌓기</option><option value="catch">음식 받기</option><option value="timing">타이밍 맞추기</option><option value="runner">포크 넘기</option></select></label>
+<div class="wide wait-game-try"><button class="secondary-btn" id="waitGameTry" type="button">이 설정으로 해보기</button>
+<div class="wait-game-demo" hidden="" id="waitGameDemo"><div class="wait-game-demo-head"><strong id="waitGameDemoName"></strong><b class="wait-game-points"></b></div><div class="wait-game" hidden="" id="waitGameDemoStage"></div></div></div>
+<fieldset class="guide-mark-field wide is-art" id="waitGameCharacter"><legend>캐릭터 이미지</legend>
+<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
+<div class="guide-mark-inputs">
+<p class="field-help">다섯 게임에 모두 나옵니다. 배경이 투명한 PNG가 가장 깔끔합니다.</p>
+<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: 🍔"/></label>
+<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="🍔" type="button">🍔</button><button data-mark-pick="🍕" type="button">🍕</button><button data-mark-pick="🐶" type="button">🐶</button><button data-mark-pick="🐱" type="button">🐱</button><button data-mark-pick="🦖" type="button">🦖</button><button data-mark-pick="🏃" type="button">🏃</button></div>
+<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
+<button class="text-btn" data-mark-reset="" type="button">기본 왕관으로</button>
+</div></fieldset>
+<fieldset class="guide-mark-field wide is-art" id="waitGameBonus"><legend>보너스 이미지</legend>
+<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
+<div class="guide-mark-inputs">
+<p class="field-help">3점짜리입니다. 두더지 잡기와 음식 받기에 나옵니다. 비워 두면 빨간 원 안에 캐릭터가 나옵니다.</p>
+<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: ⭐️"/></label>
+<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="⭐️" type="button">⭐️</button><button data-mark-pick="💎" type="button">💎</button><button data-mark-pick="👑" type="button">👑</button><button data-mark-pick="🏆" type="button">🏆</button><button data-mark-pick="🎁" type="button">🎁</button><button data-mark-pick="🍰" type="button">🍰</button></div>
+<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
+<button class="text-btn" data-mark-reset="" type="button">기본으로</button>
+</div></fieldset>
+<fieldset class="guide-mark-field wide is-art" id="waitGameBomb"><legend>폭탄 이미지</legend>
+<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
+<div class="guide-mark-inputs">
+<p class="field-help">누르거나 받으면 2점이 깎입니다. 두더지 잡기와 음식 받기에 나옵니다.</p>
+<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: 💣"/></label>
+<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="💣" type="button">💣</button><button data-mark-pick="🌶️" type="button">🌶️</button><button data-mark-pick="👻" type="button">👻</button><button data-mark-pick="🧨" type="button">🧨</button><button data-mark-pick="🔥" type="button">🔥</button><button data-mark-pick="💀" type="button">💀</button></div>
+<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
+<button class="text-btn" data-mark-reset="" type="button">기본 폭탄으로</button>
+</div></fieldset>
+<button class="primary-btn wide" type="submit">게임 설정 저장</button>
+</form>
+<p aria-live="polite" class="asset-status" id="waitGameStatus"></p>
+<div class="wait-game-stores" id="waitGameStores"></div></div>
+</section></div>
+</section>
 <section class="admin-page" id="admin-sheriff">
 <div class="admin-page-head"><div><h2>가드</h2></div></div><div class="admin-page-body" id="adminSheriffRoot"></div>
 </section>
@@ -384,43 +426,7 @@
 <button class="primary-btn wide" type="submit">앱 공지 저장</button>
 </form>
 <p class="asset-status" id="firstCaptureGuideStatus"></p></div>
-<div class="admin-setting-block"><div class="admin-setting-head"><h3>점령 대기 게임</h3><p class="admin-helper">점령을 기다리는 30초 동안 하는 게임입니다. 매장마다 게임과 이미지를 다르게 하려면 매장 관리의 매장 수정에서 정하세요.</p></div>
-<form class="form-grid" id="waitGameForm">
-<label>게임<select class="input" id="waitGameEnabled"><option value="true">ON</option><option value="false">OFF</option></select></label>
-<label>기본 게임<select class="input" id="waitGameKind"><option value="mole">두더지 잡기</option><option value="stack">버거 쌓기</option><option value="catch">음식 받기</option><option value="timing">타이밍 맞추기</option><option value="runner">포크 넘기</option></select></label>
-<div class="wide wait-game-try"><button class="secondary-btn" id="waitGameTry" type="button">이 설정으로 해보기</button>
-<div class="wait-game-demo" hidden="" id="waitGameDemo"><div class="wait-game-demo-head"><strong id="waitGameDemoName"></strong><b class="wait-game-points"></b></div><div class="wait-game" hidden="" id="waitGameDemoStage"></div></div></div>
-<fieldset class="guide-mark-field wide is-art" id="waitGameCharacter"><legend>캐릭터 이미지</legend>
-<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
-<div class="guide-mark-inputs">
-<p class="field-help">다섯 게임에 모두 나옵니다. 배경이 투명한 PNG가 가장 깔끔합니다.</p>
-<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: 🍔"/></label>
-<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="🍔" type="button">🍔</button><button data-mark-pick="🍕" type="button">🍕</button><button data-mark-pick="🐶" type="button">🐶</button><button data-mark-pick="🐱" type="button">🐱</button><button data-mark-pick="🦖" type="button">🦖</button><button data-mark-pick="🏃" type="button">🏃</button></div>
-<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
-<button class="text-btn" data-mark-reset="" type="button">기본 왕관으로</button>
-</div></fieldset>
-<fieldset class="guide-mark-field wide is-art" id="waitGameBonus"><legend>보너스 이미지</legend>
-<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
-<div class="guide-mark-inputs">
-<p class="field-help">3점짜리입니다. 두더지 잡기와 음식 받기에 나옵니다. 비워 두면 빨간 원 안에 캐릭터가 나옵니다.</p>
-<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: ⭐️"/></label>
-<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="⭐️" type="button">⭐️</button><button data-mark-pick="💎" type="button">💎</button><button data-mark-pick="👑" type="button">👑</button><button data-mark-pick="🏆" type="button">🏆</button><button data-mark-pick="🎁" type="button">🎁</button><button data-mark-pick="🍰" type="button">🍰</button></div>
-<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
-<button class="text-btn" data-mark-reset="" type="button">기본으로</button>
-</div></fieldset>
-<fieldset class="guide-mark-field wide is-art" id="waitGameBomb"><legend>폭탄 이미지</legend>
-<span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span>
-<div class="guide-mark-inputs">
-<p class="field-help">누르거나 받으면 2점이 깎입니다. 두더지 잡기와 음식 받기에 나옵니다.</p>
-<label>이모지<input autocomplete="off" class="input" data-mark-emoji="" maxlength="20" placeholder="예: 💣"/></label>
-<div aria-label="자주 쓰는 이모지" class="guide-mark-picks" role="group"><button data-mark-pick="💣" type="button">💣</button><button data-mark-pick="🌶️" type="button">🌶️</button><button data-mark-pick="👻" type="button">👻</button><button data-mark-pick="🧨" type="button">🧨</button><button data-mark-pick="🔥" type="button">🔥</button><button data-mark-pick="💀" type="button">💀</button></div>
-<label>사진으로 넣기<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label>
-<button class="text-btn" data-mark-reset="" type="button">기본 폭탄으로</button>
-</div></fieldset>
-<button class="primary-btn wide" type="submit">게임 설정 저장</button>
-</form>
-<p aria-live="polite" class="asset-status" id="waitGameStatus"></p>
-<div class="wait-game-stores" id="waitGameStores"></div></div>
+
 </section>
 </div></section>
 <section class="admin-page" id="admin-ad-performance">
@@ -458,7 +464,7 @@
 <div class="admin-page-head"><div><h2>메인 배너</h2></div></div><div class="admin-page-body" id="adminBannersRoot"></div>
 </section>
 <section class="admin-page" id="admin-ads">
-<div class="admin-page-head"><div><h2>광고 관리</h2></div></div><div class="admin-page-body">
+<div class="admin-page-head"><div><h2>광고 캠페인</h2></div></div><div class="admin-page-body">
 <section class="admin-section-card admin-ad-campaigns-section">
 <div class="admin-section-title admin-section-title-row"><div><h3>캠페인</h3></div><div class="admin-ad-toolbar"><input class="input" id="adCampaignSearch" type="search" placeholder="캠페인 · 광고주 검색" aria-label="광고 캠페인 검색"/></div></div>
 <div class="admin-ad-list" id="adCampaignList"></div>
@@ -554,15 +560,16 @@
 <div class="admin-editor-backdrop" data-close-store-editor=""></div>
 <section aria-labelledby="adminStoreEditorTitle" aria-modal="true" class="admin-editor-panel" role="dialog">
 <header class="admin-editor-head">
-<div><span>매장 수정</span><h2 id="adminStoreEditorTitle">매장</h2><p id="adminStoreEditorMeta"></p></div>
+<button class="admin-editor-back" hidden="" id="adminStoreEditorBack" type="button" aria-label="목록으로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button><div><span>매장 수정</span><h2 id="adminStoreEditorTitle">매장</h2><p id="adminStoreEditorMeta"></p></div>
 <button aria-label="닫기" class="x-btn admin-editor-close" data-close-store-editor="" type="button">×</button>
 </header>
 <div class="admin-editor-loading" id="adminStoreEditorLoading">불러오는 중…</div>
 <div class="hidden" id="adminStoreEditorBody">
-<section class="admin-edit-section">
+<nav aria-label="매장 수정 항목" class="admin-editor-menu" id="adminStoreEditorMenu"></nav>
+<section class="admin-edit-section" data-edit="info hours contact">
 <div class="section-head"><h3>기본 정보</h3></div>
 <form class="form-grid admin-form compact-admin-form" id="adminStoreEditForm">
-<label>매장명<input class="input" name="name" required=""/></label>
+<div class="edit-part" data-part="info"><label>매장명<input class="input" name="name" required=""/></label>
 <label>브랜드명<input class="input" name="brand_name"/></label>
 <label>카테고리<select class="input" name="category"><option value="restaurant">식당</option><option value="cafe">카페</option><option value="dessert">디저트</option><option value="bakery">베이커리</option><option value="fastfood">패스트푸드</option><option value="pub">펍</option></select></label>
 <label>상태<select class="input" name="status"><option value="active">활성</option><option value="inactive">비활성</option></select></label>
@@ -571,7 +578,7 @@
 <label class="wide">주소<input class="input" name="address"/></label>
 <label>위도<input class="input" name="latitude" required="" step="any" type="number"/></label>
 <label>경도<input class="input" name="longitude" required="" step="any" type="number"/></label>
-<input name="hours" type="hidden"/>
+</div><div class="edit-part" data-part="hours"><input name="hours" type="hidden"/>
 <label>영업 시작<select class="input" name="hours_open"><option value="">선택</option><option value="00:00">00:00</option>
 <option value="00:30">00:30</option>
 <option value="01:00">01:00</option>
@@ -672,18 +679,18 @@
 <label>브레이크 종료<select class="input" name="break_end"><option value="">선택</option><option value="00:00">00:00</option><option value="00:30">00:30</option><option value="01:00">01:00</option><option value="01:30">01:30</option><option value="02:00">02:00</option><option value="02:30">02:30</option><option value="03:00">03:00</option><option value="03:30">03:30</option><option value="04:00">04:00</option><option value="04:30">04:30</option><option value="05:00">05:00</option><option value="05:30">05:30</option><option value="06:00">06:00</option><option value="06:30">06:30</option><option value="07:00">07:00</option><option value="07:30">07:30</option><option value="08:00">08:00</option><option value="08:30">08:30</option><option value="09:00">09:00</option><option value="09:30">09:30</option><option value="10:00">10:00</option><option value="10:30">10:30</option><option value="11:00">11:00</option><option value="11:30">11:30</option><option value="12:00">12:00</option><option value="12:30">12:30</option><option value="13:00">13:00</option><option value="13:30">13:30</option><option value="14:00">14:00</option><option value="14:30">14:30</option><option value="15:00">15:00</option><option value="15:30">15:30</option><option value="16:00">16:00</option><option value="16:30">16:30</option><option value="17:00">17:00</option><option value="17:30">17:30</option><option value="18:00">18:00</option><option value="18:30">18:30</option><option value="19:00">19:00</option><option value="19:30">19:30</option><option value="20:00">20:00</option><option value="20:30">20:30</option><option value="21:00">21:00</option><option value="21:30">21:30</option><option value="22:00">22:00</option><option value="22:30">22:30</option><option value="23:00">23:00</option><option value="23:30">23:30</option></select></label>
 <label class="wide store-hours-all-day"><input type="checkbox" name="open_24h" value="1"/><span>24시간 영업</span></label>
 <div class="wide store-closed-days-field"><span>정기 휴무</span><div class="store-day-toggles" role="group" aria-label="정기 휴무 요일"><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="mon"/><span>월</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="tue"/><span>화</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="wed"/><span>수</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="thu"/><span>목</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="fri"/><span>금</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="sat"/><span>토</span></label><label class="store-day-toggle"><input type="checkbox" name="closed_days" value="sun"/><span>일</span></label></div></div>
-<label>전화번호<input class="input" name="phone"/></label>
+</div><div class="edit-part" data-part="contact"><label>전화번호<input class="input" name="phone"/></label>
 <label>웹사이트<input class="input" name="website_url" type="url" inputmode="url" placeholder="https://"/></label>
 <label>Instagram<input class="input" name="instagram_url" type="url" inputmode="url" placeholder="https://instagram.com/..."/></label>
 <label>YouTube<input class="input" name="youtube_url" type="url" inputmode="url" placeholder="https://youtube.com/@..."/></label>
 <label>TikTok<input class="input" name="tiktok_url" type="url" inputmode="url" placeholder="https://tiktok.com/@..."/></label>
 <label>네이버 블로그<input class="input" name="naver_blog_url" type="url" inputmode="url" placeholder="https://blog.naver.com/..."/></label>
-<label class="wide">공지<textarea class="input" name="notice"></textarea></label>
+<label class="wide">공지<textarea class="input" name="notice"></textarea></label></div>
 <button class="primary-btn wide" type="submit">매장 정보 저장</button>
 <p aria-live="polite" class="asset-status wide" id="adminStoreEditStatus"></p>
 </form>
 </section>
-<section class="admin-edit-section hidden" id="adminStorePlanSection">
+<section class="admin-edit-section hidden" data-edit="plan" id="adminStorePlanSection">
 <div class="section-head"><div><h3>매장 플랜</h3><p>게임 밸런스와 무관한 마케팅·분석 기능만 차등 적용합니다.</p></div><span id="adminStorePlanBadge" class="store-plan-badge">PARTNER</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminStorePlanForm">
 <label>플랜<select class="input" id="adminStorePlanSelect"><option value="partner">PARTNER</option><option value="pro">PRO</option></select></label>
@@ -691,7 +698,7 @@
 <label class="wide">변경 사유 (2~200자)<input class="input" id="adminStorePlanReason" maxlength="200" placeholder="예: PRO 계약 체결 2026-12 ~ 2027-11"/></label>
 <div class="wide store-plan-feature-grid">
 <div><strong>PARTNER</strong><span>매장 관리 · 메뉴/사진/영상 · 고유주소 · 혜택 사용 처리 · 매장 상세 조회 계정 · 월별 보고서</span></div>
-<div><strong>PRO</strong><span>PARTNER 기능 + 추천 배너 · 게임 방문 계정·게임 재방문 계정 · 직원 확인 기준 혜택 사용 집계</span></div>
+<div><strong>PRO</strong><span>PARTNER 기능 + 추천 배너 · 대기 게임 이미지 · 게임 방문 계정·게임 재방문 계정 · 직원 확인 기준 혜택 사용 집계</span></div>
 </div>
 <p class="field-help wide">PRO 권한은 서버가 만료일(한국 시간)로 확인합니다. 이용료는 계약에서 관리하며 플랜 저장과 별도입니다. PRO는 점령 Power·방어력·랭킹에 영향을 주지 않습니다.</p>
 <div class="admin-form-actions wide"><button class="secondary-btn" type="submit">플랜 저장</button></div>
@@ -699,10 +706,10 @@
 <details class="wide"><summary>플랜 변경 이력</summary><ul class="admin-history-list" id="adminStorePlanHistory"></ul></details>
 </form>
 </section>
-<section class="admin-edit-section hidden" id="adminContractSection">
+<section class="admin-edit-section hidden" data-edit="contract billing" id="adminContractSection">
 <div class="biz-heading"><div><h3>계약 및 청구</h3><p>계약 조건과 이용 권한, 청구·수납을 관리합니다.</p></div><button class="text-btn" id="adminContractRefresh" type="button">새로고침</button></div>
 <div class="contract-overview"><div><span>제휴 상태</span><strong id="contractPartnerState">—</strong></div><div><span>계약 상태</span><strong id="contractState">—</strong></div><div><span>이용 플랜</span><strong id="contractPlan">—</strong></div><div><span>월 계약금</span><strong id="contractFee">—</strong></div><div class="contract-period"><span>계약 기간</span><strong id="contractPeriod">—</strong></div></div>
-<div class="biz-panel"><h4>계약 조건</h4>
+<div class="biz-panel" data-part="contract"><h4>계약 조건</h4>
 <form class="form-grid admin-form compact-admin-form" id="adminContractForm">
 <label>계약 상품<select class="input" name="product"><option value="partner">PARTNER</option><option value="pro">PRO</option></select></label>
 <label>계약 상태<select class="input" name="state"><option value="draft">협의 중</option><option value="signed">계약 체결</option><option value="ended">종료</option></select></label>
@@ -715,7 +722,7 @@
 <p aria-live="polite" class="asset-status wide" id="adminContractStatus"></p>
 <details class="wide"><summary>계약 변경 이력 (이전 기간·금액 포함)</summary><ul class="admin-history-list" id="adminContractHistory"></ul></details>
 </form></div>
-<div class="biz-panel"><div class="biz-heading"><div><h4>월별 청구·수납</h4><p>청구 기록과 실제 입금을 관리합니다. 결제 및 세금계산서 발행은 별도입니다.</p></div></div><div class="business-toolbar"><label>청구 기준월<input class="input" id="adminBillingMonth" type="month" min="2000-01" max="2100-12"/></label>
+<div class="biz-panel" data-part="billing"><div class="biz-heading"><div><h4>월별 청구·수납</h4><p>청구 기록과 실제 입금을 관리합니다. 결제 및 세금계산서 발행은 별도입니다.</p></div></div><div class="business-toolbar"><label>청구 기준월<input class="input" id="adminBillingMonth" type="month" min="2000-01" max="2100-12"/></label>
 <button class="secondary-btn" id="adminBillingRefresh" type="button">조회</button></div><div class="contract-overview billing-overview"><div><span>확정 청구액</span><strong id="billingDue">—</strong></div><div><span>수납액</span><strong id="billingPaid">—</strong></div><div><span>미수금</span><strong id="billingOutstanding">—</strong></div><div><span>초과 입금</span><strong id="billingOverpaid">—</strong></div></div>
 <p class="field-help" id="adminBillingSummary">조회 전</p>
 <p class="field-help" id="adminBillingOverall">전체 청구 등록 매장 집계 미확인</p>
@@ -743,7 +750,7 @@
 <p class="field-help wide">처리 관리자·시각·사유가 기록되며 월 청구·수납·미수 집계가 다시 계산됩니다.</p>
 </form></div>
 </section>
-<section class="admin-edit-section hidden" id="adminPartnerPromotionSection">
+<section class="admin-edit-section hidden" data-edit="exposure" id="adminPartnerPromotionSection">
 <div class="section-head"><h3>매장 노출</h3><span>도전 페이지 배너</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminPartnerPromotionForm">
 <label>매장 배너 노출<select class="input" id="adminPartnerBannerEnabled"><option value="false">OFF</option><option value="true">ON</option></select></label>
@@ -760,19 +767,19 @@
 <p aria-live="polite" class="asset-status wide" id="adminPartnerPromotionStatus"></p>
 </form>
 </section>
-<section class="admin-edit-section hidden" id="adminStoreAccountSection">
+<section class="admin-edit-section hidden" data-edit="account" id="adminStoreAccountSection">
 <div class="section-head"><h3>매장 계정</h3><span>사장님 로그인용</span></div>
 <div id="adminStoreAccountRoot"></div>
 </section>
-<section class="admin-edit-section hidden" id="adminStoreProfileSection">
+<section class="admin-edit-section hidden" data-edit="profile" id="adminStoreProfileSection">
 <div class="section-head"><h3>소개와 편의시설</h3><span>제휴 매장</span></div>
 <div id="adminStoreProfileEditor"></div>
 </section>
-<section class="admin-edit-section hidden" id="adminStoreBusySection">
+<section class="admin-edit-section hidden" data-edit="busy" id="adminStoreBusySection">
 <div class="section-head"><h3>혼잡 시간대</h3><span>매장 상세 혼잡도</span></div>
 <div id="adminStoreBusyEditor"></div>
 </section>
-<section class="admin-edit-section hidden" id="adminStoreGameSection">
+<section class="admin-edit-section hidden" data-edit="game" id="adminStoreGameSection">
 <div class="section-head"><h3>점령 대기 게임</h3><span>이 매장만 다르게</span></div>
 <form class="store-game-form" id="adminStoreGameForm"><label>게임<select class="input" id="adminStoreGame"><option value="">기본 게임</option><option value="mole">두더지 잡기</option><option value="stack">버거 쌓기</option><option value="catch">음식 받기</option><option value="timing">타이밍 맞추기</option><option value="runner">포크 넘기</option><option value="off">게임 없음</option></select></label>
 <div class="game-art-row"><fieldset class="game-art is-art" id="adminStoreGameCharacter"><legend>캐릭터</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>모든 게임</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset><fieldset class="game-art is-art" id="adminStoreGameBonus"><legend>보너스</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>3점</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset><fieldset class="game-art is-art" id="adminStoreGameBomb"><legend>폭탄</legend><span aria-hidden="true" class="guide-mark-preview" data-mark-preview=""></span><small>피할 것</small><label class="secondary-btn">선택<input accept="image/png,image/jpeg,image/webp" data-mark-file="" type="file"/></label><button class="text-btn" data-mark-reset="" type="button">기본으로</button></fieldset></div>
@@ -780,11 +787,11 @@
 <div class="wait-game-demo" hidden="" id="adminStoreGameDemo"><div class="wait-game-demo-head"><strong id="adminStoreGameDemoName"></strong><b class="wait-game-points"></b></div><div class="wait-game" hidden="" id="adminStoreGameDemoStage"></div></div>
 <p aria-live="polite" class="asset-status" id="adminStoreGameStatus"></p>
 </section>
-<section class="admin-edit-section hidden" id="adminStorePromoSection">
+<section class="admin-edit-section hidden" data-edit="promo" id="adminStorePromoSection">
 <div class="section-head"><h3>매장 홍보</h3><span>제휴 매장</span></div>
 <div id="adminStorePromoEditor"></div>
 </section>
-<section class="admin-edit-section">
+<section class="admin-edit-section" data-edit="photos">
 <div class="section-head"><h3>사진</h3></div>
 <form class="admin-inline-form" id="adminPhotoForm">
 <input accept="image/png,image/jpeg,image/webp" id="adminPhotoFile" type="file"/>
@@ -795,7 +802,7 @@
 <p aria-live="polite" class="asset-status" id="adminPhotoStatus"></p>
 <div class="admin-media-list" id="adminPhotoList"></div>
 </section>
-<section class="admin-edit-section">
+<section class="admin-edit-section" data-edit="video">
 <div class="section-head"><h3>영상</h3><span>YouTube</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminVideoForm">
 <label class="wide">YouTube 주소<input class="input" id="adminVideoUrl" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." type="url"/></label>
@@ -803,6 +810,9 @@
 <p aria-live="polite" class="asset-status wide" id="adminVideoStatus"></p>
 </form>
 <div class="admin-media-list" id="adminVideoList"></div>
+</section>
+<section class="admin-edit-section" data-edit="url">
+<div class="section-head"><h3>매장 고유주소</h3></div>
 <div class="store-url-settings">
   <label>매장 고유주소<input class="input" id="adminStoreSlug" type="text" inputmode="url" autocomplete="off" placeholder="예: sample-store"/></label>
   <p class="asset-status" id="adminStoreUrlPreview"></p>
@@ -810,7 +820,7 @@
   <p class="asset-status" id="adminStoreSlugStatus">영문 소문자, 숫자, 하이픈만 사용할 수 있습니다. 비워두면 자동 주소를 사용합니다.</p>
 </div>
 </section>
-<section class="admin-edit-section">
+<section class="admin-edit-section" data-edit="menu">
 <div class="section-head"><h3>메뉴</h3></div>
 <form class="form-grid admin-form compact-admin-form" id="adminMenuForm">
 <input id="adminMenuId" type="hidden"/>
@@ -822,7 +832,7 @@
 </form>
 <div class="admin-data-list" id="adminMenuList"></div>
 </section>
-<section class="admin-edit-section">
+<section class="admin-edit-section" data-edit="offers">
 <div class="section-head"><h3>제휴 혜택</h3><span>리워드</span></div>
 <form class="form-grid admin-form compact-admin-form" id="adminOfferForm">
 <input id="adminOfferId" type="hidden"/>
@@ -834,28 +844,30 @@
 </form>
 <div class="admin-data-list" id="adminOfferList"></div>
 </section>
-<section class="admin-edit-section admin-editor-danger">
+<section class="admin-edit-section admin-editor-danger" data-edit="danger">
 <div class="section-head"><h3>위험 영역</h3></div>
 <button class="secondary-btn danger-outline" id="adminDeleteStoreBtn" type="button">이 매장 삭제</button>
 </section>
 </div>
 </section>
 </div>
-<script src="./dialog.js?v=1.1.8"></script>
-<script src="./store-promo.js?v=1.1.8"></script>
-<script src="./store-profile.js?v=1.1.8"></script>
-<script src="./wait-game.js?v=1.1.8"></script>
-<script src="./admin-issues.js?v=1.1.8"></script>
-<script src="./admin-sheriff.js?v=1.1.8"></script>
-<script src="./admin-hunter.js?v=1.1.8"></script>
-<script src="./admin-banners.js?v=1.1.8"></script>
-<script src="./admin-inquiries.js?v=1.1.8"></script>
-<script src="./partner-page.js?v=1.1.8"></script>
-<script src="./admin-partner-page.js?v=1.1.8"></script>
-<script src="./admin-store-account.js?v=1.1.8"></script>
-<script src="./admin-app.config.js?v=1.1.8"></script>
-<script src="./admin-layout.js?v=1.1.8"></script>
-<script src="./admin-brand.js?v=1.1.8"></script>
-<script src="./admin.js?v=1.1.8"></script>
+<script src="./dialog.js?v=1.1.9"></script>
+<script src="./store-promo.js?v=1.1.9"></script>
+<script src="./store-profile.js?v=1.1.9"></script>
+<script src="./wait-game.js?v=1.1.9"></script>
+<script src="./admin-issues.js?v=1.1.9"></script>
+<script src="./admin-sheriff.js?v=1.1.9"></script>
+<script src="./admin-hunter.js?v=1.1.9"></script>
+<script src="./admin-banners.js?v=1.1.9"></script>
+<script src="./admin-inquiries.js?v=1.1.9"></script>
+<script src="./partner-page.js?v=1.1.9"></script>
+<script src="./admin-partner-page.js?v=1.1.9"></script>
+<script src="./admin-store-account.js?v=1.1.9"></script>
+<script src="./store-game.js?v=1.1.9"></script>
+<script src="./admin-store-editor.js?v=1.1.9"></script>
+<script src="./admin-app.config.js?v=1.1.9"></script>
+<script src="./admin-layout.js?v=1.1.9"></script>
+<script src="./admin-brand.js?v=1.1.9"></script>
+<script src="./admin.js?v=1.1.9"></script>
 </body>
 </html>

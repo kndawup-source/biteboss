@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.8" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.9" } }
       })
     : null;
 
@@ -276,6 +276,10 @@
     $$(".admin-primary-nav-btn").forEach(button => {
       button.classList.toggle("active", button.dataset.adminGroup === group);
     });
+    $$(".admin-nav-label").forEach(label => {
+      label.classList.toggle("active", label.dataset.adminLabel === group);
+      label.setAttribute("aria-expanded", String(label.dataset.adminLabel === group));
+    });
 
     $$(".admin-section-nav").forEach(button => {
       const sameGroup = button.dataset.adminGroup === group;
@@ -307,7 +311,24 @@
     await refreshPage(page);
   }
 
+  // The dashboard is read one part at a time. Money comes first for those who may see it.
+  function syncDashboardPart(){
+    const business = !$("#businessDashboard")?.classList.contains("hidden");
+    const dashboardPart = $("#adminDashboardTabs")?.dataset.part || "";
+    const part = dashboardPart && (dashboardPart !== "business" || business) ? dashboardPart : business ? "business" : "use";
+    $$("#adminDashboardTabs [data-dash]").forEach(button => {
+      button.hidden = button.dataset.dash === "business" && !business;
+      button.classList.toggle("active", button.dataset.dash === part);
+      button.setAttribute("aria-pressed", String(button.dataset.dash === part));
+    });
+    $$("[data-dash-part]").forEach(section => section.toggleAttribute("data-shut", section.dataset.dashPart !== part));
+  }
+
   function bindNav(){
+    $$("#adminDashboardTabs [data-dash]").forEach(button => button.addEventListener("click", () => { $("#adminDashboardTabs").dataset.part = button.dataset.dash; syncDashboardPart(); }));
+    if($("#businessDashboard")) new MutationObserver(syncDashboardPart).observe($("#businessDashboard"), { attributes:true, attributeFilter:["class"] });
+    syncDashboardPart();
+    $$(".admin-nav-label").forEach(label => label.addEventListener("click", () => $(`.admin-primary-nav-btn[data-admin-group="${label.dataset.adminLabel}"]`)?.click()));
     $$(".admin-primary-nav-btn").forEach(button => {
       button.addEventListener("click", async () => {
         const group = String(button.dataset.adminGroup || "overview");
@@ -578,6 +599,7 @@
     if(page === "users") await loadUsers();
     if(page === "gameops") await loadGameOps();
     if(page === "assets") await loadAssets();
+    if(page === "waitgame"){ await loadConfig(); renderWaitGame(); }
     if(page === "brand") await openBrandPage();
     if(page === "partner-page") await openPartnerPage();
     if(page === "banners") await BiteBossBannerAdmin.load({ rpc:adminRpc, sb:adminSb, posts:async () => { if(!newsAdminPosts.length) await loadNewsAdmin({ render:false }); return newsPosts(); } });
@@ -1521,7 +1543,7 @@
         if(String(store.partnership_status || "")==="partnered" && plan!=="pro"){
           await openStoreEditor(id);
           setStatusText($("#adminStorePlanStatus"),"추천 배너를 사용하려면 이 매장을 PRO로 변경하세요.");
-          $("#adminStorePlanSection")?.scrollIntoView({block:"start",behavior:"smooth"});
+          BiteBossStoreEditor.open("plan");
           return;
         }
         const enabled = btn.dataset.bannerEnabled === "true";
@@ -2405,32 +2427,7 @@
   }
 
   // One picker for small pictures: "" (crown), an emoji, or the address of an uploaded picture.
-  // A photo without a clear background would sit in the game as a square, so it becomes a round coin.
-  async function gamePictureBlob(file){
-    const SIDE=360, url=URL.createObjectURL(file);
-    try{
-      const image=new Image();
-      await new Promise((resolve,reject)=>{ image.onload=resolve; image.onerror=reject; image.src=url; });
-      const canvas=Object.assign(document.createElement("canvas"),{ width:SIDE, height:SIDE }), brush=canvas.getContext("2d",{ willReadFrequently:true });
-      const place=scale=>{ const w=image.naturalWidth*scale, h=image.naturalHeight*scale; brush.drawImage(image,(SIDE-w)/2,(SIDE-h)/2,w,h); };
-      const fit=Math.min(SIDE/image.naturalWidth,SIDE/image.naturalHeight), cover=Math.max(SIDE/image.naturalWidth,SIDE/image.naturalHeight);
-      brush.imageSmoothingQuality="high";
-      place(cover);
-      const corners=[[0,0],[SIDE-1,0],[0,SIDE-1],[SIDE-1,SIDE-1]].map(([x,y])=>brush.getImageData(x,y,1,1).data);
-      brush.clearRect(0,0,SIDE,SIDE);
-      if(corners.some(pixel=>pixel[3]<250)) place(fit);
-      else{
-        const [r,g,b]=corners[0], long=Math.max(image.naturalWidth/image.naturalHeight,image.naturalHeight/image.naturalWidth)>1.3;
-        brush.save();
-        brush.beginPath(); brush.arc(SIDE/2,SIDE/2,SIDE/2,0,Math.PI*2); brush.clip();
-        brush.fillStyle=`rgb(${r},${g},${b})`; brush.fillRect(0,0,SIDE,SIDE);
-        place(long ? fit*.84 : cover);
-        brush.restore();
-        brush.strokeStyle="#fff"; brush.lineWidth=14; brush.beginPath(); brush.arc(SIDE/2,SIDE/2,SIDE/2-7,0,Math.PI*2); brush.stroke();
-      }
-      return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error("IMAGE_ENCODE_FAILED")),"image/png"));
-    }finally{ URL.revokeObjectURL(url); }
-  }
+  const gamePictureBlob=window.BiteBossStoreGame.pictureBlob;
 
   function createMarkField({ root, file:fileName, blank="", game=false }){
     const box=$(root);
@@ -2557,6 +2554,7 @@
       await saveStoreWaitGame(String(store.id),{ game, name:store.name, character, bonus, bomb });
       if(String(editingStoreBundle?.store?.id) !== String(store.id)) return;
       Object.entries({ character, bonus, bomb }).forEach(([name,value])=>storeGameArt[name].set(value));
+      paintStoreEditorStates();
       status.textContent="저장되었습니다.";
     }catch(error){
       console.warn(error);
@@ -2664,6 +2662,7 @@
     resetBilling();
     editingStoreId = storeId;
     editingStoreBundle = null;
+    BiteBossStoreEditor.reset(key=>{ if(key === "game") closeStoreGameDemo(); });
     const editor = $("#adminStoreEditor");
     editor?.classList.remove("hidden");
     editor?.setAttribute("aria-hidden", "false");
@@ -2788,8 +2787,6 @@
   function renderAdminStoreEditor(){
     const bundle = editingStoreBundle || {};
     const store = bundle.store || {};
-    setText("#adminStoreEditorTitle", store.name || "매장 수정");
-    setText("#adminStoreEditorMeta", `${partnershipLabel(store.partnership_status)} · ${store.partnership_status === "partnered" ? "QR 점령" : "GPS 자동점령"}`);
 
     const form = $("#adminStoreEditForm");
     if(form){
@@ -2825,8 +2822,23 @@
     else if(accountRoot && accountRoot.dataset.store !== String(store.id)){ accountRoot.dataset.store = String(store.id); void AdminStoreAccount.mount(accountRoot, { rpc:adminRpc, storeId:store.id, storeName:store.name || "매장" }); }
     if(promoAllowed) BiteBossStoreProfile.mount($("#adminStoreProfileEditor"), { client:adminSb, storeId:store.id });
     if(promoAllowed) BiteBossStorePromo.mount($("#adminStorePromoEditor"), { client:adminSb, storeId:store.id });
+    paintStoreEditorStates();
     $("#adminStoreEditorLoading")?.classList.add("hidden");
     $("#adminStoreEditorBody")?.classList.remove("hidden");
+  }
+
+  // What each row of the store editor says at its right edge.
+  function paintStoreEditorStates(){
+    const bundle=editingStoreBundle || {}, store=bundle.store || {}, game=waitGameStores()[String(store.id)];
+    const count=(rows,unit)=>Array.isArray(rows) && rows.length ? `${rows.length}${unit}` : "없음";
+    const videos=Array.isArray(bundle.video?.videos) ? bundle.video.videos : null;
+    BiteBossStoreEditor.update({
+      name:store.name || "매장", meta:`${partnershipLabel(store.partnership_status)} · ${store.partnership_status === "partnered" ? "QR 점령" : "GPS 자동점령"}`,
+      info:String(store.status || "active") === "active" ? "" : "비활성", contact:store.phone || "",
+      photos:count(bundle.photos,"장"), menu:count(bundle.menu,"개"), offers:count((bundle.offers || []).filter(offer=>offer.status === "active"),"개 진행"), video:videos ? count(videos,"개") : "",
+      plan:String(bundle.plan?.plan || "") === "pro" ? "PRO" : store.partnership_status === "partnered" ? "PARTNER" : "",
+      game:!game ? "기본" : [game.game === "off" ? "게임 없음" : BiteBossWaitGame.LABELS[game.game], hasGameArt(game) && "전용 이미지"].filter(Boolean).join(" · ")
+    });
   }
 
   async function syncOpenStoreSharedSettings({force=false}={}){

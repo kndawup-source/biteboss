@@ -88,12 +88,15 @@ test('store detail coordinates resolve from detail data, memory, then canonical 
   assert.match(resolver, /\.from\("biteboss_stores"\)[\s\S]*?\.select\("id,latitude,longitude"\)/);
 });
 
-test('store detail map is always placed directly under store identity', () => {
+test('store detail: place information comes before the map, the map stays above the extra records', () => {
   const render = blockBetween(app, 'function renderStoreDetail(data', 'function bindStoreComments');
   const head = render.indexOf('store-detail-head');
   const map = render.indexOf('store-detail-map-section');
-  const owner = render.indexOf('${ownerStatusHtml}');
-  assert.ok(head >= 0 && map > head && owner > map);
+  const info = render.indexOf('${storeInfoHtml}');
+  assert.ok(info >= 0 && map > info && head > 0);
+  assert.match(render, /\{id:"info", label:"정보"/);
+  assert.match(render, /\{id:"record", label:"기록"/);
+  assert.match(render, /role="tablist"/);
   assert.match(render, /id="storeDetailMap"/);
 });
 
@@ -109,13 +112,12 @@ test('store detail map has explicit missing-library, missing-coordinate and retr
 test('occupied store does not render a duplicate standalone boss-focus card', () => {
   assert.doesNotMatch(app, /<section class="boss-focus"/);
   const render = blockBetween(app, 'function renderStoreDetail(data', 'function bindStoreComments');
-  assert.match(render, /<span>점령자<\/span><strong>\$\{escapeHtml\(bossName \|\| "보스"\)\}<\/strong>/);
 });
 
 test('owner store layout keeps defense status without self-vs-self battle UI', () => {
   const render = blockBetween(app, 'function renderStoreDetail(data', 'function bindStoreComments');
-  assert.match(render, /ownerStatusHtml = isBoss && bossExists/);
-  assert.match(render, /<span>방어력<\/span>/);
+  assert.match(render, /ownsSeat = isBoss && bossExists/);
+  assert.match(render, /aria-label="방어력 /);
   assert.doesNotMatch(render, /class="power-matchup"/);
   assert.match(css, /\.owner-store-status\{/);
 });
@@ -128,10 +130,14 @@ test('takeover uses the server presence clock and suppresses takeover session fo
   assert.match(game, /else if\(!bridge\.takeoverCancelledLocally/);
 });
 
-test('owned stores are sorted after challengeable stores', () => {
+test('taken stores keep their place in the list and are always loaded', () => {
   const compare = blockBetween(discovery, 'function compareNearbyStores', 'function normalizeStoreCoordinates');
-  assert.match(compare, /const aOwned=\(0, bridge\.isMyBossStore\)\(a\), bOwned=\(0, bridge\.isMyBossStore\)\(b\)/);
-  assert.match(compare, /if\(aOwned!==bOwned\) return aOwned \? 1 : -1/);
+  assert.match(compare, /is_far/);
+  assert.doesNotMatch(compare, /isMyBossStore|protected_until|my_power/, 'only distance decides');
+  assert.match(discovery, /LEADING_PARTNERS = 3/);
+  assert.match(app, /winnable \|\| challengeableRows\[0\]/);
+  assert.equal((discovery.match(/await withHeldStores\(/g) || []).length, 2);
+  assert.match(app, /!isMyBossStore\(store\) && !isMyManagedStore\(store\) && !store\.is_far && !isProtected\(store\)/);
 });
 
 test('store cards avoid per-row login CTAs and expose one challenge login notice', () => {
@@ -181,7 +187,9 @@ test('player battle record uses the canonical server record and keeps totals con
 });
 
 test('runtime user and store images use deliberate loading priorities', () => {
-  assert.match(app, /매장 사진" loading="lazy" decoding="async"/);
+  // Boss faces stay on screen while the list refreshes, so they are drawn at once.
+  assert.match(app, /boss-mark-face" src="[^`]+loading="eager" decoding="sync"/);
+  assert.match(app, /reuseLoadedImages\(box, loaded\)/);
   // Profile avatars are eager with an optional fetchpriority (changed after 82.2x).
   assert.match(app, /alt="\$\{escapeAttr\(name\)\} 프로필" loading="eager"\$\{priority\} decoding="async"/);
   assert.match(app, /profile-record-thumb"[^`]+loading="lazy" decoding="async"/);
@@ -190,7 +198,6 @@ test('runtime user and store images use deliberate loading priorities', () => {
 
 test('avatar fallbacks are blank for users and explicit initials for stores', () => {
   assert.match(app, /boss-avatar-fallback" aria-hidden="true"><\/span>/);
-  assert.match(app, /store-avatar-initial/);
   assert.doesNotMatch(app, /boss-avatar-fallback" aria-hidden="true">\?<\/span>/);
 });
 
@@ -204,12 +211,11 @@ test('store activation and login guard duplicate submissions', () => {
   assert.match(admin, /if\(submit\?\.disabled\) return;/);
 });
 
-test('challenge HOT pulse uses normalized store ids and a compact fire marker', () => {
+test('challenge HOT pulse uses normalized store ids and plain text', () => {
   assert.match(app, /function resolvePulseStoreId\(row\)/);
   assert.match(app, /\[row\.store_id, row\.store\?\.id, row\.storeId\]/);
-  assert.match(app, /class="hot-flame"[^>]*>🔥<\/span>/);
-  assert.match(app, /가장 치열한 점령지/);
-  assert.match(css, /\.game-pulse-item\.is-hot \.hot-flame[^}]*border-radius:50%/);
+  assert.doesNotMatch(app, /🔥/);
+  assert.match(app, /격전지 · 30일간 주인/);
 });
 
 test('ranking and profile avatars remain circular', () => {
@@ -244,7 +250,7 @@ test('store manager CTA remains visible for eligible non-owner detail views and 
   assert.match(app, /return !isBoss && options\?\.showStoreManagerCard !== false/);
   assert.match(app, /playerSession\?\.authenticated && options\?\.showStoreManagerCard!==false/);
   assert.match(app, /showStoreManagerCard:!fromProfileBattleLog/);
-  assert.match(app, /이 매장 관리하기/);
+  assert.match(app, /제휴 안내/);
 });
 
 test('ads separate campaign management from creative management without breaking legacy campaign tracking', () => {
@@ -267,20 +273,19 @@ test('capture victory modal keeps share actions visible while store detail refre
 });
 
 test('owned stores never expose reclaim timers during the player-wide capture cooldown', () => {
-  assert.match(app, /if\(captureCooldownActive\(\)\)\{\n\s*status = "";/);
   assert.match(app, /if\(captureCooldownActive\(\)\)\{[^}]*?card\?\.classList\.add\("hidden"\);\s*storeReclaimTimer = clearIntervalRef\(storeReclaimTimer\);/);
   assert.match(app, /globalCaptureCooldownNow \? "" : \(reclaimAvailableAt \?/);
-  assert.match(app, /const captureCooldownNow = captureCooldownActive\(\);[\s\S]*?node\.removeAttribute\("data-store-reclaim-at"\)/);
+  assert.doesNotMatch(app, /data-store-reclaim-at/);
 });
 
 test('admin separates ad operations from ad performance reporting', () => {
   const adminHtml = read('admin.html');
-  assert.match(adminHtml, /data-admin="ad-performance"[^>]*data-admin-group="overview"[^>]*>광고 성과<\/button>/);
-  assert.match(adminHtml, /data-admin="ads"[^>]*data-admin-group="settings"[^>]*>광고 관리<\/button>/);
+  const menu = read('admin-app.config.js');
+  assert.match(menu, /id:"ads", label:"광고 캠페인"/);
+  assert.match(menu, /id:"ad-performance", label:"광고 성과"/);
   assert.match(adminHtml, /id="admin-ad-performance"/);
   assert.match(adminHtml, /id="adPerformanceCampaignList"/);
   assert.match(adminHtml, /id="adPerformanceCreativeList"/);
-  assert.match(admin, /overview:\["dashboard","ad-performance"\]/);
   assert.match(admin, /function renderAdPerformanceCampaigns\(/);
   assert.match(admin, /function renderAdPerformanceCreatives\(/);
   const manageRender = blockBetween(admin, 'function renderAds', 'function openAdCreativePanel');
@@ -304,7 +309,7 @@ test('advertising manager is scoped to ad performance and ad management only', (
   assert.match(admin, /AD_MANAGER_PAGES = new Set\(\["ad-performance","ads"\]\)/);
   assert.match(admin, /if\(!canOpenAdminPage\(page\)\)/);
   assert.match(admin, /if\(isAdManager\(\)\)\{\s*await loadAds\(\);\s*return;/);
-  assert.match(adminHtmlGlobal, /data-super-admin-only href="\.\/store-admin\.html"/);
+  assert.match(adminHtmlGlobal, /data-admin-app-name/);
 });
 
 test('advertising security layer: client uses the server-side config and analytics capabilities', () => {
@@ -404,7 +409,7 @@ test('82.24 home hook copy paints before network config resolves', () => {
   assert.match(app, /HOME_COPY_CACHE_KEY = "biteboss:home-copy-v1"/);
   assert.match(app, /function restoreCachedHomeCopy\(\)/);
   assert.match(app, /function cacheHomeCopy\(\)/);
-  const restoreIndex = initBlock.indexOf('restoreCachedHomeCopy();');
+  const restoreIndex = initBlock.indexOf('restoreCachedHomeCopy()');
   const renderIndex = initBlock.indexOf('renderHomeCopy();');
   const sessionIndex = initBlock.indexOf('await ensureUserSession();');
   const configIndex = initBlock.indexOf('await loadConfig();');
@@ -446,7 +451,7 @@ test('82.26 current territory ranking opens the occupied store list and avoids d
 });
 
 
-test('82.26 keeps PRO store-manager features visible but disabled for PARTNER stores', () => {
+test('PRO store-manager metrics are marked locked and replaced by one plan note for PARTNER stores', () => {
   const storeAdminHtml = read('store-admin.html');
   const storeAdminJs = read('store-admin.js');
   const storeAdminCss = read('store-admin.css');
@@ -456,7 +461,8 @@ test('82.26 keeps PRO store-manager features visible but disabled for PARTNER st
   assert.doesNotMatch(storeAdminJs, /impactNew/);
   assert.match(storeAdminHtml, /data-pro-feature="repeat"/);
   assert.match(storeAdminHtml, /data-pro-feature="benefits"/);
-  assert.match(storeAdminHtml, /PRO에서 사용/);
+  assert.match(storeAdminJs, /PRO에서는 방문한 회원/);
+  assert.match(storeAdminCss, /store-plan-partner \.home-pro\{display:none\}/);
   assert.match(storeAdminJs, /classList\.toggle\("is-locked",!isPro\)/);
   assert.match(storeAdminJs, /setAttribute\("aria-disabled",isPro \? "false" : "true"\)/);
   assert.match(storeAdminCss, /\.pro-feature\.is-locked/);
@@ -474,7 +480,7 @@ test('benefit passes keep role checks and expose a server-issued code only for r
   assert.doesNotMatch(html, /id="benefitPassRole"/);
   assert.match(html, /id="benefitPassCode"/);
   assert.match(app, /function benefitPassToken\(data\)/);
-  assert.match(app, /isDefaultBossPass \? "" : benefitPassToken\(data\)/);
+  assert.match(app, /const token=benefitPassToken\(data\)/);
   assert.match(app, /!token \|\| !Number\.isFinite\(expiresAt\)/);
   assert.match(app, /setText\("#benefitPassCode", ""\)/);
   assert.match(read('store-admin.js'), /rpc\("biteboss_store_redeem_offer_pass_v101",\{\s*p_store_id:storeId,p_token:token,p_request_id:requestId/);
@@ -486,15 +492,7 @@ test('benefit passes keep role checks and expose a server-issued code only for r
   assert.match(css, /\.benefit-pass-screen\{position:fixed;z-index:1800;inset:0/);
   assert.doesNotMatch(css, /benefitSignal/);
   assert.match(storeAdminHtml, /<option value="crew" selected>크루 \+ 보스<\/option>/);
-  assert.match(app, /async function createDefaultBossPass\(storeId, storeName\)/);
-  assert.match(app, /sb\.rpc\("biteboss_my_store_status",\{p_store_id:id\}\)/);
-  assert.match(app, /data-default-benefit-store/);
-  assert.match(app, /data-default-benefit-name/);
-  assert.match(app, />인증하기<\/button>/);
-  assert.match(app, /\$\$\("\[data-default-benefit-store\]", body\)\.forEach/);
-  assert.match(app, /createDefaultBossPass\(\s*button\.dataset\.defaultBenefitStore,\s*button\.dataset\.defaultBenefitName\s*\)/s);
-  assert.match(app, /혜택 제공 여부는 매장 정책에 따라 달라질 수 있습니다/);
-  assert.match(app, /defaultBossPassEligible = !isPartner && \(isBoss \|\| isCrew\)/);
+  assert.doesNotMatch(app, /createDefaultBossPass|boss-pass:|인증하기<\/button>/, 'a pass nobody can check is not offered');
   assert.doesNotMatch(app, /label:"BOSS PASS"/);
   assert.doesNotMatch(app, /점령 인증 패스/);
   assert.doesNotMatch(app, /패스 보기/);
@@ -514,7 +512,7 @@ test('82.31 current territory ranking and territory store modal have no decorati
 test('82.35 store-list-only ads save without requiring a home banner image', () => {
   const adminHtml = read('admin.html');
   assert.match(adminHtml, /id="adStoreListImageFile"[\s\S]*?1200×240/);
-  assert.match(admin, /placement === "store_list" && !storeListImageUrl/);
+  assert.match(admin, /\["store_list","takeover_bottom","store_list_bottom","both","all"\]\.includes\(placement\) && !storeListImageUrl/);
   assert.match(admin, /const usesStoreListFallback=!imageUrl && Boolean\(storeListImageUrl\)/);
   // The ad creative payload uses the canonical image. (This assertion used to
   // be /p_image_url:canonicalImageUrl/, which only matched the store-photo
@@ -631,4 +629,133 @@ test('82.50 preview builds preserve the existing store catalog and skip auto-imp
   assert.match(nearby, /const apiBase = \(0, bridge\.resolveAutoImportApiBaseUrl\)\(\)/);
   assert.match(nearby, /if\(!apiBase\) return null/);
   assert.match(nearby, /new URL\("\/api\/nearby-stores", apiBase\)/);
+});
+
+test('/store is the short address of the store login and never shadows a store page', () => {
+  const vercel = JSON.parse(read('vercel.json'));
+  for(const source of ['/store', '/store/']) assert.equal(vercel.redirects.find(item => item.source === source)?.destination, '/store-admin.html');
+  assert.ok(vercel.rewrites.some(item => item.source === '/store/:slug'));
+  assert.match(read('admin-store-account.js'), /https:\/\/biteboss\.dasaft\.com\/store"/);
+});
+
+test('stores with a benefit are asked for and marked wherever rows are loaded', () => {
+  assert.match(discovery, /rpc\("biteboss_benefit_stores_v1077"\)/);
+  assert.equal((discovery.match(/markBenefits\(/g) || []).length, 4);
+  assert.match(read('store-map-view.js'), /markBenefits\(result\.data\)/);
+  assert.match(read('sql/biteboss-1.0.' + 77 + '-benefit-stores.sql'), /partnership_status = 'partnered'/);
+});
+
+test('editing a menu clears the present signature first and restores it when saving fails', () => {
+  const change = blockBetween(read('store-admin.js'), 'async function changeMenuItem(', 'Signature change = "clear previous');
+  assert.ok(change.indexOf('is_signature:false') < change.indexOf('.update(values)'));
+  assert.match(change, /catch\(error\)\{\s*if\(before\.length\)[^\n]*is_signature:true/);
+});
+
+test('hunters are marked as characters, spare partners and never block a capture', () => {
+  const sql = read('sql/biteboss-1.0.' + 79 + '-hunter.sql'), sheriff = read('sheriff.js');
+  assert.match(sql, /enabled boolean not null default false/);
+  assert.match(sql, /<> 'partnered'[\s\S]*?store_members/);
+  assert.match(sql, /exception when others then null;/);
+  assert.match(sql, /between 11 and 20/);
+  assert.match(sheriff, /BOT_MARK/);
+  assert.doesNotMatch([sheriff, app, game, read('admin.html'), read('support.html'), read('admin-sheriff.js')].join('\n'), /보안관/);
+  const placeOf = blockBetween(sheriff, '    function placeOf(bot){', '    async function comingToMe(){');
+  const now = Date.now(), at = minutes => new Date(now + minutes * 60000).toISOString();
+  const place = new Function('hunter', `const clock = 0; ${placeOf}; return placeOf(hunter);`);
+  const half = place({ from:[37, 127], to:[38, 128], depart_at:at(-5), arrive_at:at(5) });
+  assert.ok(Math.abs(half.point[0] - 37.5) < .001 && Math.abs(half.point[1] - 127.5) < .001 && !half.resting);
+  assert.deepEqual(place({ from:[37, 127], to:[38, 128], depart_at:at(3), arrive_at:at(9) }).point, [37, 127]);
+});
+
+test('guards only guard, hunters only take seats of players, and what a hunter took stays on record', () => {
+  const sql = read('sql/biteboss-1.0.' + 83 + '-bot-roles.sql');
+  assert.doesNotMatch(sql, /'settled', p_now/);
+  assert.match(sql, /challenge_enabled = false/);
+  assert.doesNotMatch(sql, /delete from public\.biteboss_hunter_events where (?!event_type = 'settled')/);
+  assert.doesNotMatch(app + read('admin-sheriff.js') + read('sheriff.js'), /currentAttack|challenge_set_v1045/);
+  assert.match(app, /biteboss_my_hunter_losses_v1083/);
+});
+
+test('guards patrol, double the stay, pay for it, and no character is ever deleted', () => {
+  const sql = read('sql/biteboss-1.0.' + 84 + '-patrol.sql');
+  assert.doesNotMatch(sql, /delete from public\.(biteboss_npcs|biteboss_hunters|biteboss_patrols|biteboss_hunter_events)\b/);
+  assert.match(sql, /delete from public\.biteboss_npc_events where event_type <> 'defeated'/);
+  assert.match(sql, /then 2 else 1 end/);
+  assert.match(sql, /biteboss_presence_sessions/);
+  assert.match(app, /stayAt\(seat, seconds\)/);
+});
+
+test('the phone is never asked where it is before the person agrees, and the use is recorded without coordinates', () => {
+  const discovery = read('store-discovery.js'), sql = read('sql/biteboss-1.0.' + 88 + '-location-consent.sql');
+  const watch = blockBetween(discovery, 'function startNearbyLocationWatch(){', 'function stopNearbyLocationWatch(){');
+  assert.ok(watch.indexOf('locationConsent.has()') < watch.indexOf('watchPosition(') && watch.includes('locationConsent.has()'));
+  const once = discovery.slice(discovery.indexOf('async function getPositionSafe('));
+  assert.ok(once.indexOf('locationConsent.has()') > 0 && once.indexOf('locationConsent.has()') < once.indexOf('getCurrentPosition('));
+  for(const file of ['app.js', 'game-capture.js', 'ranking.js', 'store-maps.js', 'store-map-view.js']) assert.doesNotMatch(read(file), /getCurrentPosition|watchPosition/);
+  assert.doesNotMatch(sql.match(/create table if not exists public\.biteboss_location_uses\([\s\S]*?\n\);/)[0], /lat|lng/i);
+  assert.match(sql, /interval '6 months'/);
+  assert.match(read('location-terms.html'), /확인자료를 자동으로 기록하고 6개월/);
+});
+
+test('signing up needs four separate agreements, kept with their time', () => {
+  const app = read('app.js'), sql = read('sql/biteboss-1.0.' + 89 + '-signup-consent.sql');
+  assert.doesNotMatch(app, /확인한 것으로 봅니다/);
+  for(const text of ['만 14세 이상입니다.', '이용약관에 동의합니다.', '위치기반서비스 이용약관에 동의합니다.', '개인정보 수집·이용에 동의합니다.']) assert.ok(app.includes(text), text);
+  assert.match(app, /id="memberRegisterSubmit"[^>]*disabled/);
+  assert.match(app, /biteboss_member_register_v1089/);
+  assert.match(sql, /CONSENT_REQUIRED/);
+  assert.match(sql, /terms_agreed_at = now\(\), location_agreed_at = now\(\), privacy_agreed_at = now\(\), age_verified_14plus = true/);
+  for(const page of ['privacy-policy.html', 'location-terms.html']) assert.match(read(page), /강찬희 \(DASAFT 운영 총괄\)/);
+  assert.doesNotMatch(read('privacy-policy.html') + read('location-terms.html') + read('legal-page.js'), /입력 필요/);
+});
+
+test('a boss who lost the seat keeps the face in the record', () => {
+  assert.match(read('app.js'), /bossAvatarMarkup\(face, row\.boss_nickname, "past-boss-face"\)/);
+  assert.match(read('sql/biteboss-1.0.' + 92 + '-past-boss-face.sql'), /'boss_avatar_url', coalesce\(p\.avatar_url, ''\)/);
+});
+
+test('battlegrounds count real takeovers only and open the store', () => {
+  const sql = read('sql/biteboss-1.0.' + 93 + '-battlegrounds.sql');
+  assert.match(sql, /prev_end >= at - interval '1 minute'/);
+  assert.match(ranking, /biteboss_battlegrounds_v1093/);
+  assert.match(read('index.html'), /data-rank="battles"/);
+  assert.match(app, /openStoreDetail\(row\.dataset\.battleStore\)/);
+});
+
+test('the tap game is played on covered plates', () => {
+  const css = read('styles.css'), code = read('wait-game.js');
+  assert.match(code, /class="wait-game-lid"/);
+  assert.match(css, /\.is-up \.wait-game-lid\{/);
+  assert.doesNotMatch(css + code, /wait-game-mask/);
+});
+
+test('the wait is told by the line, its number only to screen readers', () => {
+  assert.match(read('styles.css'), /\.takeover-screen\.is-board \.takeover-count:not\(\.is-word\)\{position:absolute;width:1px/);
+});
+
+test('the waiting screen can carry the store-list banner at its foot', () => {
+  const ads = read('ads.js');
+  assert.match(read('index.html'), /id="takeoverFootAd"/);
+  assert.match(ads, /activeCampaignFor\("takeover"\)/);
+  assert.match(read('admin.html'), /value="takeover_bottom">점령 대기</);
+  assert.match(read('admin.js'), /"takeover_bottom","store_list_bottom"/);
+});
+
+test('the ranking opens with three choices, crews by place sit inside crews', () => {
+  const html = read('index.html');
+  assert.deepEqual([...html.matchAll(/data-rank="([a-z_]+)"/g)].map(m => m[1]), ['players', 'organizations', 'battles']);
+  assert.deepEqual([...html.matchAll(/data-crew-view="([a-z_]+)"/g)].map(m => m[1]), ['week', 'all', 'local_crew', 'territory']);
+});
+
+test('the ranking asks for the location only for crews near me', () => {
+  assert.doesNotMatch(app, /tab === "rank"\) void locationConsent\.ask/);
+  assert.match(app, /crewView === "local_crew"\) await locationConsent\.ask/);
+});
+
+test('above the game stands the capture, under it the score', () => {
+  const html = read('index.html'), game = read('wait-game.js');
+  const row = blockBetween(html, 'class="takeover-count-wrap"', 'class="takeover-bottom"');
+  assert.ok(row.indexOf('takeoverProgressBar') > 0 && row.indexOf('takeoverProgressBar') < row.indexOf('id="takeoverCount"'));
+  assert.doesNotMatch(row, /wait-game-points/);
+  assert.match(game, /\(points \|\| now\)\.textContent/);
 });

@@ -28,3 +28,18 @@ test('wait game: a store\'s own pictures come first, then everyone\'s', () => {
   assert.equal(pick(config, 'a'), 'catch', 'pictures alone keep the default game');
   assert.match(read('game-capture.js'), /BiteBossWaitGame\.art\(bridge\.config,storeId\)/);
 });
+test('admin store editor: every row opens a section and every section has a row', () => {
+  const window = {};
+  new Function('window', read('admin-store-editor.js'))(window);
+  const html = read('admin.html'), keys = [...html.matchAll(/data-edit="([a-z ]+)"/g)].flatMap(found => found[1].split(' '));
+  assert.deepEqual([...keys].sort(), Object.keys(window.BiteBossStoreEditor.LABELS).sort());
+  const parts = [...html.matchAll(/data-part="([a-z]+)"/g)].map(found => found[1]);
+  for(const part of parts) assert.ok(keys.includes(part), part);
+  assert.equal((html.match(/class="admin-edit-section/g) || []).length, (html.match(/data-edit="/g) || []).length);
+});
+test('owners set the wait game on the server only with PRO and only with their own pictures', () => {
+  const sql = read('sql/biteboss-1.1.' + 9 + '-store-game-art.sql');
+  assert.match(sql, /biteboss_store_plan_active_v102\(p_store_id\) is distinct from 'pro'/);
+  assert.match(sql, /biteboss:config-v102:wait_game_stores/);
+  assert.match(read('store-admin.html'), /store-game\.js/);
+});

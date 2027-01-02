@@ -19,7 +19,10 @@
     const modules = (Array.isArray(app?.modules) ? app.modules : [])
       .filter(group => group?.id && Array.isArray(group.pages) && group.pages.length)
       .map(group => ({ ...group, appOnly:true }));
-    const groups = [...pick(HEAD), ...modules, ...pick(TAIL)];
+    // 앱에만 있는 설정 화면은 공통 설정 묶음의 유지보수 앞에 넣는다.
+    const extra = Array.isArray(app?.settings) ? app.settings : [];
+    const tail = pick(TAIL).map(group => ({ ...group, pages:[...group.pages.filter(page => page.id !== "maintenance"), ...extra, ...group.pages.filter(page => page.id === "maintenance")] }));
+    const groups = [...pick(HEAD), ...modules, ...tail];
     const seen = new Set();
     for(const page of groups.flatMap(group => group.pages)){
       if(seen.has(page.id)) throw new Error(`ADMIN_PAGE_DUPLICATED:${page.id}`);
@@ -40,7 +43,6 @@
     const primary = root.querySelector(".admin-primary-nav");
     const secondary = root.querySelector(".admin-secondary-nav");
     const actions = root.querySelector(".admin-side-actions");
-    let appLabelDone = false;
     groups.forEach((group, index) => {
       const tab = make("button", `admin-primary-nav-btn${index ? "" : " active"}`);
       tab.type = "button";
@@ -49,18 +51,18 @@
       tab.appendChild(make("span", "", group.label));
       primary.appendChild(tab);
 
-      if(group.appOnly && !appLabelDone){
-        secondary.appendChild(make("span", "admin-nav-divider", `${app.name} 전용`));
-        appLabelDone = true;
-      }
-      const label = make("span", "admin-nav-label", group.label);
+      // 왼쪽 메뉴는 묶음만 보이고, 고른 묶음만 펼쳐진다.
+      const label = make("button", `admin-nav-label${index ? "" : " active"}${group.pages.length > 1 ? "" : " is-single"}`, group.label);
+      label.type = "button";
       label.dataset.adminLabel = group.id;
+      label.setAttribute("aria-expanded", String(!index));
       secondary.appendChild(label);
       group.pages.forEach((page, order) => {
         const button = make("button", `admin-section-nav${index ? " hidden" : order ? "" : " active"}`, page.label);
         button.type = "button";
         button.dataset.admin = page.id;
         button.dataset.adminGroup = group.id;
+        if(group.pages.length < 2) button.classList.add("is-single");
         secondary.appendChild(button);
       });
     });
