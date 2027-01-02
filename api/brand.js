@@ -12,7 +12,7 @@ const IMAGES = {
   "icon-512.png":["icon_512", "/icon-default-512.png"],
   "icon-maskable.png":["icon_maskable", "/icon-default-512.png"],
   "apple-touch-icon.png":["icon_180", "/icon-default-192.png"],
-  "share.jpg":["share", "/share-default.jpg"]
+  "share.jpg":["share", ""] // 올린 이미지가 없으면 그림 없이 공유한다
 };
 const COMPANY_FIELDS = ["operator", "representative", "business_number", "mail_order_number", "email", "phone", "address", "privacy_officer", "location_officer", "data_region", "price_partner", "price_pro"];
 const DEFAULT_COMPANY = { operator:"DASAFT", representative:"강찬희", email:"aufdass@gmail.com", data_region:"싱가포르(Supabase), 싱가포르·미국(Vercel), 미국(Apple)" };
@@ -88,6 +88,7 @@ module.exports = async function handler(req, res){
     }catch(error){ console.error("BiteBoss brand image:", String(error?.message || error)); }
   }
   res.setHeader("Cache-Control", "public, max-age=60, s-maxage=60");
+  if(!fallback) return res.status(404).send("Not found");
   return res.redirect(302, fallback);
 };
 module.exports.__test = { companyFrom, manifestFrom };

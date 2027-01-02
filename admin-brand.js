@@ -53,7 +53,7 @@
       <form class="brand-card" data-brand="icon"><h3>앱 아이콘</h3><p>홈 화면, 브라우저 탭, 설치한 앱에 표시됩니다. 1024×1024 이상의 정사각형 이미지를 올리세요. 모서리는 기기가 알아서 둥글게 자릅니다.</p>
         <div class="brand-preview is-icon">기본 아이콘</div><input class="brand-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="앱 아이콘 파일" required/><button class="primary-btn" type="submit">아이콘 저장</button><p class="brand-status" role="status"></p></form>
       <form class="brand-card" data-brand="share"><h3>공유 대표 이미지</h3><p>카카오톡이나 SNS에 링크를 보낼 때 표시됩니다. 1200×630 이미지를 권장하며, 비율이 다르면 가운데를 기준으로 자릅니다.</p>
-        <div class="brand-preview is-share">기본 이미지</div><input class="brand-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="공유 대표 이미지 파일" required/><button class="primary-btn" type="submit">공유 이미지 저장</button><p class="brand-status" role="status"></p></form>
+        <div class="brand-preview is-share">이미지 없음</div><input class="brand-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="공유 대표 이미지 파일" required/><button class="primary-btn" type="submit">공유 이미지 저장</button><p class="brand-status" role="status"></p></form>
       <form class="brand-card is-wide" data-brand="company"><h3>회사 정보</h3><p>고객지원, 약관, 개인정보 처리방침, 제휴 안내 페이지에 표시됩니다. 비워 둔 항목은 표시하지 않습니다. 요금 문구는 매장 > 제휴 안내에서 바꿉니다.</p>
         <div class="brand-form">${FIELDS.map(field).join("")}<button class="primary-btn is-wide" type="submit">회사 정보 저장</button></div><p class="brand-status" role="status"></p></form>
     </div>`;
@@ -67,7 +67,7 @@
         if(url){ const image = new Image(); image.alt = "현재 이미지"; image.src = url; box.appendChild(image); }
       };
       show(forms.icon, current.icon_512, "기본 아이콘");
-      show(forms.share, current.share, "기본 이미지");
+      show(forms.share, current.share, "이미지 없음");
       FIELDS.forEach(([name]) => { forms.company.elements[name].value = current.company?.[name] || ""; });
     }
     async function refresh(){ current = { ...(await load() || {}) }; paint(); }
