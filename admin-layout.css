@@ -201,12 +201,9 @@ body.admin-app #adminApp :is(.partner-request-toolbar,.partner-request-toolbar *
 .sheriff-aside{margin:14px 0 0;color:var(--console-dim);font-size:13px;line-height:1.5}
 .sheriff-aside.hidden{display:none}
 #sheriffRoles{display:flex;margin:12px 0 4px}
-.is-art .guide-mark-preview{background:#111;color:#fff}
-.is-art .guide-mark-preview:not(.is-default){border-radius:16px}
-.is-art .guide-mark-preview img{object-fit:contain;border-radius:0}
 .guide-mark-preview .is-red{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#d72f38}
 .guide-mark-preview .is-red svg{width:28px;height:28px}
-.wait-game-try{display:grid;gap:14px;justify-items:start}
+.wait-game-art{display:grid;gap:14px;justify-items:start}.wait-game-art h4{margin:10px 0 0;font-size:16px;font-weight:700}.wait-game-art .admin-dashboard-tabs,.wait-game-art .game-art-row{width:100%;margin:0}
 .wait-game-stores{display:grid}
 .wait-game-stores h4{margin:24px 0 4px;font-size:15px;font-weight:700}
 .wait-game-store{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ececea}
@@ -281,3 +278,5 @@ body.admin-app .admin-editor .admin-editor-head>div{flex:1;min-width:0}
 /* 제목은 위에 이미 있으므로 본문에서 되풀이하지 않는다 */
 body.admin-app .admin-editor .admin-edit-section>.section-head:not(:has(.store-plan-badge)),body.admin-app .admin-editor .admin-edit-section>.section-head :is(h3,p),body.admin-app .admin-editor .admin-edit-section>.biz-heading>div{display:none}
 body.admin-app .admin-editor .admin-edit-section>.biz-heading{justify-content:flex-end}
+#waitGameTabs{overflow-x:auto;scrollbar-width:none}#waitGameTabs::-webkit-scrollbar{display:none}#waitGameTabs button{flex:1 0 auto;padding:0 14px;white-space:nowrap}
+.admin-dashboard-tabs button[aria-pressed="true"]{background:#fff;color:#111;font-weight:700}

@@ -4,7 +4,7 @@
   "use strict";
   const ROUND = 30, MAX_SCORE = 100;
   const PAUSED = new Set(["hold", "outside", "low_accuracy", "cancelled"]);
-  const LABELS = Object.freeze({ mole:"두더지 잡기", stack:"버거 쌓기", catch:"음식 받기", timing:"타이밍 맞추기", runner:"포크 넘기" });
+  const LABELS = Object.freeze({ mole:"두더지 잡기", stack:"높이 쌓기", catch:"음식 받기", timing:"타이밍 맞추기", runner:"장애물 넘기" });
   const HINTS = { mole:"열리면 탭하세요", stack:"탭해서 쌓으세요", catch:"접시를 움직여 받으세요", timing:"빨간 칸에서 탭하세요", runner:"탭하면 점프" };
   const RED = "#d72f38";
   const CROWN_PATH = "M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z";
@@ -29,13 +29,41 @@
     return LABELS[kind] ? kind : "mole";
   }
 
-  // The pictures a store plays with: its own first, then everyone's. Empty ones fall back to the built-in drawings.
-  function art(config, storeId){
-    let own = config?.wait_game_stores;
-    if(typeof own === "string"){ try{ own = JSON.parse(own); }catch{ own = null; } }
-    const store = own?.[String(storeId || "")] || {}, one = name => String(store[name] || config?.[`wait_game_${name}`] || "").trim();
-    return { character:one("character"), bonus:one("bonus"), bomb:one("bomb") };
+  // What can be changed in each game: [key, name, where it shows, shape]. Every game keeps a set of its own.
+  const SLOTS = Object.freeze({
+    mole:[["character", "캐릭터", "1점"], ["bonus", "보너스", "3점"], ["bomb", "폭탄", "피할 것"]],
+    stack:[["character", "캐릭터", "재료 위"], ["bun", "바닥", "맨 아래", "wide"], ["layer1", "재료 1", "첫 번째", "wide"], ["layer2", "재료 2", "두 번째", "wide"], ["layer3", "재료 3", "세 번째", "wide"], ["layer4", "재료 4", "네 번째", "wide"]],
+    catch:[["character", "음식", "1점"], ["bonus", "보너스", "3점"], ["bomb", "폭탄", "피할 것"], ["plate", "접시", "받는 그릇", "bowl"]],
+    timing:[["character", "가운데", "다이얼 중앙"]],
+    runner:[["character", "캐릭터", "달리는 쪽"], ["obstacle", "장애물", "넘을 것", "free"], ["back", "배경", "뒤쪽 소품", "free"]]
+  });
+  const TIPS = Object.freeze({
+    mole:"배경이 투명한 PNG가 좋습니다. 일반 사진은 동그랗게 잘립니다.",
+    stack:"바닥과 재료는 가로로 긴 그림이 좋습니다. 일반 사진은 가운데만 띠처럼 나옵니다.",
+    catch:"접시는 옆에서 본 그릇 그림이 좋습니다. 배경이 투명한 PNG를 권합니다.",
+    timing:"매장 로고나 대표 메뉴가 잘 어울립니다.",
+    runner:"장애물은 세로로 긴 그림이 좋습니다. 배경이 투명한 PNG를 권합니다."
+  });
+  const parsed = value => { if(typeof value === "string"){ try{ value = JSON.parse(value); }catch{ value = null; } } return value && typeof value === "object" && !Array.isArray(value) ? value : {}; };
+  const sharedKind = config => LABELS[config?.wait_game_kind] ? config.wait_game_kind : "mole";
+
+  // Sets saved before every game had its own belong to the game that was played with them.
+  function sets(row, home){
+    const own = parsed(row?.art), out = {};
+    for(const kind of Object.keys(SLOTS)){
+      const from = own[kind] || (!row?.art && kind === home ? row : null);
+      const set = Object.fromEntries(SLOTS[kind].map(([name]) => [name, String(from?.[name] || "").trim()]).filter(([, value]) => value));
+      if(Object.keys(set).length) out[kind] = set;
+    }
+    return out;
   }
+  const sharedArt = config => sets({ art:config?.wait_game_art || null, character:config?.wait_game_character, bonus:config?.wait_game_bonus, bomb:config?.wait_game_bomb }, sharedKind(config));
+  function storeArt(config, storeId){
+    const row = parsed(config?.wait_game_stores)[String(storeId || "")];
+    return sets(row, LABELS[row?.game] ? row.game : sharedKind(config));
+  }
+  // The pictures a store plays this game with: its own first, then everyone's. Empty ones fall back to the built-in drawings.
+  const art = (config, storeId, kind = pick(config, storeId)) => ({ ...sharedArt(config)[kind], ...storeArt(config, storeId)[kind] });
 
   // A picture, an emoji or the built-in drawing: as markup for plates and as a drawing for the canvas games.
   function asset(source, builtIn, look){
@@ -46,6 +74,8 @@
     const ready = () => picture.complete && picture.naturalWidth > 0;
     return {
       builtIn:!value,
+      picture:() => isPicture && ready() ? picture : null,
+      ratio:() => picture.naturalWidth / picture.naturalHeight || 1,
       html(){
         if(emoji){ const span = document.createElement("span"); span.className = "wait-game-emoji"; span.textContent = emoji; return span.outerHTML; }
         return isPicture && ready() ? `<img src="${value.replace(/"/g, "%22")}" alt="" draggable="false">` : builtIn;
@@ -174,8 +204,10 @@
     const spawn = () => { const last = layers[layers.length - 1]; moving = { w:last.w, x:0, dir:layers.length % 2 ? 1 : -1 }; moving.x = moving.dir > 0 ? moving.w / 2 : size.w - moving.w / 2; };
     function reset(){ layers = [{ x:size.w / 2, w:base(), bun:true }]; falling = []; lift = 0; land = 0; bounce = 0; fx.clear(); spawn(); }
     function slab(x, y, w, at, bun, turn = 0){
-      const kind = bun ? -1 : at % FOOD.length, h = H - 1.5, left = -w / 2, top = -h;
+      const kind = bun ? -1 : at % FOOD.length, h = H - 1.5, left = -w / 2, top = -h, own = art[bun ? "bun" : `layer${kind + 1}`].picture();
       ctx.save(); ctx.translate(x, y - 1); if(turn) ctx.rotate(turn);
+      // An own picture is cut to the width that is left, like the food itself.
+      if(own){ const part = Math.min(1, w / base()); ctx.drawImage(own, own.naturalWidth * (1 - part) / 2, 0, own.naturalWidth * part, own.naturalHeight, left, top, w, h); ctx.restore(); return; }
       ctx.fillStyle = shade(ctx, 0, top, 0, 0, ...(bun ? ["#f3bd70", "#bf752c"] : FOOD[kind]));
       ctx.beginPath(); ctx.roundRect(left, top, w, h, bun ? [6, 6, 13, 13] : [11, 5, 9, 7][kind]); ctx.fill();
       // Cheese melts over whatever lies under it.
@@ -226,7 +258,7 @@
         layers.push(placed);
         land = 1; bounce = 1;
         if(perfect) fx.ring(placed.x, y, placed.w * .62, 17);
-        fx.crumbs(placed.x, y, FOOD[at % FOOD.length][0], perfect ? 10 : 5);
+        fx.crumbs(placed.x, y, art[`layer${at % FOOD.length + 1}`].picture() ? "#d9d9de" : FOOD[at % FOOD.length][0], perfect ? 10 : 5);
         spawn();
         return () => api.add(perfect ? 2 : 1, placed.x, Math.max(30, y - 60));
       }
@@ -239,8 +271,9 @@
     const line = () => size.h - 40, width = () => Math.min(108, size.w * .31);
     // The dish is drawn in two halves, so what lands drops in behind its front edge.
     function dish(front){
-      const half = width() / 2;
+      const half = width() / 2, own = art.plate.picture();
       ctx.save(); ctx.translate(shown, line() + dip * 7); ctx.rotate(tilt);
+      if(own){ if(front) ctx.drawImage(own, -half, -7, half * 2, half * .8); ctx.restore(); return; }
       if(!front){ oval(ctx, 0, 0, half, 9); ctx.fillStyle = "#1a1a1f"; ctx.fill(); }
       else{
         ctx.fillStyle = shade(ctx, -half, 0, half, 18, ...SILVER);
@@ -366,7 +399,9 @@
           if(y <= 0){ y = 0; vy = 0; if(air){ air = false; squash = 1; fx.crumbs(middle, ground - 1, "#8b8b95", 4); } }
           safe = Math.max(0, safe - delta);
           next -= delta;
-          if(next <= 0){ forks.push({ x:size.w + 10, w:pace > .25 && Math.random() < .3 ? 30 : 13, h:between(32, 48) }); next = between(.82, 1.35) - pace * .2; }
+          if(next <= 0){ forks.push({ x:size.w + 10, w:pace > .25 && Math.random() < .3 ? 30 : 13, h:between(32, 48) }); next = between(.82, 1.35) - pace * .2;
+            const item = forks[forks.length - 1];
+            if(art.obstacle.picture()){ item.one = Math.max(12, Math.min(44, item.h * art.obstacle.ratio())); item.two = item.w > 20 && item.one < 24; item.w = item.two ? item.one * 2 + 3 : item.one; } }
           forks.forEach(item => {
             item.x -= speed * delta;
             if(!item.done && item.x + item.w < left){ item.done = true; if(!item.hit) api.add(1, middle, ground - 124); }
@@ -377,13 +412,18 @@
         // Covered plates stand further back on the same table and pass more slowly.
         const step = 168, shift = road * .28 % (step * 2);
         ctx.globalAlpha = .42;
-        for(let i = -1; i * step - shift < size.w + step; i += 1){ const x = i * step - shift + 90, big = i % 2 ? 96 : 74; drawPlate(ctx, x, ground - 15, big * .6, 8); drawLid(ctx, x, ground - 17, big); }
+        for(let i = -1; i * step - shift < size.w + step; i += 1){ const x = i * step - shift + 90, big = i % 2 ? 96 : 74; drawPlate(ctx, x, ground - 15, big * .6, 8);
+          const own = art.back.picture(); if(!own){ drawLid(ctx, x, ground - 17, big); continue; }
+          const scale = Math.min(big * .9 / own.naturalWidth, big * .7 / own.naturalHeight), w = own.naturalWidth * scale, h = own.naturalHeight * scale; ctx.drawImage(own, x - w / 2, ground - 14 - h, w, h); }
         ctx.globalAlpha = 1;
         ctx.fillStyle = shade(ctx, 0, ground - 4, 0, size.h, "#26262c", "#0b0b0d"); ctx.fillRect(0, ground - 4, size.w, size.h - ground + 4);
         ctx.fillStyle = "#4a4a54"; ctx.fillRect(0, ground - 4, size.w, 1.5);
         ctx.fillStyle = "rgba(255,255,255,.07)";
         for(let x = -(road % 92); x < size.w; x += 92){ ctx.beginPath(); ctx.roundRect(x, ground + 15, 40, 3, 1.5); ctx.fill(); }
-        forks.forEach(item => { ctx.globalAlpha = item.hit ? .35 : 1; fork(item.x, ground, item.h); if(item.w > 20) fork(item.x + 18, ground, item.h - 5); });
+        forks.forEach(item => { ctx.globalAlpha = item.hit ? .35 : 1;
+          const own = item.one && art.obstacle.picture();
+          if(own){ ctx.drawImage(own, item.x, ground - item.h, item.one, item.h); if(item.two) ctx.drawImage(own, item.x + item.one + 3, ground - item.h + 5, item.one, item.h - 5); return; }
+          fork(item.x, ground, item.h); if(item.w > 20) fork(item.x + 18, ground, item.h - 5); });
         ctx.globalAlpha = 1;
         fade(ctx, 0, 0, 26, 0); fade(ctx, size.w, 0, size.w - 34, 0);
         ctx.fillStyle = "rgba(0,0,0,.5)"; oval(ctx, middle, ground + 2, body * .42 * (1 - Math.min(.6, y / 180)), 4); ctx.fill();
@@ -402,7 +442,7 @@
 
   /* ---- the frame around every game ---- */
 
-  function start(host, { kind = "mole", character = "", bonus = "", bomb = "", onScore = null } = {}){
+  function start(host, { kind = "mole", pictures = {}, onScore = null } = {}){
     stop();
     if(!host) return null;
     if(!GAMES[kind]) kind = "mole";
@@ -415,7 +455,9 @@
     face.addEventListener("error", () => { face.hidden = true; });
     const state = { frame:0, last:0, played:0, score:0, best:readBest(kind), running:false, over:false, overAt:0, top:null, sent:0 };
     const surfaces = [];
+    const { character = "", bonus = "", bomb = "" } = pictures || {};
     const art = { face:asset(character, CROWN, "face"), bonus:asset(bonus || character, CROWN, bonus ? "" : "bonus"), bomb:asset(bomb, BOMB), bonusOnBadge:!bonus };
+    SLOTS[kind].forEach(([name, , , shape]) => { if(shape) art[name] = asset(pictures?.[name], CROWN); });
 
     const isPaused = () => PAUSED.has(screen.dataset.status);
 
@@ -544,5 +586,5 @@
     running?.end();
   }
 
-  window.BiteBossWaitGame = Object.freeze({ start, stop, pick, art, LABELS, CROWN, BOMB });
+  window.BiteBossWaitGame = Object.freeze({ start, stop, pick, art, sharedArt, storeArt, sharedKind, SLOTS, LABELS, TIPS, CROWN, BOMB });
 })();

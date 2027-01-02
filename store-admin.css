@@ -106,7 +106,7 @@ body.store-admin-app{min-height:100dvh;background:#f1f1f3;color:#111}
 .store-admin-app .impact-period{flex:0 0 auto;width:92px;padding-left:14px;padding-right:8px}
 .store-admin-app .benefit-verify{margin-top:20px}
 
-/* 1.1.12: same language as the app: white page, hairlines, filled inputs */
+/* 1.1.14: same language as the app: white page, hairlines, filled inputs */
 body.store-admin-app{background:#fff}
 .store-admin-brand{height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .store-admin-brand h1{min-width:0;overflow:hidden;font-size:18px;text-overflow:ellipsis;white-space:nowrap}
@@ -504,10 +504,13 @@ body.store-admin-app{background:#f1f1ef}
 /* 매장 전용 게임 이미지 */
 .game-art-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;grid-column:1/-1}
 .game-art{display:grid;justify-items:center;gap:6px;min-width:0;margin:0;padding:12px 8px;border:1px solid #e6e6e8;border-radius:16px;text-align:center}
+.game-art-row[hidden]{display:none}.game-art-row[data-count="1"]{grid-template-columns:minmax(0,160px)}.game-art-row[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}@media(min-width:720px){.game-art-row[data-count="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.game-art.is-wide .guide-mark-preview{width:100%;border-radius:16px}.game-art.is-wide .guide-mark-preview svg{width:80%;height:auto}.game-art.is-wide .guide-mark-preview img{width:88%;height:auto}
 .game-art strong{font-size:14px;font-weight:700}
 .game-art small{color:#68686e;font-size:12px}
-.game-art .guide-mark-preview{width:72px;height:72px}
-.game-art label{position:relative;display:grid;place-items:center;width:100%;min-height:44px;padding:0 4px;font-size:13px;overflow:hidden;cursor:pointer}
+.game-art{align-content:start}.game-art .guide-mark-preview{width:72px;height:72px;border-radius:16px;background:#111;color:#fff}.game-art .guide-mark-preview img{object-fit:contain}
+.game-art label{position:relative;display:grid;justify-items:center;gap:6px;width:100%;border-radius:12px;cursor:pointer}.game-art label .secondary-btn{display:grid;place-items:center;width:100%;min-height:44px;padding:0 4px;font-size:13px}
+.game-art-tip{grid-column:1/-1;margin:0;color:#68686e;font-size:13px;line-height:1.5}
 .game-art label:focus-within{outline:2px solid #111;outline-offset:2px}
 .game-art input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 .game-art .text-btn{min-height:44px;font-size:13px}

@@ -39,6 +39,7 @@
       wait_game_character:"",
       wait_game_bonus:"",
       wait_game_bomb:"",
+      wait_game_art:null,
       wait_game_stores:{},
       partner_banners:[],
       ad_public_campaigns:[],
