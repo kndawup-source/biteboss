@@ -12,7 +12,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://biteboss.dasaft.com/" />
   <meta property="og:site_name" content="Bite Boss" />
-  <meta name="biteboss-build" content="1.1.5" />
+  <meta name="biteboss-build" content="1.1.7" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +26,8 @@
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/png" href="/brand/icon-192.png" />
   <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
-  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.1.5" />
-  <link rel="stylesheet" href="/styles.css?v=1.1.5" />
+  <link rel="manifest" href="/brand/manifest.webmanifest?v=1.1.7" />
+  <link rel="stylesheet" href="/styles.css?v=1.1.7" />
 </head>
 <body class="user-app home-active">
 <div id="app" class="app-shell">
@@ -83,6 +83,8 @@
         <input id="storeSearch" class="input" type="search" aria-label="매장, 카테고리 또는 지역 검색" autocomplete="off" placeholder="매장이나 지역 이름" />
       </div>
 
+      <section id="heroBanners" class="hero-banners" aria-label="배너">
+        <div class="hero-track">
       <button id="challengeNextCard" class="challenge-hero" type="button" aria-label="다음 목표 매장 정보 열기">
         <span id="challengeNextLabel" class="challenge-hero-label">다음 목표</span>
         <strong id="challengeNextTarget">주변 매장 찾는 중</strong>
@@ -90,6 +92,10 @@
         <b id="challengeNextDistance" class="hidden"></b>
         <i id="challengeNextCrown" class="challenge-hero-crown hidden" aria-hidden="true"><svg viewBox="2 2 20 20"><path d="M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z"/></svg></i>
       </button>
+        </div>
+        <button class="hero-count" type="button" hidden></button>
+      </section>
+      <div id="storeCollection" class="store-collection hidden"><div><h3 id="storeCollectionTitle" tabindex="-1"></h3><span id="storeCollectionCount"></span></div><button id="storeCollectionClose" type="button">닫기</button></div>
 
       <aside id="storesLoginNotice" class="challenge-login-line hidden" aria-label="로그인 안내">
         <span>점령하려면 로그인이 필요해요.</span>
@@ -350,17 +356,18 @@
   </div>
 </div>
 
-<script src="/error-report.js?v=1.1.5"></script>
-<script src="/dialog.js?v=1.1.5"></script>
-<script src="/store-promo.js?v=1.1.5"></script>
-<script src="/wait-game.js?v=1.1.5"></script>
-<script src="/store-profile.js?v=1.1.5"></script>
-<script src="/map-engine.js?v=1.1.5"></script>
-<script src="/sheriff.js?v=1.1.5"></script>
-<script src="/store-passes.js?v=1.1.5"></script>
-<script src="/location-consent.js?v=1.1.5"></script>
-<script src="/store-map-view.js?v=1.1.5"></script>
-<script src="/legal-page.js?v=1.1.5"></script>
-<script src="/bootstrap.js?v=1.1.5"></script>
+<script src="/error-report.js?v=1.1.7"></script>
+<script src="/dialog.js?v=1.1.7"></script>
+<script src="/store-promo.js?v=1.1.7"></script>
+<script src="/wait-game.js?v=1.1.7"></script>
+<script src="/store-profile.js?v=1.1.7"></script>
+<script src="/map-engine.js?v=1.1.7"></script>
+<script src="/sheriff.js?v=1.1.7"></script>
+<script src="/store-passes.js?v=1.1.7"></script>
+<script src="/hero-banners.js?v=1.1.7"></script>
+<script src="/location-consent.js?v=1.1.7"></script>
+<script src="/store-map-view.js?v=1.1.7"></script>
+<script src="/legal-page.js?v=1.1.7"></script>
+<script src="/bootstrap.js?v=1.1.7"></script>
 </body>
 </html>

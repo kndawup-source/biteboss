@@ -6,7 +6,7 @@
   const PAUSED = new Set(["hold", "outside", "low_accuracy", "cancelled"]);
   const LABELS = Object.freeze({ mole:"두더지 잡기", stack:"버거 쌓기", catch:"음식 받기", timing:"타이밍 맞추기", runner:"포크 넘기" });
   const HINTS = { mole:"열리면 탭하세요", stack:"탭해서 쌓으세요", catch:"접시를 움직여 받으세요", timing:"빨간 칸에서 탭하세요", runner:"탭하면 점프" };
-  const RED = "#d72f38", LINE = "#3d3d46", PLATE = "#1d1d22";
+  const RED = "#d72f38";
   const CROWN_PATH = "M4 16.1 2.9 8.2a.6.6 0 0 1 1-.5l4.3 3.2 3.2-5.3a.7.7 0 0 1 1.2 0l3.2 5.3 4.3-3.2a.6.6 0 0 1 1 .5L20 16.1zM4.6 17.9h14.8a.6.6 0 0 1 .6.6v.6a.6.6 0 0 1-.6.6H4.6a.6.6 0 0 1-.6-.6v-.6a.6.6 0 0 1 .6-.6z";
   const svg = body => `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="2 2 20 20" fill="#fff">${body}</svg>`;
   const CROWN = svg(`<path d="${CROWN_PATH}"/>`);
@@ -30,7 +30,7 @@
   }
 
   // A picture, an emoji or the built-in drawing: as markup for plates and as a drawing for the canvas games.
-  function asset(source, builtIn, onBadge){
+  function asset(source, builtIn, look){
     const value = String(source || "").trim(), isPicture = /^(https:|blob:)/.test(value), emoji = value && !isPicture ? value : "";
     const picture = new Image();
     picture.decoding = "async";
@@ -42,17 +42,27 @@
         if(emoji){ const span = document.createElement("span"); span.className = "wait-game-emoji"; span.textContent = emoji; return span.outerHTML; }
         return isPicture && ready() ? `<img src="${value.replace(/"/g, "%22")}" alt="" draggable="false">` : builtIn;
       },
-      draw(ctx, x, y, size){
-        if(onBadge){ ctx.fillStyle = RED; ctx.beginPath(); ctx.arc(x, y, size / 2, 0, Math.PI * 2); ctx.fill(); size *= .62; }
+      // The same coin as on the plates: white for a point, red for the bonus. Own pictures stand without one.
+      draw(ctx, x, y, size, { turn = 0 } = {}){
+        const coin = look === "bonus" || (look === "face" && !value);
+        ctx.save(); ctx.translate(x, y); if(turn) ctx.rotate(turn);
+        if(coin){
+          ctx.fillStyle = look === "bonus" ? RED : "#fff"; oval(ctx, 0, 0, size / 2, size / 2); ctx.fill();
+          ctx.strokeStyle = look === "bonus" ? "rgba(255,255,255,.45)" : "#dcdcd8"; ctx.lineWidth = 1.2; oval(ctx, 0, 0, size / 2 - 3.2, size / 2 - 3.2); ctx.stroke();
+          size *= .62;
+        }
         if(emoji){
           ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.font = `${size * .84}px system-ui, "Apple Color Emoji", sans-serif`;
-          ctx.fillText(emoji, x, y + size * .04);
-          return;
+          ctx.fillText(emoji, 0, size * .04);
+        }else if(coin && !value){
+          ctx.scale(size / 20, size / 20); ctx.translate(-12, -12);
+          ctx.fillStyle = look === "bonus" ? "#fff" : "#111"; ctx.fill(CROWN_SHAPE);
+        }else if(ready()){
+          const scale = Math.min(size / picture.naturalWidth, size / picture.naturalHeight), w = picture.naturalWidth * scale, h = picture.naturalHeight * scale;
+          ctx.drawImage(picture, -w / 2, -h / 2, w, h);
         }
-        if(!ready()) return;
-        const scale = Math.min(size / picture.naturalWidth, size / picture.naturalHeight);
-        ctx.drawImage(picture, x - picture.naturalWidth * scale / 2, y - picture.naturalHeight * scale / 2, picture.naturalWidth * scale, picture.naturalHeight * scale);
+        ctx.restore();
       }
     };
   }
@@ -101,16 +111,72 @@
     };
   }
 
+  /* ---- one set of materials for the drawn games: the covered plates of the first game ---- */
+
+  const CROWN_SHAPE = new Path2D(CROWN_PATH);
+  const shade = (ctx, x0, y0, x1, y1, ...colors) => { const fill = ctx.createLinearGradient(x0, y0, x1, y1); colors.forEach((color, at) => fill.addColorStop(at / (colors.length - 1), color)); return fill; };
+  const STEEL = ["#5b5b66", "#34343c", "#25252b"], SILVER = ["#f6f6f8", "#b9b9c2", "#6e6e79"];
+
+  function oval(ctx, x, y, rx, ry){ ctx.beginPath(); ctx.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2); }
+  function drawPlate(ctx, x, y, rx, ry){
+    ctx.lineWidth = 1.5;
+    oval(ctx, x, y, rx, ry); ctx.fillStyle = "#1a1a1f"; ctx.fill(); ctx.strokeStyle = "#3a3a43"; ctx.stroke();
+    oval(ctx, x, y - ry * .12, rx * .73, ry * .6); ctx.fillStyle = "#111114"; ctx.fill(); ctx.strokeStyle = "#2a2a31"; ctx.stroke();
+  }
+  function drawLid(ctx, x, y, w){
+    const h = w * .5;
+    ctx.fillStyle = shade(ctx, x - w / 2, y - h, x + w / 2, y, ...STEEL);
+    oval(ctx, x, y - h - w * .03, w * .05, w * .05); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y - w * .05, w * .46, h * .92, 0, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - w / 2, y - w * .06, w, w * .06, w * .03); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = w * .025; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.ellipse(x, y - w * .05, w * .35, h * .7, 0, Math.PI * 1.1, Math.PI * 1.33); ctx.stroke();
+  }
+
+  // What runs off the stage fades out instead of being cut.
+  function fade(ctx, x0, y0, x1, y1){
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = shade(ctx, x0 === x1 ? 0 : x0, y0 === y1 ? 0 : y0, x0 === x1 ? 0 : x1, y0 === y1 ? 0 : y1, "#000", "rgba(0,0,0,0)");
+    ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0) || ctx.canvas.width, Math.abs(y1 - y0) || ctx.canvas.height);
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // Rings and crumbs: what a touch leaves behind.
+  function effects(ctx){
+    let rings = [], bits = [];
+    return {
+      clear(){ rings = []; bits = []; },
+      ring(x, y, rx, ry, color = "#fff"){ rings.push({ x, y, rx, ry, color, t:0 }); },
+      crumbs(x, y, color, count = 7){ for(let i = 0; i < count; i += 1) bits.push({ x:x + between(-16, 16), y, vx:between(-130, 130), vy:between(-250, -90), r:between(1.5, 3.2), color, t:0 }); },
+      draw(delta){
+        rings = rings.filter(ring => (ring.t += delta / .4) < 1);
+        rings.forEach(ring => { const grow = .7 + .6 * (1 - (1 - ring.t) ** 2); ctx.globalAlpha = 1 - ring.t; ctx.strokeStyle = ring.color; ctx.lineWidth = 2.5; oval(ctx, ring.x, ring.y, ring.rx * grow, ring.ry * grow); ctx.stroke(); });
+        bits = bits.filter(bit => (bit.t += delta / .55) < 1);
+        bits.forEach(bit => { bit.vy += 900 * delta; bit.x += bit.vx * delta; bit.y += bit.vy * delta; ctx.globalAlpha = 1 - bit.t; ctx.fillStyle = bit.color; oval(ctx, bit.x, bit.y, bit.r, bit.r); ctx.fill(); });
+        ctx.globalAlpha = 1;
+      }
+    };
+  }
+
   function stack({ canvas, art, api }){
-    const { ctx, size } = canvas(), H = 26;
-    const FILL = [["#6b3a24", 7], ["#ffc94a", 4], ["#e5484d", 6], ["#f4e6ea", 5]];
-    let layers, moving, falling, lift, flash;
+    const { ctx, size } = canvas(), H = 26, fx = effects(ctx);
+    const FOOD = [["#8a5238", "#4a2617"], ["#ffdc7c", "#eda92f"], ["#f2686b", "#bb2a32"], ["#f3bd70", "#bf752c"]];
+    let layers, moving, falling, lift, land, bounce;
     const base = () => Math.min(170, size.w * .46);
-    const spawn = () => { const last = layers[layers.length - 1]; moving = { w:last.w, x:0, dir:layers.length % 2 ? 1 : -1, t:0 }; moving.x = moving.dir > 0 ? moving.w / 2 : size.w - moving.w / 2; };
-    function reset(){ layers = [{ x:size.w / 2, w:base(), bun:true }]; falling = []; lift = 0; flash = 0; spawn(); }
-    function slab(x, y, w, at, bun){
-      ctx.fillStyle = bun ? "#e6a24c" : FILL[at % FILL.length][0];
-      ctx.beginPath(); ctx.roundRect(x - w / 2, y - H + 2, w, H - 3, bun ? 11 : FILL[at % FILL.length][1]); ctx.fill();
+    const spawn = () => { const last = layers[layers.length - 1]; moving = { w:last.w, x:0, dir:layers.length % 2 ? 1 : -1 }; moving.x = moving.dir > 0 ? moving.w / 2 : size.w - moving.w / 2; };
+    function reset(){ layers = [{ x:size.w / 2, w:base(), bun:true }]; falling = []; lift = 0; land = 0; bounce = 0; fx.clear(); spawn(); }
+    function slab(x, y, w, at, bun, turn = 0){
+      const kind = bun ? -1 : at % FOOD.length, h = H - 1.5, left = -w / 2, top = -h;
+      ctx.save(); ctx.translate(x, y - 1); if(turn) ctx.rotate(turn);
+      ctx.fillStyle = shade(ctx, 0, top, 0, 0, ...(bun ? ["#f3bd70", "#bf752c"] : FOOD[kind]));
+      ctx.beginPath(); ctx.roundRect(left, top, w, h, bun ? [6, 6, 13, 13] : [11, 5, 9, 7][kind]); ctx.fill();
+      // Cheese melts over whatever lies under it.
+      if(kind === 1 && w > 34) [[.2, 7, 8], [.52, 9, 5], [.8, 7, 9]].forEach(([place, wide, drop]) => { const px = left + w * place, half = wide * Math.min(1, w / 90); ctx.beginPath(); ctx.moveTo(px - half * 1.5, -1); ctx.quadraticCurveTo(px - half, drop + 3, px, drop); ctx.quadraticCurveTo(px + half, drop - 3, px + half * 1.5, -1); ctx.fill(); });
+      ctx.lineCap = "round"; ctx.lineWidth = 2;
+      if(w > 26){
+        ctx.strokeStyle = "rgba(255,255,255,.34)"; ctx.beginPath(); ctx.moveTo(left + 10, top + 4.5); ctx.lineTo(left + Math.max(14, w * .42), top + 4.5); ctx.stroke();
+      }
+      ctx.restore();
     }
     return {
       reset,
@@ -121,34 +187,38 @@
         if(moving.x < moving.w / 2){ moving.x = moving.w / 2; moving.dir = 1; }
         const want = Math.max(0, (layers.length + 1) * H - size.h * .52);
         lift += (want - lift) * Math.min(1, delta * 9);
-        flash = Math.max(0, flash - delta * 3);
-        falling.forEach(piece => { piece.v += 1500 * delta; piece.y += piece.v * delta; });
+        land = Math.max(0, land - delta / .12); bounce = Math.max(0, bounce - delta / .3);
+        falling.forEach(piece => { piece.v += 1500 * delta; piece.y += piece.v * delta; piece.turn += piece.spin * delta; });
         falling = falling.filter(piece => piece.y < size.h + 60);
-        const ground = size.h - 12 + lift;
-        ctx.fillStyle = PLATE; ctx.strokeStyle = LINE; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(size.w / 2, ground - 2, base() * .72, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        layers.forEach((layer, at) => { const y = ground - at * H; if(y > -H && y < size.h + H) slab(layer.x, y, layer.w, at - 1, layer.bun); });
-        falling.forEach(piece => slab(piece.x, piece.y, piece.w, piece.at));
-        const top = ground - layers.length * H;
-        slab(moving.x, top - 6, moving.w, layers.length - 1);
-        art.face.draw(ctx, moving.x, top - H - 23, 40);
-        if(flash > 0){ ctx.globalAlpha = flash; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; const last = layers[layers.length - 1]; ctx.beginPath(); ctx.roundRect(last.x - last.w / 2 - 5, ground - layers.length * H + 1, last.w + 10, H + 2, 12); ctx.stroke(); ctx.globalAlpha = 1; }
+        const ground = size.h - 18 + lift, top = ground - layers.length * H, last = layers[layers.length - 1];
+        // A spot of light falls on the place to hit.
+        ctx.fillStyle = shade(ctx, 0, 0, 0, Math.max(1, top + H), "rgba(255,255,255,0)", "rgba(255,255,255,.07)");
+        ctx.fillRect(last.x - last.w / 2, 0, last.w, Math.max(0, top + H));
+        drawPlate(ctx, size.w / 2, ground + 1, base() * .78, 15);
+        layers.forEach((layer, at) => { const y = ground - at * H - (at === layers.length - 1 ? land * 7 : 0) + Math.sin(bounce * Math.PI) * 2.5 * Math.min(1, at / 4); if(y > -H && y < size.h + H) slab(layer.x, y, layer.w, at - 1, layer.bun); });
+        if(lift > 4) fade(ctx, 0, size.h, 0, size.h - 70);
+        falling.forEach(piece => slab(piece.x, piece.y, piece.w, piece.at, false, piece.turn));
+        slab(moving.x, top - 8, moving.w, layers.length - 1);
+        art.face.draw(ctx, moving.x, top - H - 29, 44, { turn:moving.dir * .1 });
+        fx.draw(delta);
       },
       press(){
         const last = layers[layers.length - 1], offset = moving.x - last.x, left = last.w - Math.abs(offset), at = layers.length - 1;
-        const y = size.h - 12 + lift - layers.length * H;
+        const y = size.h - 18 + lift - layers.length * H;
         if(left <= 8){
           // A miss drops the piece and hands back a wider one, so the round goes on.
-          falling.push({ x:moving.x, y, w:moving.w, v:0, at });
+          falling.push({ x:moving.x, y, w:moving.w, v:0, at, turn:0, spin:moving.dir * 2.4 });
           spawn(); moving.w = Math.min(base(), Math.max(moving.w, base() * .6));
           last.w = Math.max(last.w, moving.w);
           return () => api.add(0, moving.x, y);
         }
         const perfect = Math.abs(offset) < 6;
         const placed = perfect ? { x:last.x, w:Math.min(base(), last.w + 6) } : { x:last.x + offset / 2, w:left };
-        if(!perfect) falling.push({ x:offset > 0 ? placed.x + placed.w / 2 + Math.abs(offset) / 2 : placed.x - placed.w / 2 - Math.abs(offset) / 2, y, w:Math.abs(offset), v:0, at });
-        else flash = 1;
+        if(!perfect) falling.push({ x:offset > 0 ? placed.x + placed.w / 2 + Math.abs(offset) / 2 : placed.x - placed.w / 2 - Math.abs(offset) / 2, y, w:Math.abs(offset), v:0, at, turn:0, spin:Math.sign(offset) * 5 });
         layers.push(placed);
+        land = 1; bounce = 1;
+        if(perfect) fx.ring(placed.x, y, placed.w * .62, 17);
+        fx.crumbs(placed.x, y, FOOD[at % FOOD.length][0], perfect ? 10 : 5);
         spawn();
         return () => api.add(perfect ? 2 : 1, placed.x, Math.max(30, y - 60));
       }
@@ -156,33 +226,64 @@
   }
 
   function catcher({ canvas, art, api }){
-    const { ctx, size } = canvas();
-    let items, plate, next;
-    const line = () => size.h - 30, width = () => Math.min(104, size.w * .3);
+    const { ctx, size } = canvas(), fx = effects(ctx);
+    let items, plate, next, shown, tilt, dip;
+    const line = () => size.h - 40, width = () => Math.min(108, size.w * .31);
+    // The dish is drawn in two halves, so what lands drops in behind its front edge.
+    function dish(front){
+      const half = width() / 2;
+      ctx.save(); ctx.translate(shown, line() + dip * 7); ctx.rotate(tilt);
+      if(!front){ oval(ctx, 0, 0, half, 9); ctx.fillStyle = "#1a1a1f"; ctx.fill(); }
+      else{
+        ctx.fillStyle = shade(ctx, -half, 0, half, 18, ...SILVER);
+        ctx.beginPath(); ctx.ellipse(0, 0, half, 9, 0, 0, Math.PI); ctx.bezierCurveTo(-half * .9, 20, -half * .45, 26, 0, 26); ctx.bezierCurveTo(half * .45, 26, half * .9, 20, half, 0); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(-half * .32, 25, half * .64, 5, 2.5); ctx.fill();
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; oval(ctx, 0, 0, half, 9); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.beginPath(); ctx.ellipse(0, 5, half * .78, 14, 0, Math.PI * .68, Math.PI * .86); ctx.stroke();
+      }
+      ctx.restore();
+    }
     return {
-      reset(){ items = []; plate = size.w / 2; next = .2; },
+      reset(){ items = []; plate = shown = size.w / 2; next = .2; tilt = 0; dip = 0; fx.clear(); },
       step(delta){
         const pace = api.pace();
         next -= delta;
         if(next <= 0){
           const luck = Math.random();
-          items.push({ x:between(26, size.w - 26), y:-24, kind:!api.running() || luck < .62 ? "face" : luck < .75 ? "bonus" : "bomb", v:size.h * (api.running() ? between(.5, .62) + pace * .4 : .34) });
+          items.push({ x:between(26, size.w - 26), y:-24, turn:between(0, 6), kind:!api.running() || luck < .62 ? "face" : luck < .75 ? "bonus" : "bomb", v:size.h * (api.running() ? between(.5, .62) + pace * .4 : .34) });
           next = api.running() ? .68 - pace * .28 : 1.1;
         }
         plate = Math.max(width() / 2, Math.min(size.w - width() / 2, plate));
+        const before = shown;
+        shown += (plate - shown) * Math.min(1, delta * 34);
+        tilt += (Math.max(-.2, Math.min(.2, (shown - before) * .02)) - tilt) * Math.min(1, delta * 12);
+        dip = Math.max(0, dip - delta * 5);
         items = items.filter(item => {
-          item.y += item.v * delta;
+          item.y += item.v * delta; item.turn += delta * 5;
           if(api.running() && !item.past && item.y > line() - 14){
             item.past = true;
-            if(Math.abs(item.x - plate) < width() / 2 + 6){ api.add({ face:1, bonus:3, bomb:-2 }[item.kind], item.x, line() - 56); return false; }
+            if(Math.abs(item.x - plate) < width() / 2 + 6){
+              item.caught = true; dip = 1;
+              fx.ring(shown, line(), width() * .6, 13, item.kind === "face" ? "#fff" : "#ff4d57");
+              api.add({ face:1, bonus:3, bomb:-2 }[item.kind], item.x, line() - 66);
+            }
           }
-          return item.y < size.h + 30;
+          if(item.caught) item.x += (shown - item.x) * Math.min(1, delta * 20);
+          return item.y < (item.caught ? line() + 16 : size.h + 30);
         });
-        items.forEach(item => art[item.kind].draw(ctx, item.x, item.y, 42));
-        ctx.fillStyle = "#fff";
-        ctx.beginPath(); ctx.ellipse(plate, line(), width() / 2, 11, 0, 0, Math.PI); ctx.lineTo(plate - width() / 2, line()); ctx.fill();
-        ctx.fillRect(plate - width() / 2, line() - 3, width(), 4);
-        ctx.fillRect(plate - 15, line() + 10, 30, 4);
+        drawPlate(ctx, size.w / 2, size.h - 7, size.w * .46, 6);
+        const put = item => {
+          ctx.globalAlpha = Math.max(0, Math.min(1, (item.y + 24) / 44, item.past && !item.caught ? 1 - (item.y - line()) / 34 : 1));
+          if(!item.past){
+            ctx.fillStyle = shade(ctx, 0, item.y - 74, 0, item.y, "rgba(255,255,255,0)", item.kind === "bonus" ? "rgba(255,77,87,.3)" : "rgba(255,255,255,.13)");
+            ctx.beginPath(); ctx.roundRect(item.x - 13, item.y - 74, 26, 74, 13); ctx.fill();
+          }
+          art[item.kind].draw(ctx, item.x, item.y, item.kind === "bomb" ? 46 : 44, { turn:item.kind === "bomb" ? Math.sin(item.turn) * .25 : Math.sin(item.turn * .6) * .22 });
+          ctx.globalAlpha = 1;
+        };
+        items.filter(item => !item.caught).forEach(put);
+        dish(false); items.filter(item => item.caught).forEach(put); dish(true);
+        fx.draw(delta);
       },
       move(x){ plate = x; },
       press(x){ plate = x; return () => {}; }
@@ -190,76 +291,102 @@
   }
 
   function timing({ canvas, art, api }){
-    const { ctx, size } = canvas();
-    let at, dir, zone, lock, glow;
+    const { ctx, size } = canvas(), fx = effects(ctx), FROM = Math.PI * 5 / 6, LONG = Math.PI * 4 / 3;
+    let at, dir, zone, lock, glow, miss;
     const place = () => { const wide = .3 - api.pace() * .14, old = zone?.at ?? .5; let where = between(.04, .96 - wide); if(Math.abs(where - old) < .15) where = (where + .4) % (.92 - wide) + .04; zone = { at:where, wide }; };
+    const dial = () => { return { r:Math.max(40, Math.min(size.w / 2 - 34, (size.h / 2 - 15) / 1.09, 142)), x:size.w / 2, y:size.h / 2 }; };
     return {
-      reset(){ at = 0; dir = 1; lock = 0; glow = 0; zone = null; place(); },
+      reset(){ at = 0; dir = 1; lock = 0; glow = 0; miss = 0; zone = null; fx.clear(); place(); },
       step(delta){
-        const inset = 26, long = size.w - inset * 2, y = size.h * .58, tall = 34;
-        lock = Math.max(0, lock - delta); glow = Math.max(0, glow - delta * 3.5);
+        const { r, x, y } = dial(), thick = Math.max(16, r * .17), turn = value => FROM + value * LONG;
+        lock = Math.max(0, lock - delta); glow = Math.max(0, glow - delta * 3.5); miss = Math.max(0, miss - delta * 4);
         if(!lock) at += dir * delta / (1.15 - api.pace() * .45);
         if(at > 1){ at = 1; dir = -1; } if(at < 0){ at = 0; dir = 1; }
-        ctx.fillStyle = PLATE; ctx.strokeStyle = LINE; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(inset, y, long, tall, 17); ctx.fill(); ctx.stroke();
-        ctx.save(); ctx.beginPath(); ctx.roundRect(inset + 1, y + 1, long - 2, tall - 2, 16); ctx.clip();
-        ctx.fillStyle = RED; ctx.fillRect(inset + zone.at * long, y, zone.wide * long, tall);
-        ctx.fillStyle = "#fff"; ctx.fillRect(inset + (zone.at + zone.wide * .36) * long, y, zone.wide * .28 * long, tall);
+        const arc = (from, to, width, color, cap = "butt") => { ctx.lineCap = cap; ctx.lineWidth = width; ctx.strokeStyle = color; ctx.beginPath(); ctx.arc(x, y, r, turn(from), turn(to)); ctx.stroke(); };
+        oval(ctx, x, y, r + thick * .5 + 13, r + thick * .5 + 13); ctx.fillStyle = shade(ctx, x - r, y - r, x + r, y + r, ...STEEL); ctx.fill();
+        oval(ctx, x, y, r + thick * .5 + 8, r + thick * .5 + 8); ctx.fillStyle = "#17171b"; ctx.fill();
+        arc(0, 1, thick + 3, "#3a3a43", "round"); arc(0, 1, thick, "#0e0e11", "round");
+        arc(zone.at, zone.at + zone.wide, thick, RED);
+        arc(zone.at + zone.wide * .36, zone.at + zone.wide * .64, thick, "#fff");
+        for(let i = 0; i <= 24; i += 1){
+          const a = turn(i / 24), inner = r - thick / 2 - (i % 6 ? 9 : 13), outer = r - thick / 2 - 5;
+          ctx.strokeStyle = i % 6 ? "#3d3d46" : "#8b8b95"; ctx.lineWidth = 2; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * inner, y + Math.sin(a) * inner); ctx.lineTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer); ctx.stroke();
+        }
+        // The hand, and the coin it turns on.
+        ctx.save(); ctx.translate(x, y); ctx.rotate(turn(at) + Math.sin(miss * 18) * miss * .05);
+        ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(r + thick * .5 + 1, -2); ctx.arc(r + thick * .5 + 1, 0, 2, -Math.PI / 2, Math.PI / 2); ctx.lineTo(0, 6); ctx.closePath();
+        ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = "#0e0e11"; ctx.stroke(); ctx.fillStyle = shade(ctx, 0, -6, 0, 6, ...SILVER.slice(0, 2)); ctx.fill();
         ctx.restore();
-        const x = inset + at * long;
-        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.roundRect(x - 3, y - 12, 6, tall + 24, 3); ctx.fill();
-        art.face.draw(ctx, x, y - 46, 60 + glow * 14);
+        oval(ctx, x, y, r * .36, r * .36); ctx.fillStyle = "#0e0e11"; ctx.fill();
+        ctx.save(); ctx.clip(); art.face.draw(ctx, x, y, r * (.62 + glow * .1)); ctx.restore();
+        fx.draw(delta);
       },
       press(){
         if(lock) return false;
         const inside = (at - zone.at) / zone.wide, hit = inside >= 0 && inside <= 1, centre = inside >= .32 && inside <= .68;
-        const x = 26 + at * (size.w - 52);
+        const { r, x, y } = dial(), a = FROM + at * LONG, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
         lock = .22;
-        if(hit){ glow = 1; place(); }
-        return () => api.add(hit ? centre ? 2 : 1 : 0, x, size.h * .58 - 110);
+        if(hit){ glow = 1; fx.ring(px, py, 22, 22); fx.crumbs(px, py, centre ? "#fff" : "#ff4d57", centre ? 12 : 6); if(centre) fx.ring(x, y, r * .5, r * .5); place(); }
+        else miss = 1;
+        return () => api.add(hit ? centre ? 2 : 1 : 0, x, y - r * .74);
       }
     };
   }
 
   function runner({ canvas, art, api }){
-    const { ctx, size } = canvas(), left = 26, body = 46, gravity = 2300, jump = 700;
-    let y, vy, next, forks, safe;
+    const { ctx, size } = canvas(), fx = effects(ctx), left = 30, body = 50, gravity = 2300, jump = 700;
+    let y, vy, next, forks, safe, road, squash, air;
+    // A table fork standing on its handle.
     function fork(x, ground, height){
+      const w = 15, neck = ground - height + 19;
+      ctx.fillStyle = shade(ctx, x, 0, x + w, 0, ...SILVER);
       ctx.beginPath();
-      ctx.moveTo(x + 6.5, ground); ctx.lineTo(x + 6.5, ground - height + 15);
-      ctx.moveTo(x + 1.5, ground - height); ctx.lineTo(x + 1.5, ground - height + 9);
-      ctx.quadraticCurveTo(x + 1.5, ground - height + 15, x + 6.5, ground - height + 15);
-      ctx.quadraticCurveTo(x + 11.5, ground - height + 15, x + 11.5, ground - height + 9);
-      ctx.lineTo(x + 11.5, ground - height);
-      ctx.moveTo(x + 6.5, ground - height); ctx.lineTo(x + 6.5, ground - height + 12);
-      ctx.stroke();
+      for(const tine of [0, 5.8, 11.6]) ctx.roundRect(x + tine, ground - height, 3.4, 16, 1.7);
+      ctx.roundRect(x, ground - height + 11, w, 9, [1, 1, 7, 7]);
+      ctx.roundRect(x + w / 2 - 2.2, neck - 1, 4.4, ground - neck + 1, 2);
+      ctx.fill();
     }
     return {
-      reset(){ y = 0; vy = 0; next = .7; forks = []; safe = 0; },
+      reset(){ y = 0; vy = 0; next = .7; forks = []; safe = 0; road = 0; squash = 0; air = false; fx.clear(); },
       step(delta){
-        const ground = Math.round(size.h * .72), pace = api.pace();
+        const ground = Math.round(size.h * .74), pace = api.pace(), speed = api.running() ? 200 + pace * 150 : 70, middle = left + body / 2;
+        road += speed * delta;
+        squash = Math.max(0, squash - delta / .18);
         if(api.running()){
           y += vy * delta; vy -= gravity * delta;
-          if(y <= 0){ y = 0; vy = 0; }
+          if(y <= 0){ y = 0; vy = 0; if(air){ air = false; squash = 1; fx.crumbs(middle, ground - 1, "#8b8b95", 4); } }
           safe = Math.max(0, safe - delta);
           next -= delta;
           if(next <= 0){ forks.push({ x:size.w + 10, w:pace > .25 && Math.random() < .3 ? 30 : 13, h:between(32, 48) }); next = between(.82, 1.35) - pace * .2; }
           forks.forEach(item => {
-            item.x -= (200 + pace * 150) * delta;
-            if(!item.done && item.x + item.w < left){ item.done = true; if(!item.hit) api.add(1, left + body / 2, ground - 110); }
-            if(!item.hit && !safe && item.x + 4 < left + body - 11 && item.x + item.w - 4 > left + 11 && y < item.h - 7){ item.hit = true; safe = .8; api.add(-2, left + body / 2, ground - 110); }
+            item.x -= speed * delta;
+            if(!item.done && item.x + item.w < left){ item.done = true; if(!item.hit) api.add(1, middle, ground - 124); }
+            if(!item.hit && !safe && item.x + 4 < left + body - 13 && item.x + item.w - 4 > left + 13 && y < item.h - 7){ item.hit = true; safe = .8; fx.ring(middle, ground - body / 2 - y, 32, 32, "#ff4d57"); api.add(-2, middle, ground - 124); }
           });
           forks = forks.filter(item => item.x > -40);
         }
-        ctx.strokeStyle = LINE; ctx.lineWidth = 2; ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(size.w, ground); ctx.stroke();
-        ctx.strokeStyle = "#fff"; ctx.lineWidth = 3;
-        forks.forEach(item => { fork(item.x, ground, item.h); if(item.w > 20) fork(item.x + 17, ground, item.h - 5); });
-        ctx.globalAlpha = safe && Math.floor(safe * 12) % 2 ? .3 : 1;
-        art.face.draw(ctx, left + body / 2, ground - body / 2 - y - 1, body);
+        // Covered plates stand further back on the same table and pass more slowly.
+        const step = 168, shift = road * .28 % (step * 2);
+        ctx.globalAlpha = .42;
+        for(let i = -1; i * step - shift < size.w + step; i += 1){ const x = i * step - shift + 90, big = i % 2 ? 96 : 74; drawPlate(ctx, x, ground - 15, big * .6, 8); drawLid(ctx, x, ground - 17, big); }
         ctx.globalAlpha = 1;
+        ctx.fillStyle = shade(ctx, 0, ground - 4, 0, size.h, "#26262c", "#0b0b0d"); ctx.fillRect(0, ground - 4, size.w, size.h - ground + 4);
+        ctx.fillStyle = "#4a4a54"; ctx.fillRect(0, ground - 4, size.w, 1.5);
+        ctx.fillStyle = "rgba(255,255,255,.07)";
+        for(let x = -(road % 92); x < size.w; x += 92){ ctx.beginPath(); ctx.roundRect(x, ground + 15, 40, 3, 1.5); ctx.fill(); }
+        forks.forEach(item => { ctx.globalAlpha = item.hit ? .35 : 1; fork(item.x, ground, item.h); if(item.w > 20) fork(item.x + 18, ground, item.h - 5); });
+        ctx.globalAlpha = 1;
+        fade(ctx, 0, 0, 26, 0); fade(ctx, size.w, 0, size.w - 34, 0);
+        ctx.fillStyle = "rgba(0,0,0,.5)"; oval(ctx, middle, ground + 2, body * .42 * (1 - Math.min(.6, y / 180)), 4); ctx.fill();
+        const press = Math.sin(squash * Math.PI) * .14, stretch = Math.min(.08, Math.abs(vy) / 9000), high = 1 - press + stretch;
+        ctx.globalAlpha = safe && Math.floor(safe * 12) % 2 ? .3 : 1;
+        ctx.save(); ctx.translate(middle, ground - y); ctx.scale(2 - high, high);
+        art.face.draw(ctx, 0, -body / 2, body, { turn:art.face.builtIn ? road / (body / 2) : Math.max(-.25, Math.min(.25, -vy / 2600)) });
+        ctx.restore(); ctx.globalAlpha = 1;
+        fx.draw(delta);
       },
-      press(){ if(y === 0) vy = jump; return () => {}; }
+      press(){ if(y === 0){ vy = jump; air = true; } return () => {}; }
     };
   }
 
@@ -280,7 +407,7 @@
     face.addEventListener("error", () => { face.hidden = true; });
     const state = { frame:0, last:0, played:0, score:0, best:readBest(kind), running:false, over:false, overAt:0, top:null, sent:0 };
     const surfaces = [];
-    const art = { face:asset(character, CROWN), bonus:asset(bonus || character, CROWN, !bonus), bomb:asset(bomb, BOMB), bonusOnBadge:!bonus };
+    const art = { face:asset(character, CROWN, "face"), bonus:asset(bonus || character, CROWN, bonus ? "" : "bonus"), bomb:asset(bomb, BOMB), bonusOnBadge:!bonus };
 
     const isPaused = () => PAUSED.has(screen.dataset.status);
 

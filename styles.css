@@ -845,13 +845,39 @@ body.user-app:not(.biteboss-info-page){--bg:#fff;background:#fff}
 .challenge-icon[aria-expanded="true"]{background:#f3f3f5}
 .challenge-icon:focus-visible,.challenge-hero:focus-visible,.challenge-login-line button:focus-visible{outline:2px solid #111;outline-offset:2px}
 .challenge-search .input{border:0;background:#f3f3f5;box-shadow:none}
-.challenge-hero{position:relative;display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:176px;padding:22px;border-radius:24px;background:var(--accent);color:#fff;text-align:left;overflow:hidden}
-.challenge-hero-label{color:#fff;font-size:12px;font-weight:600}
-.challenge-hero strong{max-width:100%;margin-top:4px;font-size:20px;line-height:1.25;font-weight:800;letter-spacing:-.03em;text-wrap:balance;overflow-wrap:anywhere}
-.challenge-hero small{margin-top:4px;color:#fff;font-size:12px;line-height:1.5}
-.challenge-hero b{margin-top:auto;padding-top:18px;font:800 32px/1 var(--font);letter-spacing:-.04em;font-variant-numeric:normal}
-.challenge-hero b i{margin-left:3px;font:700 17px/1 var(--font);letter-spacing:0}
-.challenge-hero:not(:disabled)::after{content:"";position:absolute;right:26px;bottom:28px;width:11px;height:11px;border-top:2.5px solid #fff;border-right:2.5px solid #fff;transform:rotate(45deg)}
+/* the swipeable banners on top; the red card is one of them */
+.challenge-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto auto;align-items:start;column-gap:16px;width:100%;min-height:172px;padding:22px 20px;border-radius:24px;background:var(--accent);color:#fff;text-align:left;overflow:hidden}
+.challenge-hero>*{position:relative;z-index:1;grid-column:1}
+.challenge-hero-label{grid-row:1;color:#fff;font-size:13px;font-weight:600;opacity:.92}
+.challenge-hero strong{grid-row:3;max-width:100%;font-size:32px;font-weight:800;line-height:1.2;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+.challenge-hero small{grid-row:4;margin-top:4px;color:#fff;font-size:13px;line-height:1.5}
+.challenge-hero b{grid-column:2;grid-row:3/5;align-self:end;font:800 32px/1.1 var(--font);letter-spacing:-.04em}
+.challenge-hero b i{margin-left:2px;font:700 18px/1 var(--font);letter-spacing:0}
+.challenge-hero:disabled{min-height:0;row-gap:4px}
+.challenge-hero:disabled strong{font-size:22px}
+.challenge-hero .challenge-hero-crown{position:absolute;z-index:0;right:-8px;top:-14px;color:rgba(255,255,255,.2)}
+.challenge-hero-crown svg{display:block;width:140px;height:140px;fill:currentColor}
+.hero-banners{position:relative}
+.hero-track{display:flex;overflow-x:auto;border-radius:24px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.hero-track::-webkit-scrollbar{display:none}
+.hero-track>*{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always}
+.hero-track>[hidden]{display:none}
+.hero-slide{position:relative;display:flex;align-items:flex-end;aspect-ratio:2;min-height:172px;padding:22px 20px;border-radius:24px;overflow:hidden;background:#1d1d21;color:#fff;text-align:left}
+.hero-slide.is-busy{opacity:.7}
+.hero-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero-slide.has-image:has(.hero-copy)::before{content:"";position:absolute;z-index:1;inset:30% 0 0;background:linear-gradient(transparent,rgba(0,0,0,.72))}
+.hero-copy{position:relative;z-index:1;display:grid;gap:4px;min-width:0}
+.hero-copy strong{font-size:26px;font-weight:800;line-height:1.22;letter-spacing:-.04em;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
+.hero-copy small{font-size:13px;line-height:1.5}
+.hero-ad{position:absolute;z-index:1;top:14px;left:14px;padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;font-style:normal;font-weight:600}
+.hero-count{position:absolute;z-index:2;top:3px;right:3px;min-width:44px;min-height:46px;padding:0 10px;border:11px solid transparent;border-radius:24px;background:rgba(0,0,0,.5) padding-box;color:#fff;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.hero-count[hidden]{display:none}
+.hero-slide:focus-visible{outline:2px solid #fff;outline-offset:-5px}
+.store-collection{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 4px 0}
+.store-collection>div{display:flex;align-items:baseline;gap:8px;min-width:0}
+.store-collection h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.03em;outline:0;overflow-wrap:anywhere}
+.store-collection span{flex:none;color:#66666e;font-size:14px}
+.store-collection button{flex:none;min-height:44px;padding:0 4px;color:#111;font-size:14px;font-weight:600}
 .challenge-login-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-top:6px;color:#55555d;font-size:12px}
 .challenge-login-line button{flex:none;min-height:44px;color:#111;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .challenge-page .game-pulse{margin:14px 0 0}
@@ -891,7 +917,7 @@ body.user-app .challenge-store-list .store-card-meta{margin-top:2px;font-size:12
 .rank-list .rank-result b{font-size:15px}
 #page-rank.is-guest .page-meter{display:none}
 .page .inner-head{margin-bottom:18px}
-#page-stores.is-searching :is(.challenge-hero,.challenge-login-line,.game-pulse){display:none}
+#page-stores:is(.is-searching,.is-collection) :is(.hero-banners,.challenge-login-line,.game-pulse){display:none}
 .takeover-promo-slot .store-promo.is-card{background:#f5f5f7}
 /* Store sheet on white: sections divided by hairlines */
 .modal.store-detail-modal .modal-card{background:#fff}
@@ -947,9 +973,6 @@ body.user-app .store-card-boss{color:#111;font-weight:700}body.user-app .store-c
 .boss-strip .boss-mark:not(.has-face){background:#fff;color:#111}
 .boss-strip.is-mine{background:var(--accent)}.boss-strip.is-mine small{color:#fff}.boss-strip.is-mine .boss-mark:not(.has-face){color:var(--accent)}
 .boss-strip.is-empty{background:#f5f5f7;color:#111}.boss-strip.is-empty small{color:#66666e}.boss-strip.is-empty .boss-mark{background:#fff;color:#111}
-.challenge-hero-crown{position:absolute;right:20px;top:20px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--accent)}
-.challenge-hero-crown svg{width:25px;height:25px;fill:currentColor}
-.challenge-hero:has(.challenge-hero-crown:not(.hidden)) :is(strong,small){padding-right:56px}
 .store-pin .boss-mark{width:34px;height:34px;box-shadow:0 0 0 2px #fff,0 2px 8px rgba(0,0,0,.3)}
 .store-pin .boss-mark svg{width:19px;height:19px}
 .store-pin .boss-mark.is-empty{width:26px;height:26px;background:#fff;color:#111}.store-pin .boss-mark.is-empty svg{width:16px;height:16px}
@@ -1136,17 +1159,6 @@ body.user-app .page .organization-member-list-head span{font-size:14px;color:#11
 body.user-app :is(input,select,textarea){font-size:16px!important}
 .challenge-top{margin-bottom:12px}
 .challenge-icon svg{width:23px;height:23px}
-.challenge-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;column-gap:16px;min-height:0;padding:18px 20px;border-radius:20px}
-.challenge-hero>*{grid-column:1}
-.challenge-hero-label{font-size:12px;opacity:.92}
-.challenge-hero strong{margin-top:6px;font-size:20px;line-height:1.3}
-.challenge-hero small{margin-top:3px;font-size:12px}
-.challenge-hero b{grid-column:2;grid-row:1/4;align-self:end;margin:0;padding:0;font-size:28px}
-.challenge-hero b i{margin-left:2px;font-size:15px}
-.challenge-hero:not(:disabled)::after{display:none}
-.challenge-hero-crown{right:18px;top:16px;width:30px;height:30px}
-.challenge-hero-crown svg{width:18px;height:18px}
-.challenge-hero:has(.challenge-hero-crown:not(.hidden)) :is(strong,small){padding-right:0}
 .challenge-login-line{min-height:44px;margin-top:4px;font-size:12px}.challenge-login-line button{font-size:12px}
 .challenge-page .game-pulse{margin:6px 0 0}
 .challenge-page .game-pulse-item{min-height:0;padding:11px 14px;border-radius:14px}
@@ -1492,15 +1504,6 @@ body.user-app .page{padding-bottom:calc(110px + var(--safe-bottom))}
 @media(max-width:360px){.page-sheet .store-filters button,.page-sheet .rank-tabs.rank-type-tabs .chip,.page-sheet .news-filters button{font-size:12px;letter-spacing:-.04em}}
 /* next target */
 .challenge-top{margin-bottom:14px}
-.challenge-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto 1fr auto;align-items:start;min-height:214px;padding:20px;border-radius:28px}
-.challenge-hero:disabled{min-height:0}
-.challenge-hero>*{position:relative;z-index:1}
-.challenge-hero strong{grid-row:2;margin-top:2px;font-size:26px;line-height:1.25}
-.challenge-hero small{grid-row:3;margin-top:4px;font-size:13px}
-.challenge-hero b{grid-column:2;grid-row:1/3;align-self:start;margin:0;font-size:22px;line-height:1.2}
-.challenge-hero b i{font-size:14px}
-.challenge-hero .challenge-hero-crown{position:absolute;z-index:0;right:-14px;top:auto;bottom:-22px;width:210px;height:210px;border-radius:0;background:none;color:rgba(255,255,255,.17)}
-.challenge-hero .challenge-hero-crown svg{width:210px;height:210px}
 .challenge-login-line{min-height:48px;margin:12px 0 0;padding:0 18px;border-radius:18px;background:#fff}
 .challenge-page .game-pulse{margin:12px 0 0;gap:12px}
 .challenge-page .game-pulse-item,.challenge-page .game-pulse-item.is-guide{border-radius:20px;background:#fff!important}
@@ -1558,10 +1561,7 @@ body.user-app .page .profile-section-title,body.user-app .page .profile-record-s
 .store-detail-modal .store-detail-bottom-action button{border-radius:18px}
 /* information pages */
 body.user-app .modal.store-detail-modal:not(.victory-modal,.scanner-modal) .modal-card{background:#f4f4f2}
-.challenge-hero .challenge-hero-crown{right:-18px;bottom:16px;width:180px;height:180px}
-.challenge-hero .challenge-hero-crown svg{width:180px;height:180px}
 .page .profile-guest-card button#profileRegisterBtn{background:#f0f0ee}
-.challenge-hero .challenge-hero-crown svg{clip-path:inset(0 0 24% 0)}
 body.user-app .store-detail-modal .store-panel .store-managed-notice{margin-bottom:0!important}
 #page-stores.is-guest .game-pulse:not(:has(.game-pulse-item:not(.is-guide,[hidden]))){display:none}
 .biteboss-info-page :is(.support-faq,.legal-section-list,.support-contact){padding:4px 18px;border:0;border-radius:24px;background:#fff}
@@ -1574,16 +1574,6 @@ body.user-app .store-detail-modal .store-panel .store-managed-notice{margin-bott
 .bottom-nav .nav-btn.active{color:var(--accent)}
 .bottom-nav .nav-btn:focus-visible{outline-color:#111}
 /* next target: the whole card is the button */
-.challenge-hero{grid-template-rows:auto 1fr auto auto;min-height:208px;padding:22px}
-.challenge-hero-label{grid-row:1;font-size:13px}
-.challenge-hero strong{grid-row:3;margin:0;font-size:32px;line-height:1.2;letter-spacing:-.04em}
-.challenge-hero small{grid-row:4;margin-top:4px}
-.challenge-hero b{grid-column:2;grid-row:3/5;align-self:end;font-size:32px;line-height:1.1}
-.challenge-hero b i{font-size:18px}
-.challenge-hero:disabled{min-height:0;row-gap:4px}
-.challenge-hero:disabled strong{font-size:22px}
-.challenge-hero .challenge-hero-crown{right:-22px;top:-26px;bottom:auto;width:230px;height:230px;color:rgba(255,255,255,.2)}
-.challenge-hero .challenge-hero-crown svg{width:230px;height:230px;clip-path:none}
 /* boss of the store: a card of its own */
 .store-detail-modal .store-detail-head{padding-bottom:12px!important}
 .store-detail-modal .boss-strip,.store-detail-modal .boss-strip.is-mine,.store-detail-modal .boss-strip.is-empty{gap:16px;margin:12px 0 0;padding:18px;border-radius:24px;background:#fff;color:#111}
@@ -1612,8 +1602,6 @@ body.user-app #page-rank .my-rank-summary .my-rank-position:not(.is-out){color:v
 .page .profile-top .profile-game-stats{margin:0 18px;padding:16px 0 18px;border-top:1px solid #f0f0ee;background:none}
 .page .profile-top .profile-game-stats .stat-card b{color:#111;font-size:22px}
 body.user-app .page .profile-top .profile-game-stats .stat-card span{color:#6b6b73}
-.challenge-hero .challenge-hero-crown,.challenge-hero .challenge-hero-crown svg{width:168px;height:168px}
-.challenge-hero .challenge-hero-crown{right:-12px;top:-16px}
 
 /* ==== Fewer boxes: one highlight card on grey, then one white sheet to the edges ==== */
 :is(#page-stores,#page-rank,#page-profile,#newsScreen).page{padding-bottom:0}
@@ -1636,10 +1624,6 @@ body.user-app .page-sheet .challenge-store-list .store-card-boss.is-mine{color:v
 .page-sheet .rank-list .rank-card,.page-sheet .rank-list .rank-card+.rank-card{min-height:68px;border:0}
 body.user-app .page-sheet .rank-list .rank-card strong{font-size:16px}
 /* next target: shorter, so the red is not empty */
-.challenge-hero{min-height:172px;padding:20px 22px}
-.challenge-hero .challenge-hero-crown,.challenge-hero .challenge-hero-crown svg{width:140px;height:140px}
-.challenge-hero .challenge-hero-crown{right:-8px;top:-14px}
-.challenge-hero:disabled{min-height:0}
 /* profile */
 .page .page-sheet>:is(.organization-panel,.profile-recent-activity-section,.profile-comment-section,.profile-settings){margin:0 0 36px!important;padding:0!important;border-radius:0!important;background:none!important}
 body.user-app .page :is(.profile-section-title,.profile-record-section h3){font-size:18px}
@@ -1686,7 +1670,6 @@ body.user-app :is(#page-stores,#page-rank,#page-profile,#newsScreen) .inner-page
 .page .page-sheet,.news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){flex:none!important;margin:12px 0 0!important;padding:16px!important;border:0!important;border-radius:24px!important;background:#fff!important}
 .news-page .page-sheet,.news-page .news-detail.page-sheet:not(.hidden){margin-top:0!important}
 /* challenge */
-.challenge-hero{padding:22px 20px;border-radius:24px}
 .challenge-login-line{min-height:56px;margin:12px 0 0!important;padding:0 18px;border-radius:20px;background:#fff}
 .challenge-page .game-pulse{gap:12px;margin:12px 0 0!important}
 .challenge-page .game-pulse .game-pulse-item+.game-pulse-item{margin-top:0}

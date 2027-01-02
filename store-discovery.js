@@ -195,7 +195,7 @@
 
     function renderBaseStoreList(options = {}){
       const keyword = String((0, bridge.$)("#storeSearch")?.value || "").trim();
-      if(keyword) return false;
+      if(keyword || (0, bridge.storeCollectionOpen)()) return false;
       (0, bridge.renderStores)(bridge.stores, options);
       return true;
     }

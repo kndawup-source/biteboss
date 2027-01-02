@@ -21,6 +21,7 @@ window.ADMIN_APP = Object.freeze({
       { id:"hunter", label:"헌터" }
     ]},
     { id:"ads", label:"광고", pages:[
+      { id:"banners", label:"메인 배너" },
       { id:"ads", label:"광고 관리" },
       { id:"ad-performance", label:"광고 성과" }
     ]}

@@ -20,7 +20,7 @@
           detectSessionInUrl:false,
           storageKey:"biteboss-admin-auth-v2"
         },
-        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.5" } }
+        global:{ headers:{ "x-client-info":"biteboss-admin-web/1.1.7" } }
       })
     : null;
 
@@ -65,6 +65,10 @@
     "biteboss_admin_ad_analytics_v8217",
     "biteboss_admin_ad_creative_analytics_v8217",
     "biteboss_admin_ad_performance_detail_v8243",
+    "biteboss_admin_hero_banners_v116",
+    "biteboss_admin_hero_banner_save_v116",
+    "biteboss_admin_hero_banner_order_v116",
+    "biteboss_admin_hero_banner_delete_v116",
     "biteboss_admin_news_list_v8260",
     "biteboss_admin_news_upsert_v8260",
     "biteboss_admin_news_delete_v8260"
@@ -574,6 +578,7 @@
     if(page === "assets") await loadAssets();
     if(page === "brand") await openBrandPage();
     if(page === "partner-page") await openPartnerPage();
+    if(page === "banners") await BiteBossBannerAdmin.load({ rpc:adminRpc, sb:adminSb, posts:async () => { if(!newsAdminPosts.length) await loadNewsAdmin({ render:false }); return newsPosts(); } });
     if(page === "ads") await loadAds();
     if(page === "news") { await loadConfig(); await loadNewsAdmin(); }
     if(page === "ad-performance") await loadAds();

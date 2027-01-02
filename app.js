@@ -6,7 +6,7 @@
   const prompt = (message, value) => window.BiteBossDialog.prompt(message, value);
 
 
-  const BITEBOSS_BUILD = "1.1.5";
+  const BITEBOSS_BUILD = "1.1.7";
   window.__BITEBOSS_BUILD__ = BITEBOSS_BUILD;
   if(window.sb) window.BiteBossErrors?.attach(window.sb, BITEBOSS_BUILD);
   if(window.__BITEBOSS_APP_BOOTED__) return;
@@ -279,6 +279,7 @@
 
   const { markBenefits, shouldRefreshNearbyStores, refreshStoresForPosition, startNearbyLocationWatch, stopNearbyLocationWatch, latestProtectionUntil, applyReclaimProtectionOverlay, loadStoreRoles, renderBaseStoreList, loadStores, normalizeAutoImportRadius, autoImportAttemptKey, shouldAttemptAutoImport, syncNearbyAutoStores, searchStores, normalizeStoreSearchText, storeSearchRelevance, compareStoreSearchResults, compareNearbyStores, normalizeStoreCoordinates, parsePublicStoreHours, storeBusinessInfo, haversineMeters, localStoreDistance, getPositionSafe } = window.BiteBossStoreDiscovery.createStoreDiscovery({
     get locationConsent(){ return locationConsent; },
+    get storeCollectionOpen(){ return () => Boolean(storeCollection); },
     get notePasses(){ return position => storePasses?.note(position); },
     get $(){ return $; },
     get config(){ return config; },
@@ -958,6 +959,7 @@
     $$(".nav-btn,[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         const tab=btn.dataset.tab;
+        if(tab==="stores") closeStoreCollection();
         if(tab==="news") showNewsList({historyMode:"push"});
         else openTab(tab);
       });
@@ -1021,6 +1023,13 @@
       haversine:haversineMeters,
       ensureLeaflet:async () => Boolean(window.L) || await ensureRuntimeDependency("leaflet")
     }) || null;
+    heroBanners = window.BiteBossHeroBanners?.create({
+      sb, escape:escapeAttr, toast, showStores:showStoreCollection, openStore:id => openStoreDetail(id),
+      openNews:id => { openTab("news"); openNewsPost(id); },
+      isCurrent:() => Boolean($("#page-stores")?.classList.contains("active"))
+    }) || null;
+    void heroBanners?.load();
+    $("#storeCollectionClose")?.addEventListener("click", closeStoreCollection);
     $("#scanBtn")?.addEventListener("click", scanPrompt);
     $("#storeSearchOpen")?.addEventListener("click", event => {
       const box = $("#storeSearchBox"), input = $("#storeSearch");
@@ -1333,6 +1342,7 @@
       loadHome();
       loadBanner();
     }
+    if(tab === "stores") heroBanners?.seen();
     if(tab === "stores") void locationConsent.ask();
     if(tab === "stores"){
       const storeList = $("#storeList");
@@ -1754,7 +1764,7 @@
   function bindStoreCard(card){
     if(!card || card.dataset.bound === "1") return;
     card.dataset.bound = "1";
-    const open = () => openStoreDetail(card.dataset.storeDetail);
+    const open = () => openStoreDetail(card.dataset.storeDetail, { storeFallback:storeViewRows.find(store => String(store.id) === card.dataset.storeDetail) || null });
     card.addEventListener("click", open);
     card.addEventListener("keydown", event => {
       if(event.key === "Enter" || event.key === " "){
@@ -1906,6 +1916,30 @@
             ${tool.busyChart(shown)}
             <small>${parts ? "매장 제공" : "최근 90일 회원 방문 기준"}</small>
           </section>`;
+  }
+
+  // A banner can open a set of stores. It takes the place of the list until it is closed.
+  let storeCollection = null, heroBanners = null;
+  function showStoreCollection(title, rows){
+    const at = lastPosition?.coords;
+    storeCollection = rows.map(store => ({ ...store, distance_m:at && store.latitude != null && store.longitude != null
+      ? Math.round(haversineMeters(at.latitude, at.longitude, Number(store.latitude), Number(store.longitude))) : null }));
+    if(at) storeCollection.sort((a,b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
+    setText("#storeCollectionTitle", title);
+    setText("#storeCollectionCount", `${rows.length}곳`);
+    $("#storeCollection")?.classList.remove("hidden");
+    $("#page-stores")?.classList.add("is-collection");
+    renderStores(storeCollection, { resetPage:true });
+    window.scrollTo({ top:0 });
+    $("#storeCollectionTitle")?.focus({ preventScroll:true });
+  }
+  function closeStoreCollection(){
+    if(!storeCollection) return;
+    storeCollection = null;
+    $("#storeCollection")?.classList.add("hidden");
+    $("#page-stores")?.classList.remove("is-collection");
+    renderStores(stores, { resetPage:true });
+    heroBanners?.seen();
   }
 
   // Sheriffs live in their own records. Null when the file or the feature is absent.
